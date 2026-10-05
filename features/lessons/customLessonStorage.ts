@@ -18,6 +18,8 @@ export type CustomVocabularyLesson = {
   title: string;
   description?: string;
   imageUrl?: string;
+  // Small picture for the lesson card; imageUrl is the lesson image shown inside the lesson.
+  thumbnailUrl?: string;
   category?: string;
   flashcards: Word[];
   isCustom: true;
@@ -46,6 +48,7 @@ const normalizeLesson = (value: any): CustomVocabularyLesson | null => {
     title: value.title.trim(),
     description: typeof value.description === 'string' ? value.description : '',
     imageUrl: typeof value.imageUrl === 'string' ? value.imageUrl : '',
+    thumbnailUrl: typeof value.thumbnailUrl === 'string' ? value.thumbnailUrl : '',
     category: typeof value.category === 'string' ? value.category : 'Custom',
     flashcards,
     isCustom: true,

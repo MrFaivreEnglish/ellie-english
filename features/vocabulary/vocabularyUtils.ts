@@ -157,8 +157,13 @@ export const getLocalLessonImage = (title: string): any => {
   return undefined;
 };
 
-export const getLessonThumbnailSource = (lesson: { title?: string; thumbnail?: any } | null | undefined): any => {
+export const getLessonThumbnailSource = (
+  lesson: { title?: string; thumbnail?: any; thumbnailUrl?: string } | null | undefined
+): any => {
   if (lesson?.thumbnail) return lesson.thumbnail;
+  // A teacher's own card picture.
+  const hostedThumbnail = typeof lesson?.thumbnailUrl === 'string' ? lesson.thumbnailUrl.trim() : '';
+  if (hostedThumbnail) return { uri: hostedThumbnail };
   if (!lesson?.title) return undefined;
 
   return getLocalLessonImage(lesson.title);

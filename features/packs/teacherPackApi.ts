@@ -45,6 +45,8 @@ const toTeacherPack = (raw: any): TeacherPack => ({
         title: String(lesson.title ?? ''),
         category: typeof lesson.category === 'string' ? lesson.category : 'Class lessons',
         flashcards: Array.isArray(lesson.flashcards) ? lesson.flashcards : [],
+        thumbnailUrl: typeof lesson.thumbnailUrl === 'string' ? lesson.thumbnailUrl : '',
+        imageUrl: typeof lesson.imageUrl === 'string' ? lesson.imageUrl : '',
         createdAt: typeof lesson.createdAt === 'string' ? lesson.createdAt : undefined,
       }))
     : [],
@@ -104,6 +106,8 @@ export const publishTeacherPack = async (
         title: lesson.title,
         category: lesson.category,
         flashcards: lesson.flashcards,
+        thumbnailUrl: lesson.thumbnailUrl ?? '',
+        imageUrl: lesson.imageUrl ?? '',
         createdAt: lesson.createdAt,
       })),
     }),

@@ -132,7 +132,7 @@ export const clearLocalProgressOwner = async () => {
 const localProgressBelongsToAccount = async (accountId: string) =>
   (await getLocalProgressOwner()) === accountId;
 
-const getSupabaseClient = () => {
+export const getSupabaseClient = () => {
   if (!isAccountBackendConfigured()) {
     throw new Error('Supabase is not configured yet.');
   }

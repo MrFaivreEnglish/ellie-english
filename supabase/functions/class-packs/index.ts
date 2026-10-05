@@ -30,6 +30,12 @@ const jsonResponse = (body: Record<string, unknown>, status = 200) =>
 const asTrimmedString = (value: unknown, fallback = '') =>
   typeof value === 'string' ? value.trim() : fallback;
 
+// Pictures must be https links (teachers upload them to Ellie's storage; nothing else is expected).
+const asHttpsUrl = (value: unknown) => {
+  const url = asTrimmedString(value);
+  return /^https:\/\/\S+$/i.test(url) && url.length <= 500 ? url : '';
+};
+
 const pick = (alphabet: string, count: number) => {
   const bytes = crypto.getRandomValues(new Uint8Array(count));
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
@@ -55,7 +61,8 @@ const normalizeVocabLesson = (raw: any, now: string) => {
     id,
     title,
     description: asTrimmedString(raw?.description).slice(0, 300),
-    imageUrl: asTrimmedString(raw?.imageUrl),
+    imageUrl: asHttpsUrl(raw?.imageUrl),
+    thumbnailUrl: asHttpsUrl(raw?.thumbnailUrl),
     category: asTrimmedString(raw?.category) || 'Class lessons',
     flashcards,
     isCustom: true,

@@ -1,0 +1,85 @@
+import { supabaseUrl } from '../../lib/config';
+import { getSupabaseClient } from '../account/accountStorage';
+
+export const TEACHER_IMAGE_BUCKET = 'teacher-images';
+export const MAX_SOURCE_IMAGE_BYTES = 15 * 1024 * 1024;
+// Card pictures are small; the lesson image is a full sheet students read, so it stays large.
+export const THUMBNAIL_MAX_SIDE = 640;
+export const LESSON_IMAGE_MAX_SIDE = 1600;
+
+export const extensionForMime = (mime: string) => (mime === 'image/webp' ? 'webp' : mime === 'image/jpeg' ? 'jpg' : 'png');
+
+// Uploads go to a folder named after the teacher's user id; the storage rule enforces it.
+export const buildTeacherImagePath = (
+  userId: string,
+  mime: string,
+  now = Date.now(),
+  random = Math.random().toString(36).slice(2, 8)
+) => `${userId}/${now}-${random}.${extensionForMime(mime)}`;
+
+export const publicTeacherImageUrl = (path: string, baseUrl = supabaseUrl) =>
+  `${baseUrl}/storage/v1/object/public/${TEACHER_IMAGE_BUCKET}/${path}`;
+
+export const scaleToFit = (width: number, height: number, maxSide: number) => {
+  const longest = Math.max(width, height);
+  if (longest <= maxSide) return { width, height };
+  const ratio = maxSide / longest;
+  return { width: Math.max(1, Math.round(width * ratio)), height: Math.max(1, Math.round(height * ratio)) };
+};
+
+const requireBrowser = () => {
+  if (typeof document === 'undefined') throw new Error('Uploading pictures works in the browser.');
+};
+
+// Opens the browser's file chooser. Resolves null if the teacher closes it without choosing.
+export const pickImageFile = (): Promise<File | null> =>
+  new Promise((resolve, reject) => {
+    try {
+      requireBrowser();
+    } catch (error) {
+      reject(error);
+      return;
+    }
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.oncancel = () => resolve(null);
+    input.click();
+  });
+
+// Shrinks the picture in the browser first: phone photos are several MB, students are on mobile data.
+export const resizeImage = async (file: File, maxSide: number): Promise<Blob> => {
+  requireBrowser();
+  if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+  if (file.size > MAX_SOURCE_IMAGE_BYTES) throw new Error('This image is too large. Choose one under 15 MB.');
+
+  const bitmap = await createImageBitmap(file);
+  const { width, height } = scaleToFit(bitmap.width, bitmap.height, maxSide);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Could not process this image.');
+  context.drawImage(bitmap, 0, 0, width, height);
+  bitmap.close?.();
+
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+  if (!blob) throw new Error('Could not process this image.');
+  return blob;
+};
+
+export const uploadTeacherImage = async (file: File, maxSide: number): Promise<string> => {
+  const blob = await resizeImage(file, maxSide);
+  const client = getSupabaseClient();
+  const { data } = await client.auth.getSession();
+  const userId = data.session?.user.id;
+  if (!userId) throw new Error('Sign in again to upload pictures.');
+
+  // Browsers without WebP encoding hand back PNG; the bucket accepts both.
+  const mime = blob.type === 'image/webp' ? 'image/webp' : 'image/png';
+  const path = buildTeacherImagePath(userId, mime);
+  const { error } = await client.storage.from(TEACHER_IMAGE_BUCKET).upload(path, blob, { contentType: mime, upsert: false });
+  if (error) throw new Error(error.message || 'Upload failed. Try again.');
+  return publicTeacherImageUrl(path);
+};

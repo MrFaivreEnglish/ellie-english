@@ -9,6 +9,7 @@ import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import { studentAppUrl } from '../../lib/config';
 import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
+import { LESSON_IMAGE_MAX_SIDE, THUMBNAIL_MAX_SIDE, pickImageFile, uploadTeacherImage } from './teacherImages';
 import {
   createTeacherPack,
   fetchTeacherSpace,
@@ -381,7 +382,7 @@ function PhonePreview({ draft, accent }: { draft: Draft; accent: string }) {
       .flatMap((category) => category.lessons)
       .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
       .map((lesson: any) => ({ title: String(lesson.title), thumb: getLessonThumbnailSource(lesson) }));
-    return [...library, ...draft.lessons.map((lesson) => ({ title: lesson.title }))];
+    return [...library, ...draft.lessons.map((lesson) => ({ title: lesson.title, thumb: getLessonThumbnailSource(lesson) }))];
   }, [draft.libraryIds, draft.lessons]);
   const shown = picked.slice(0, 5);
   const grammarOn = GRAMMAR_TOPIC_COUNT - draft.hiddenGrammarTopics.length;
@@ -763,10 +764,85 @@ function GrammarTopics({ draft, onChange, accent }: { draft: Draft; onChange: (p
   );
 }
 
+// One picture the teacher can upload, with a preview. Optional: a lesson works with words alone.
+function ImageSlot({
+  label,
+  hint,
+  url,
+  maxSide,
+  frameStyle,
+  onChange,
+  accent,
+}: {
+  label: string;
+  hint: string;
+  url: string;
+  maxSide: number;
+  frameStyle: object;
+  onChange: (url: string) => void;
+  accent: string;
+}) {
+  const { colors } = useTheme();
+  const [isBusy, setIsBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  const choose = async () => {
+    setError('');
+    setIsBusy(true);
+    try {
+      const file = await pickImageFile();
+      if (!file) return;
+      onChange(await uploadTeacherImage(file, maxSide));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Upload failed. Try again.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  return (
+    <View style={styles.slot}>
+      <Text style={[styles.label, { color: colors.text, marginBottom: 0 }]}>{label}</Text>
+      <Pressable
+        onPress={choose}
+        disabled={isBusy}
+        style={[styles.slotFrame, frameStyle, { borderColor: url ? colors.border : accent, backgroundColor: colors.surface }]}
+        accessibilityRole="button"
+        accessibilityLabel={url ? `Replace ${label}` : `Upload ${label}`}
+      >
+        {isBusy ? (
+          <ActivityIndicator color={accent} />
+        ) : url ? (
+          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+        ) : (
+          <View style={{ alignItems: 'center', gap: 6 }}>
+            <MaterialIcons name="add-photo-alternate" size={34} color={accent} />
+            <Text style={[styles.chipText, { color: colors.text }]}>Upload a picture</Text>
+          </View>
+        )}
+      </Pressable>
+      <Text style={[styles.lessonDesc, { color: colors.secondaryText, marginTop: 0 }]}>{hint}</Text>
+      {!!url && !isBusy && (
+        <View style={styles.slotButtons}>
+          <Pressable onPress={choose} style={[styles.smallButton, { borderColor: colors.border }]} accessibilityRole="button">
+            <Text style={[styles.chipText, { color: colors.text }]}>Replace</Text>
+          </Pressable>
+          <Pressable onPress={() => onChange('')} style={[styles.smallButton, { borderColor: colors.border }]} accessibilityRole="button">
+            <Text style={[styles.chipText, { color: colors.text }]}>Remove</Text>
+          </Pressable>
+        </View>
+      )}
+      {!!error && <Text style={[styles.label, { color: '#B91C1C' }]}>{error}</Text>}
+    </View>
+  );
+}
+
 function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patch: Partial<Draft>) => void; accent: string }) {
   const { colors } = useTheme();
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
+  const [thumbnailUrl, setThumbnailUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
   const words = useMemo(() => parseWordList(text), [text]);
   const canAdd = title.trim().length > 0 && words.length > 0;
 
@@ -775,20 +851,31 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
     onChange({
       lessons: [
         ...draft.lessons,
-        { id: makeTeacherLessonId(), title: title.trim(), category: 'Class lessons', flashcards: words, createdAt: new Date().toISOString() },
+        {
+          id: makeTeacherLessonId(),
+          title: title.trim(),
+          category: 'Class lessons',
+          flashcards: words,
+          thumbnailUrl,
+          imageUrl,
+          createdAt: new Date().toISOString(),
+        },
       ],
     });
     setTitle('');
     setText('');
+    setThumbnailUrl('');
+    setImageUrl('');
   };
 
   return (
     <>
+      <SectionHeader
+        title="Your lessons"
+        subtitle="Create your own vocabulary lessons, with your own pictures. Paste a word list from a spreadsheet: one word per line, with the translation after a tab, a comma or a semicolon."
+      />
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Add your own lesson</Text>
-        <Text style={[styles.body, { color: colors.secondaryText }]}>
-          Paste a word list from a spreadsheet. One word per line, with the translation after a tab, a comma or a semicolon.
-        </Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>New lesson</Text>
         <TextInput
           value={title}
           onChangeText={setTitle}
@@ -811,6 +898,28 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
         <Text style={[styles.label, { color: colors.secondaryText }]}>
           {words.length ? `${words.length} ${words.length === 1 ? 'word' : 'words'} found` : 'Your words are counted here as you type.'}
         </Text>
+
+        <View style={styles.slotRow}>
+          <ImageSlot
+            label="Card picture"
+            hint="Small picture on your lesson card in the vocabulary list."
+            url={thumbnailUrl}
+            maxSide={THUMBNAIL_MAX_SIDE}
+            frameStyle={styles.slotThumb}
+            onChange={setThumbnailUrl}
+            accent={accent}
+          />
+          <ImageSlot
+            label="Lesson image"
+            hint="The picture or sheet students see inside the lesson, for example your word sheet."
+            url={imageUrl}
+            maxSide={LESSON_IMAGE_MAX_SIDE}
+            frameStyle={styles.slotSheet}
+            onChange={setImageUrl}
+            accent={accent}
+          />
+        </View>
+
         <Pressable
           onPress={add}
           disabled={!canAdd}
@@ -826,6 +935,13 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
           <Text style={[styles.cardTitle, { color: colors.text }]}>Lessons you added</Text>
           {draft.lessons.map((lesson) => (
             <View key={lesson.id} style={[styles.ownRow, { borderColor: colors.border }]}>
+              <View style={[styles.ownThumb, { backgroundColor: colors.surface }]}>
+                {lesson.thumbnailUrl ? (
+                  <Image source={{ uri: lesson.thumbnailUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                ) : (
+                  <MaterialIcons name="style" size={20} color={colors.secondaryText} />
+                )}
+              </View>
               <Text style={[styles.lessonTitle, { color: colors.text, flex: 1 }]}>{lesson.title}</Text>
               <Text style={[styles.label, { color: colors.secondaryText, marginBottom: 0 }]}>{lesson.flashcards.length} words</Text>
               <Pressable
@@ -917,6 +1033,13 @@ const styles = StyleSheet.create({
   lessonBadge: { position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   lessonBody: { padding: 12, gap: 3 },
   lessonMeta: { fontSize: 12, fontWeight: '700', marginTop: 4 },
+  slotRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 14 },
+  slot: { flexGrow: 1, flexBasis: 220, gap: 8 },
+  slotFrame: { borderWidth: 1.5, borderStyle: 'dashed', borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  slotThumb: { height: 130 },
+  slotSheet: { height: 190 },
+  slotButtons: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  ownThumb: { width: 44, height: 44, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
   buttonAuto: { alignSelf: 'flex-start' },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderRadius: 12, padding: 14, minHeight: 44 },
   stepBadge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },

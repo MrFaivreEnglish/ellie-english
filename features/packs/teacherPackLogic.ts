@@ -5,6 +5,9 @@ export type TeacherLesson = {
   title: string;
   category: string;
   flashcards: Word[];
+  // Both optional: a lesson works with words alone.
+  thumbnailUrl?: string;
+  imageUrl?: string;
   createdAt?: string;
 };
 
