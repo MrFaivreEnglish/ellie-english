@@ -32,7 +32,7 @@ const requireBrowser = () => {
 };
 
 // Opens the browser's file chooser. Resolves null if the teacher closes it without choosing.
-export const pickImageFile = (): Promise<File | null> =>
+export const pickFile = (accept: string): Promise<File | null> =>
   new Promise((resolve, reject) => {
     try {
       requireBrowser();
@@ -42,11 +42,13 @@ export const pickImageFile = (): Promise<File | null> =>
     }
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'image/*';
+    input.accept = accept;
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.oncancel = () => resolve(null);
     input.click();
   });
+
+export const pickImageFile = () => pickFile('image/*');
 
 // Shrinks the picture in the browser first: phone photos are several MB, students are on mobile data.
 export const resizeImage = async (file: File, maxSide: number): Promise<Blob> => {

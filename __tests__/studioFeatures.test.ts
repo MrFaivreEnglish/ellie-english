@@ -1,0 +1,398 @@
+import fs from 'fs';
+import path from 'path';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+jest.mock('../lib/config', () => ({
+  supabaseUrl: 'https://example.supabase.co',
+  supabaseAnonKey: 'anon-key',
+  builtInTeacherCode: '',
+  studentAppUrl: 'https://example.github.io/ellie/',
+}));
+jest.mock('../features/account/accountStorage', () => ({
+  getSupabaseClient: jest.fn(),
+  getSignedInAccountAccessToken: jest.fn(() => Promise.resolve('teacher-token')),
+}));
+
+import { parseDelimited, tableToWordText } from '../features/packs/wordTable';
+import {
+  clearDraftSnapshot,
+  loadDraftSnapshot,
+  preflightWarnings,
+  saveDraftSnapshot,
+} from '../features/packs/studioSafety';
+import { buildPrintSheetHtml, makeQrDataUrl } from '../features/packs/teacherShare';
+import {
+  duplicateLesson,
+  lessonWordGroups,
+  moveChapter,
+  moveItem,
+  renameLevel,
+  renumberChapters,
+  type PackDraft,
+  type TeacherChapter,
+} from '../features/packs/teacherPackLogic';
+import { studioDictionaries, translateStudio } from '../features/packs/studioText';
+import {
+  deleteTeacher,
+  fetchAdminTeachers,
+  fetchTeacherSpace,
+  setTeacherSuspended,
+} from '../features/packs/teacherPackApi';
+
+const draft = (patch: Partial<PackDraft> = {}): PackDraft => ({
+  name: 'Mr Dupont',
+  welcome: '',
+  libraryIds: ['47'],
+  lessons: [],
+  chapters: [],
+  hiddenGrammarTopics: [],
+  ...patch,
+});
+
+const chapter = (id: string, level: string, title = id): TeacherChapter => ({ id, categoryTitle: level, title, url: 'https://x.y' });
+
+describe('spreadsheet import', () => {
+  it('reads comma, semicolon and tab files', () => {
+    expect(tableToWordText('pea,pois\ncarrot,carotte')).toBe('pea\tpois\ncarrot\tcarotte');
+    expect(tableToWordText('pea;pois\ncarrot;carotte')).toBe('pea\tpois\ncarrot\tcarotte');
+    expect(tableToWordText('pea\tpois\ncarrot\tcarotte')).toBe('pea\tpois\ncarrot\tcarotte');
+  });
+
+  it('keeps commas inside quoted cells, quotes and line breaks', () => {
+    expect(tableToWordText('"peas, green","pois, verts"\n"say ""hi""","dis ""salut"""')).toBe(
+      'peas, green\tpois, verts\nsay "hi"\tdis "salut"'
+    );
+    expect(parseDelimited('a,"b\nc"\nd,e', ',')).toEqual([['a', 'b\nc'], ['d', 'e']]);
+  });
+
+  it('skips a header row in English or French, and a byte-order mark', () => {
+    expect(tableToWordText('﻿English,French\npea,pois')).toBe('pea\tpois');
+    expect(tableToWordText('Anglais;Français\npea;pois')).toBe('pea\tpois');
+    // A first row that is real vocabulary is kept.
+    expect(tableToWordText('word,mot\nreal,vrai').split('\n')).toEqual(['real\tvrai']);
+    expect(tableToWordText('cat,chat\ndog,chien').split('\n')).toHaveLength(2);
+  });
+
+  it('ignores extra columns, blank lines and incomplete rows, and handles Windows line ends', () => {
+    expect(tableToWordText('pea,pois,extra\r\n\r\nonlyone,\r\nleek,poireau\r\n')).toBe('pea\tpois\nleek\tpoireau');
+  });
+
+  it('returns nothing for a file with no usable rows', () => {
+    expect(tableToWordText('')).toBe('');
+    expect(tableToWordText('just one column\nanother')).toBe('');
+  });
+});
+
+describe('checks before publishing', () => {
+  it('has nothing to say about a complete Ellie', () => {
+    expect(preflightWarnings(draft())).toEqual([]);
+  });
+
+  it('notices a missing name and an empty Ellie', () => {
+    expect(preflightWarnings(draft({ name: '  ', libraryIds: [] })).map((w) => w.kind)).toEqual(['noName', 'empty']);
+  });
+
+  it('lists own lessons that have no card picture', () => {
+    const warnings = preflightWarnings(
+      draft({
+        lessons: [
+          { id: 'a', title: 'Veg', category: 'x', flashcards: [], thumbnailUrl: '' },
+          { id: 'b', title: 'Fruit', category: 'x', flashcards: [], thumbnailUrl: 'https://x.y/t.webp' },
+        ],
+      })
+    );
+    expect(warnings).toEqual([{ kind: 'noPicture', titles: ['Veg'] }]);
+  });
+
+  it('notices a chapter that opens a lesson the Ellie no longer has', () => {
+    const opens = (lessonId: string): TeacherChapter => ({
+      ...chapter('c1', '6B', 'Unit 1'),
+      appLink: { target: 'vocabulary', lessonTitle: 'L', lessonId },
+    });
+    expect(preflightWarnings(draft({ chapters: [opens('999')] }))).toEqual([{ kind: 'broken', titles: ['Unit 1'] }]);
+    expect(preflightWarnings(draft({ chapters: [opens('47')] }))).toEqual([]);
+  });
+});
+
+describe('draft autosave', () => {
+  const store: Record<string, string> = {};
+  beforeEach(() => {
+    for (const key of Object.keys(store)) delete store[key];
+    jest.mocked(AsyncStorage.getItem).mockImplementation((key: string) => Promise.resolve(store[key] ?? null));
+    jest.mocked(AsyncStorage.setItem).mockImplementation((key: string, value: string) => {
+      store[key] = value;
+      return Promise.resolve();
+    });
+    jest.mocked(AsyncStorage.removeItem).mockImplementation((key: string) => {
+      delete store[key];
+      return Promise.resolve();
+    });
+  });
+
+  it('saves, loads and clears the unpublished changes of one Ellie', async () => {
+    await saveDraftSnapshot('ABCD-23', 4, draft({ welcome: 'Hi' }));
+    const loaded = await loadDraftSnapshot('ABCD-23');
+    expect(loaded?.baseVersion).toBe(4);
+    expect(loaded?.draft.welcome).toBe('Hi');
+    expect(await loadDraftSnapshot('OTHER-1')).toBeNull();
+    await clearDraftSnapshot('ABCD-23');
+    expect(await loadDraftSnapshot('ABCD-23')).toBeNull();
+  });
+
+  it('ignores damaged saved data', async () => {
+    store['@ellie_studio_draft_v1:ABCD-23'] = '{not json';
+    expect(await loadDraftSnapshot('ABCD-23')).toBeNull();
+    store['@ellie_studio_draft_v1:ABCD-23'] = JSON.stringify({ nope: true });
+    expect(await loadDraftSnapshot('ABCD-23')).toBeNull();
+  });
+});
+
+describe('sharing', () => {
+  it('draws a real QR code', async () => {
+    const url = await makeQrDataUrl('https://example.github.io/ellie/?teacher=ABCD-23');
+    expect(url.startsWith('data:image/png;base64,')).toBe(true);
+    expect(url.length).toBeGreaterThan(200);
+  });
+
+  it('builds the board sheet and escapes what a teacher typed', () => {
+    const html = buildPrintSheetHtml({
+      name: '<script>alert(1)</script> & "Co"',
+      link: 'https://x.y/?teacher=ABCD-23&a="b"',
+      code: 'ABCD-23',
+      qr: 'data:image/png;base64,AAA',
+      lang: 'fr',
+      labels: { heading: 'Révisez avec Ellie', subtitle: 'Notre cours', scan: 'Scannez', codeIntro: 'Code :', alt: 'QR' },
+    });
+    expect(html).toContain('<html lang="fr">');
+    expect(html).toContain('Révisez avec Ellie');
+    expect(html).toContain('ABCD-23');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+    expect(html).toContain('&quot;b&quot;');
+  });
+});
+
+describe('ordering', () => {
+  it('moves items and stops at the ends', () => {
+    expect(moveItem(['a', 'b', 'c'], 1, -1)).toEqual(['b', 'a', 'c']);
+    expect(moveItem(['a', 'b', 'c'], 1, 1)).toEqual(['a', 'c', 'b']);
+    const same = ['a', 'b'];
+    expect(moveItem(same, 0, -1)).toBe(same);
+    expect(moveItem(same, 1, 1)).toBe(same);
+  });
+
+  it('numbers chapters 1, 2, 3 inside each level', () => {
+    const numbered = renumberChapters([chapter('a', '6B'), chapter('b', '5A'), chapter('c', '6B'), chapter('d', '5A')]);
+    expect(numbered.map((item) => [item.id, item.position])).toEqual([['a', 1], ['b', 1], ['c', 2], ['d', 2]]);
+  });
+
+  it('moves a chapter only among the chapters of its own level', () => {
+    const list = renumberChapters([chapter('a', '6B'), chapter('x', '5A'), chapter('b', '6B'), chapter('y', '5A')]);
+    const moved = moveChapter(list, 'b', -1);
+    expect(moved.map((item) => item.id)).toEqual(['b', 'x', 'a', 'y']);
+    expect(moved.filter((item) => item.categoryTitle === '6B').map((item) => [item.id, item.position])).toEqual([['b', 1], ['a', 2]]);
+    // The first chapter of a level cannot go up, the last cannot go down.
+    expect(moveChapter(list, 'a', -1)).toBe(list);
+    expect(moveChapter(list, 'b', 1)).toBe(list);
+  });
+
+  it('renames a level and keeps the order', () => {
+    const list = renumberChapters([chapter('a', '6B'), chapter('b', '6B'), chapter('c', '5A')]);
+    const renamed = renameLevel(list, '6B', '6C');
+    expect(renamed.map((item) => [item.id, item.categoryTitle, item.position])).toEqual([['a', '6C', 1], ['b', '6C', 2], ['c', '5A', 1]]);
+  });
+
+  it('duplicates a lesson right after the original, as an independent copy', () => {
+    const lessons = [
+      { id: 'a', title: 'Veg', category: 'x', flashcards: [{ english: 'pea', french: 'pois' }], thumbnailUrl: 'https://x.y/t.webp' },
+      { id: 'b', title: 'Fruit', category: 'x', flashcards: [] },
+    ];
+    const result = duplicateLesson(lessons, 'a', '(copie)', 1700000000000);
+    expect(result.map((lesson) => lesson.title)).toEqual(['Veg', 'Veg (copie)', 'Fruit']);
+    expect(result[1].id).not.toBe('a');
+    expect(result[1].thumbnailUrl).toBe('https://x.y/t.webp');
+    result[1].flashcards[0].english = 'changed';
+    expect(lessons[0].flashcards[0].english).toBe('pea');
+    expect(duplicateLesson(lessons, 'missing')).toBe(lessons);
+  });
+
+  it('groups a library lesson’s words the way the lesson shows them', () => {
+    expect(lessonWordGroups({ flashcards: [{ english: 'a', french: 'b' }] })).toEqual([{ words: [{ english: 'a', french: 'b' }] }]);
+    expect(lessonWordGroups({ flashcards: [{ category: 'Fruit', words: [{ english: 'a', french: 'b' }] }] })).toEqual([
+      { category: 'Fruit', words: [{ english: 'a', french: 'b' }] },
+    ]);
+    expect(lessonWordGroups(null)).toEqual([]);
+  });
+});
+
+describe('Studio text', () => {
+  const en = studioDictionaries.en;
+  const fr = studioDictionaries.fr;
+
+  it('has every English text in French, and nothing extra', () => {
+    expect(Object.keys(fr).sort()).toEqual(Object.keys(en).sort());
+  });
+
+  it('never leaves a French text empty or identical placeholders unfilled', () => {
+    const placeholders = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort().join(',');
+    Object.keys(en).forEach((key) => {
+      expect(fr[key].trim().length).toBeGreaterThan(0);
+      // The French sentence must use the same {values} as the English one.
+      expect(placeholders(fr[key])).toBe(placeholders(en[key]));
+    });
+  });
+
+  it('has both plural forms wherever one exists', () => {
+    Object.keys(en).forEach((key) => {
+      if (key.endsWith('_one')) expect(en[key.replace(/_one$/, '_other')]).toBeDefined();
+      if (key.endsWith('_other')) expect(en[key.replace(/_other$/, '_one')]).toBeDefined();
+    });
+  });
+
+  it('fills in values and picks singular or plural', () => {
+    expect(translateStudio('en', 'words', { count: 1 })).toBe('1 word');
+    expect(translateStudio('en', 'words', { count: 5 })).toBe('5 words');
+    expect(translateStudio('fr', 'words', { count: 1 })).toBe('1 mot');
+    expect(translateStudio('fr', 'words', { count: 0 })).toBe('0 mots');
+    expect(translateStudio('fr', 'navLibraryHint', { count: 3, total: 66 })).toBe('3 sur 66 choisies');
+    expect(translateStudio('en', 'signOutAs', { username: 'sam' })).toBe('Sign out (sam)');
+  });
+
+  it('only uses text keys that exist, in every Studio screen', () => {
+    const files = [
+      ...fs.readdirSync(path.join(__dirname, '../features/packs')).filter((name) => /^(Studio|TeacherSpace).*\.tsx$/.test(name)).map((name) => path.join(__dirname, '../features/packs', name)),
+      path.join(__dirname, '../studio/StudioLogin.tsx'),
+      path.join(__dirname, '../studio/StudioApp.tsx'),
+    ];
+    const baseKeys = new Set(Object.keys(en).map((key) => key.replace(/_(one|other)$/, '')));
+    const missing: string[] = [];
+    files.forEach((file) => {
+      const source = fs.readFileSync(file, 'utf8');
+      for (const match of source.matchAll(/\bt\('([A-Za-z0-9]+)'/g)) {
+        if (!baseKeys.has(match[1])) missing.push(`${path.basename(file)}: ${match[1]}`);
+      }
+    });
+    expect(missing).toEqual([]);
+  });
+});
+
+describe('usage and admin calls', () => {
+  const calls: { url: string; body: any }[] = [];
+  const respond = (body: unknown) => {
+    (globalThis as any).fetch = jest.fn((url: string, init: any) => {
+      calls.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    });
+  };
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  it('reads usage numbers, admin and paused flags', async () => {
+    respond({
+      isTeacher: true,
+      isAdmin: true,
+      suspended: false,
+      packs: [],
+      stats: [{ day: '2026-10-04', opens: 3 }, { day: '2026-10-05', opens: '5' }, { nope: 1 }],
+    });
+    const space = await fetchTeacherSpace();
+    expect(space.isAdmin).toBe(true);
+    expect(space.stats).toEqual([{ day: '2026-10-04', opens: 3 }, { day: '2026-10-05', opens: 5 }]);
+  });
+
+  it('treats a paused teacher as locked out', async () => {
+    respond({ isTeacher: false, isAdmin: false, suspended: true, packs: [], stats: [] });
+    expect(await fetchTeacherSpace()).toMatchObject({ isTeacher: false, suspended: true });
+  });
+
+  it('still understands an older server answer', async () => {
+    respond({ isTeacher: true, packs: [] });
+    expect(await fetchTeacherSpace()).toMatchObject({ isAdmin: false, suspended: false, stats: [] });
+  });
+
+  it('sends the three owner actions', async () => {
+    respond({ teachers: [{ userId: 'u1', username: 'sam' }], ok: true });
+    expect(await fetchAdminTeachers()).toHaveLength(1);
+    await setTeacherSuspended('u1', true);
+    await deleteTeacher('u1');
+    expect(calls.map((call) => call.body)).toEqual([
+      { action: 'admin-list' },
+      { action: 'admin-set-suspended', userId: 'u1', suspended: true },
+      { action: 'admin-delete-teacher', userId: 'u1' },
+    ]);
+  });
+});
+
+describe('counting Ellie openings', () => {
+  const store: Record<string, string> = {};
+  const posts: any[] = [];
+
+  const load = () => {
+    let storage!: typeof import('../features/packs/packStorage');
+    jest.isolateModules(() => {
+      storage = require('../features/packs/packStorage');
+    });
+    return storage;
+  };
+
+  beforeEach(() => {
+    for (const key of Object.keys(store)) delete store[key];
+    posts.length = 0;
+    jest.mocked(AsyncStorage.getItem).mockImplementation((key: string) => Promise.resolve(store[key] ?? null));
+    jest.mocked(AsyncStorage.setItem).mockImplementation((key: string, value: string) => {
+      store[key] = value;
+      return Promise.resolve();
+    });
+    jest.mocked(AsyncStorage.removeItem).mockImplementation((key: string) => {
+      delete store[key];
+      return Promise.resolve();
+    });
+    (globalThis as any).fetch = jest.fn((url: string, init: any) => {
+      if (url.includes('record_pack_open')) posts.push(JSON.parse(init.body));
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(null) });
+    });
+  });
+
+  it('counts nothing for the default Ellie', async () => {
+    await load().recordPackOpenOncePerDay(new Date('2026-10-05T10:00:00Z'));
+    expect(posts).toEqual([]);
+  });
+
+  it('counts one opening per device per day, sending only the code', async () => {
+    store['@ellie_active_pack_code_v1'] = 'ABCD-23';
+    const storage = load();
+    await storage.recordPackOpenOncePerDay(new Date('2026-10-05T10:00:00Z'));
+    await storage.recordPackOpenOncePerDay(new Date('2026-10-05T18:00:00Z'));
+    expect(posts).toEqual([{ p_code: 'ABCD-23' }]);
+    await storage.recordPackOpenOncePerDay(new Date('2026-10-06T08:00:00Z'));
+    expect(posts).toHaveLength(2);
+  });
+
+  it('tries again later if the count could not be sent', async () => {
+    store['@ellie_active_pack_code_v1'] = 'ABCD-23';
+    (globalThis as any).fetch = jest.fn(() => Promise.reject(new Error('offline')));
+    const storage = load();
+    await storage.recordPackOpenOncePerDay(new Date('2026-10-05T10:00:00Z'));
+    expect(store['@ellie_pack_open_day_v1']).toBeUndefined();
+  });
+
+  it('counts again after switching to another Ellie the same day', async () => {
+    store['@ellie_active_pack_code_v1'] = 'ABCD-23';
+    const storage = load();
+    await storage.recordPackOpenOncePerDay(new Date('2026-10-05T10:00:00Z'));
+    store['@ellie_active_pack_code_v1'] = 'WXYZ-98';
+    const other = load();
+    await other.recordPackOpenOncePerDay(new Date('2026-10-05T11:00:00Z'));
+    expect(posts.map((post) => post.p_code)).toEqual(['ABCD-23', 'WXYZ-98']);
+  });
+});
+
+describe('server function', () => {
+  it('is valid TypeScript syntax', () => {
+    const ts = require('typescript');
+    const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/class-packs/index.ts'), 'utf8');
+    const result = ts.transpileModule(source, { reportDiagnostics: true, compilerOptions: { target: 'ES2022', module: 'ESNext' } });
+    expect(result.diagnostics.map((diagnostic: any) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))).toEqual([]);
+  });
+});

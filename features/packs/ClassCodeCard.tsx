@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { confirmDestructive, notify } from '../lessons/admin/adminDialogs';
 import Text from '../shared/ThemedText';
 import { useTheme } from '../settings/ThemeContext';
 import { bilingual } from '../shared/bilingual';
@@ -44,7 +45,7 @@ export default function ClassCodeCard() {
     try {
       const result = await joinClass(code);
       if (!result.ok) {
-        Alert.alert(bilingual('Could not join', 'Impossible de rejoindre'), joinErrorMessage(result.reason));
+        notify(bilingual('Could not join', 'Impossible de rejoindre'), joinErrorMessage(result.reason));
         return;
       }
       setActivePack(result.pack);
@@ -54,26 +55,20 @@ export default function ClassCodeCard() {
     }
   }, [code]);
 
+  // confirmDestructive works on the web too, where React Native's Alert shows nothing.
   const handleLeave = useCallback(() => {
-    Alert.alert(
+    confirmDestructive(
       bilingual('Leave this teacher’s Ellie?', 'Quitter l’Ellie de ce prof ?'),
       bilingual('Ellie goes back to the default lessons. Your progress is kept.', 'Ellie reprend les leçons par défaut. Ta progression est conservée.'),
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Leave',
-          style: 'destructive',
-          onPress: async () => {
-            setIsBusy(true);
-            try {
-              await leaveClass();
-              setActivePack(null);
-            } finally {
-              setIsBusy(false);
-            }
-          },
-        },
-      ]
+      async () => {
+        setIsBusy(true);
+        try {
+          await leaveClass();
+          setActivePack(null);
+        } finally {
+          setIsBusy(false);
+        }
+      }
     );
   }, []);
 

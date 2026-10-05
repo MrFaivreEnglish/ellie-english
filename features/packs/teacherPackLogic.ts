@@ -18,6 +18,8 @@ export type TeacherChapter = {
   url: string;
   // Optional vocabulary lesson (library or the teacher's own) opened from the chapter.
   appLink?: { target: 'vocabulary'; lessonTitle: string; lessonId: string };
+  // Place within its level (1, 2, 3...), so students see chapters in the teacher's order.
+  position?: number;
   createdAt?: string;
 };
 
@@ -75,6 +77,71 @@ export const toggleLibraryCategory = (ids: string[], categoryLessonIds: string[]
   const allPicked = categoryLessonIds.every((id) => ids.includes(id));
   if (allPicked) return ids.filter((id) => !categoryLessonIds.includes(id));
   return [...ids, ...categoryLessonIds.filter((id) => !ids.includes(id))];
+};
+
+// Moves one item up (-1) or down (+1); a move past either end changes nothing.
+export const moveItem = <T,>(items: T[], index: number, delta: -1 | 1): T[] => {
+  const target = index + delta;
+  if (index < 0 || index >= items.length || target < 0 || target >= items.length) return items;
+  const next = [...items];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
+};
+
+// Moves a chapter among the chapters of the same level only, then renumbers every level.
+export const moveChapter = (chapters: TeacherChapter[], chapterId: string, delta: -1 | 1): TeacherChapter[] => {
+  const index = chapters.findIndex((chapter) => chapter.id === chapterId);
+  if (index < 0) return chapters;
+  const level = chapters[index].categoryTitle;
+  let target = index + delta;
+  while (target >= 0 && target < chapters.length && chapters[target].categoryTitle !== level) target += delta;
+  if (target < 0 || target >= chapters.length) return chapters;
+  const next = [...chapters];
+  [next[index], next[target]] = [next[target], next[index]];
+  return renumberChapters(next);
+};
+
+// position = 1, 2, 3... inside each level, following the order of the list.
+export const renumberChapters = (chapters: TeacherChapter[]): TeacherChapter[] => {
+  const counters = new Map<string, number>();
+  return chapters.map((chapter) => {
+    const position = (counters.get(chapter.categoryTitle) ?? 0) + 1;
+    counters.set(chapter.categoryTitle, position);
+    return chapter.position === position ? chapter : { ...chapter, position };
+  });
+};
+
+export const renameLevel = (chapters: TeacherChapter[], from: string, to: string): TeacherChapter[] =>
+  renumberChapters(chapters.map((chapter) => (chapter.categoryTitle === from ? { ...chapter, categoryTitle: to } : chapter)));
+
+// A copy placed right after the original, with its own id so editing one leaves the other alone.
+export const duplicateLesson = (
+  lessons: TeacherLesson[],
+  lessonId: string,
+  copySuffix = '(copy)',
+  now = Date.now()
+): TeacherLesson[] => {
+  const index = lessons.findIndex((lesson) => lesson.id === lessonId);
+  if (index < 0) return lessons;
+  const original = lessons[index];
+  const copy: TeacherLesson = {
+    ...original,
+    id: makeTeacherLessonId(now),
+    title: `${original.title} ${copySuffix}`.slice(0, 120),
+    flashcards: original.flashcards.map((word) => ({ ...word })),
+    createdAt: new Date(now).toISOString(),
+  };
+  return [...lessons.slice(0, index + 1), copy, ...lessons.slice(index + 1)];
+};
+
+// A library lesson's words, grouped the way the lesson shows them (flat lessons have one group).
+export const lessonWordGroups = (lesson: { flashcards?: any[] } | null | undefined): Array<{ category?: string; words: Word[] }> => {
+  const cards = lesson?.flashcards;
+  if (!Array.isArray(cards) || cards.length === 0) return [];
+  if (Array.isArray(cards[0]?.words)) {
+    return cards.map((group) => ({ category: group.category, words: Array.isArray(group.words) ? group.words : [] }));
+  }
+  return [{ words: cards }];
 };
 
 const sorted = (values: string[]) => [...values].sort();

@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { builtInTeacherCode } from '../../lib/config';
+import { builtInTeacherCode, supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import {
   ACTIVE_PACK_NAME_KEY,
   fetchPackByCode,
@@ -112,7 +112,31 @@ export const readTeacherCodeFromUrl = (): string | null => {
 //  - Built-in code: adopted straight away, without the network. If the phone is offline on
 //    first launch it shows nothing from the default Ellie rather than the wrong teacher's content.
 //  - Teacher link: validated like a typed code. A wrong or unreachable link leaves things as they are.
-export const applyEntryTeacherCode = async (): Promise<void> => {
+const LAST_OPEN_KEY = '@ellie_pack_open_day_v1';
+
+// Tells the teacher "Ellie was opened today on a device", at most once per device per day.
+// Only the class code is sent: no student, device id or account.
+export const recordPackOpenOncePerDay = async (now = new Date()): Promise<void> => {
+  try {
+    const code = await getActivePackCode();
+    if (!code || !supabaseUrl || !supabaseAnonKey) return;
+    const marker = `${code}:${now.toISOString().slice(0, 10)}`;
+    if ((await AsyncStorage.getItem(LAST_OPEN_KEY)) === marker) return;
+
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/record_pack_open`, {
+      method: 'POST',
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_code: code }),
+    });
+    if (response.ok) await AsyncStorage.setItem(LAST_OPEN_KEY, marker);
+  } catch {}
+};
+
+const applyEntryCode = async (): Promise<void> => {
   if (isTeacherCodeLocked()) {
     if ((await getActivePackCode()) !== builtInTeacherCode) {
       await setActivePackCode(builtInTeacherCode);
@@ -133,4 +157,13 @@ export const applyEntryTeacherCode = async (): Promise<void> => {
     joinClass(urlCode).catch(() => null),
     new Promise((resolve) => setTimeout(resolve, ENTRY_JOIN_TIMEOUT_MS)),
   ]);
+};
+
+export const applyEntryTeacherCode = async (): Promise<void> => {
+  try {
+    await applyEntryCode();
+  } finally {
+    // Not awaited: counting must never slow the launch down.
+    void recordPackOpenOncePerDay();
+  }
 };

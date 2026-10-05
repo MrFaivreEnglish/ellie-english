@@ -4,6 +4,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme } from '../features/settings/ThemeContext';
 import { clearAccountSession, loadAccountSession, type AccountSession } from '../features/account/accountStorage';
 import TeacherSpaceScreen from '../features/packs/TeacherSpaceScreen';
+import { StudioTextProvider } from '../features/packs/studioText';
 import StudioLogin from './StudioLogin';
 
 // Ellie Studio: a separate web app (same repo, same backend) where teachers build their own
@@ -51,7 +52,9 @@ export default function StudioApp() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <StudioInner />
+        <StudioTextProvider>
+          <StudioInner />
+        </StudioTextProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

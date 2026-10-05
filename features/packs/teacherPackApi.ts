@@ -2,6 +2,35 @@ import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { getSignedInAccountAccessToken } from '../account/accountStorage';
 import type { PackDraft, TeacherChapter, TeacherLesson } from './teacherPackLogic';
 
+// How many times Ellie was opened on a day (one count per device per day). Nobody is identified.
+export type DailyOpens = { day: string; opens: number };
+
+export type TeacherSpace = {
+  isTeacher: boolean;
+  isAdmin: boolean;
+  suspended: boolean;
+  packs: TeacherPack[];
+  stats: DailyOpens[];
+};
+
+export type AdminTeacher = {
+  userId: string;
+  username: string;
+  suspended: boolean;
+  createdAt: string;
+  isYou: boolean;
+  opens7d: number;
+  pack: {
+    code: string;
+    name: string;
+    version: number;
+    publishedAt: string;
+    libraryCount: number;
+    lessonCount: number;
+    chapterCount: number;
+  } | null;
+};
+
 export type TeacherPack = PackDraft & {
   code: string;
   version: number;
@@ -56,6 +85,7 @@ const toTeacherPack = (raw: any): TeacherPack => ({
         categoryTitle: String(chapter.categoryTitle ?? ''),
         title: String(chapter.title ?? ''),
         url: String(chapter.url ?? ''),
+        ...(Number(chapter.position) > 0 ? { position: Number(chapter.position) } : {}),
         ...(chapter.appLink?.lessonId
           ? { appLink: { target: 'vocabulary' as const, lessonTitle: String(chapter.appLink.lessonTitle ?? ''), lessonId: String(chapter.appLink.lessonId) } }
           : {}),
@@ -68,13 +98,48 @@ const toTeacherPack = (raw: any): TeacherPack => ({
     : [],
 });
 
-export const fetchTeacherSpace = async (): Promise<{ isTeacher: boolean; packs: TeacherPack[] }> => {
+export const fetchTeacherSpace = async (): Promise<TeacherSpace> => {
   const token = await getToken();
   const payload = await readJson(await fetch(ENDPOINT(), { method: 'GET', headers: headers(token) }));
   return {
     isTeacher: payload.isTeacher === true,
+    isAdmin: payload.isAdmin === true,
+    suspended: payload.suspended === true,
     packs: Array.isArray(payload.packs) ? payload.packs.map(toTeacherPack) : [],
+    stats: Array.isArray(payload.stats)
+      ? payload.stats
+          .filter((row: any) => typeof row?.day === 'string')
+          .map((row: any): DailyOpens => ({ day: row.day, opens: Number(row.opens) || 0 }))
+      : [],
   };
+};
+
+export const fetchAdminTeachers = async (): Promise<AdminTeacher[]> => {
+  const token = await getToken();
+  const payload = await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'admin-list' }),
+  }));
+  return Array.isArray(payload.teachers) ? payload.teachers : [];
+};
+
+export const setTeacherSuspended = async (userId: string, suspended: boolean): Promise<void> => {
+  const token = await getToken();
+  await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'admin-set-suspended', userId, suspended }),
+  }));
+};
+
+export const deleteTeacher = async (userId: string): Promise<void> => {
+  const token = await getToken();
+  await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'admin-delete-teacher', userId }),
+  }));
 };
 
 // Free sign-up while testing: the account accepts the rules and becomes a teacher.

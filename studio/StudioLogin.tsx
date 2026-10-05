@@ -7,6 +7,8 @@ import {
   signInWithSupabase,
   type AccountSession,
 } from '../features/account/accountStorage';
+import { useStudioText } from '../features/packs/studioText';
+import { LanguageSwitch, ThemeToggle, useStudioTones } from '../features/packs/StudioParts';
 
 const FONT_FAMILY = Platform.select({
   web: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -14,9 +16,11 @@ const FONT_FAMILY = Platform.select({
 });
 
 // Teachers use the same Ellie accounts as students (username and password), so an existing
-// account works. Being allowed into the studio is a separate step, done by the Ellie admin.
+// account works. Anyone can create one; becoming a teacher is the next step, inside the studio.
 export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: AccountSession) => void }) {
   const { colors } = useTheme();
+  const { t } = useStudioText();
+  const tones = useStudioTones();
   const [mode, setMode] = useState<'signin' | 'create'>('signin');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -32,7 +36,7 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
         : await createSupabaseAccount(username, password, 0);
       onSignedIn(session);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Something went wrong. Try again.');
+      setError(caught instanceof Error ? caught.message : t('somethingWrong'));
     } finally {
       setIsBusy(false);
     }
@@ -43,42 +47,46 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]}>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.brand, { color: colors.primary }]}>Ellie Studio</Text>
+        <View style={styles.header}>
+          <Text style={[styles.brand, { color: colors.primary }]}>{t('loginTitle')}</Text>
+          <View style={styles.headerTools}>
+            <LanguageSwitch />
+            <ThemeToggle />
+          </View>
+        </View>
         <Text style={[styles.body, { color: colors.secondaryText }]}>
-          {mode === 'signin'
-            ? 'Sign in to build your own version of Ellie for your students.'
-            : 'Create your account. It is free while we test, and you can start building right away.'}
+          {mode === 'signin' ? t('loginIntroSignIn') : t('loginIntroCreate')}
         </Text>
         <TextInput
           value={username}
           onChangeText={setUsername}
-          placeholder="Username"
+          placeholder={t('username')}
           placeholderTextColor={colors.secondaryText}
           autoCapitalize="none"
           autoCorrect={false}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-          accessibilityLabel="Username"
+          accessibilityLabel={t('username')}
         />
         <TextInput
           value={password}
           onChangeText={setPassword}
-          placeholder="Password"
+          placeholder={t('password')}
           placeholderTextColor={colors.secondaryText}
           secureTextEntry
           autoCapitalize="none"
           autoCorrect={false}
           onSubmitEditing={canSubmit ? submit : undefined}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-          accessibilityLabel="Password"
+          accessibilityLabel={t('password')}
         />
-        {!!error && <Text style={styles.error}>{error}</Text>}
+        {!!error && <Text style={[styles.error, { color: tones.error }]}>{error}</Text>}
         <Pressable
           onPress={submit}
           disabled={!canSubmit}
           style={[styles.button, { backgroundColor: colors.primary }, !canSubmit && styles.disabled]}
           accessibilityRole="button"
         >
-          {isBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>}
+          {isBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{mode === 'signin' ? t('signIn') : t('createAccount')}</Text>}
         </Pressable>
         <Pressable
           onPress={() => {
@@ -89,7 +97,7 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
           accessibilityRole="button"
         >
           <Text style={[styles.switchText, { color: colors.primary }]}>
-            {mode === 'signin' ? 'No account yet? Create one' : 'I already have an account'}
+            {mode === 'signin' ? t('noAccount') : t('haveAccount')}
           </Text>
         </Pressable>
       </View>
@@ -100,6 +108,8 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
 const styles = StyleSheet.create({
   screen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
   card: { width: '100%', maxWidth: 420, borderWidth: 1.5, borderRadius: 16, padding: 24, gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
+  headerTools: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brand: { fontFamily: FONT_FAMILY, fontSize: 28, fontWeight: '800' },
   body: { fontFamily: FONT_FAMILY, fontSize: 14, lineHeight: 20 },
   input: { fontFamily: FONT_FAMILY, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, minHeight: 44 },

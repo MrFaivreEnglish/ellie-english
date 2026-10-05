@@ -6,6 +6,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 const PACKS_TABLE = 'class_packs';
 const TEACHERS_TABLE = 'class_pack_teachers';
 const ADMIN_TABLE = 'admin_content_publishers';
+const DAILY_TABLE = 'class_pack_daily';
+const PROFILES_TABLE = 'student_profiles';
+const STATS_DAYS = 14;
 const MAX_PACKS_PER_TEACHER = 5;
 const MAX_LIBRARY_IDS = 500;
 const MAX_CUSTOM_LESSONS = 200;
@@ -101,11 +104,25 @@ const normalizeChapter = (raw: any, now: string) => {
     title,
     url,
     ...(appLink ? { appLink } : {}),
-    position: 0,
+    // 1, 2, 3... inside its level: the order the teacher chose.
+    position: Number.isInteger(Number(raw?.position)) ? Math.min(Math.max(Number(raw.position), 0), 999) : 0,
     isCustom: true,
     createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
     updatedAt: now,
   };
+};
+
+const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+// The last STATS_DAYS days (UTC), oldest first, with zeros for days nobody opened Ellie.
+const buildDailySeries = (rows: Array<{ day: string; opens: number }>) => {
+  const byDay = new Map(rows.map((row) => [row.day, Number(row.opens) || 0]));
+  const series: Array<{ day: string; opens: number }> = [];
+  for (let offset = STATS_DAYS - 1; offset >= 0; offset -= 1) {
+    const day = isoDay(new Date(Date.now() - offset * 86400000));
+    series.push({ day, opens: byDay.get(day) ?? 0 });
+  }
+  return series;
 };
 
 Deno.serve(async (request) => {
@@ -136,22 +153,37 @@ Deno.serve(async (request) => {
   });
 
   const [{ data: teacher, error: teacherError }, { data: admin }] = await Promise.all([
-    db.from(TEACHERS_TABLE).select('user_id').eq('user_id', userId).maybeSingle(),
+    db.from(TEACHERS_TABLE).select('user_id,suspended').eq('user_id', userId).maybeSingle(),
     db.from(ADMIN_TABLE).select('user_id').eq('user_id', userId).maybeSingle(),
   ]);
   if (teacherError) return jsonResponse({ error: 'Teacher access is not configured yet.' }, 500);
-  const isTeacher = !!teacher || !!admin;
+  const isAdmin = !!admin;
+  // A paused teacher is locked out; the owner (admin) is never paused.
+  const isSuspended = !!teacher?.suspended && !isAdmin;
+  const isTeacher = (!!teacher && !isSuspended) || isAdmin;
 
   if (request.method === 'GET') {
-    if (!isTeacher) return jsonResponse({ isTeacher: false, packs: [] });
+    if (isSuspended) return jsonResponse({ isTeacher: false, isAdmin: false, suspended: true, packs: [], stats: [] });
+    if (!isTeacher) return jsonResponse({ isTeacher: false, isAdmin, suspended: false, packs: [], stats: [] });
     const { data: packs, error } = await db
       .from(PACKS_TABLE)
       .select('code,name,version,payload,published_at')
       .eq('owner_id', userId)
       .order('created_at', { ascending: true });
     if (error) return jsonResponse({ error: 'Could not load your classes.' }, 500);
+
+    let dailyRows: Array<{ day: string; opens: number }> = [];
+    if (packs && packs.length) {
+      const since = isoDay(new Date(Date.now() - (STATS_DAYS - 1) * 86400000));
+      const { data: daily } = await db.from(DAILY_TABLE).select('day,opens').eq('code', packs[0].code).gte('day', since);
+      dailyRows = daily ?? [];
+    }
+
     return jsonResponse({
       isTeacher: true,
+      isAdmin,
+      suspended: false,
+      stats: buildDailySeries(dailyRows),
       packs: (packs ?? []).map((pack: any) => ({
         code: pack.code,
         name: pack.name,
@@ -173,6 +205,7 @@ Deno.serve(async (request) => {
   // Set the function secret CLASS_PACKS_OPEN_SIGNUP to "false" to close sign-up without redeploying.
   if (body?.action === 'register') {
     if (isTeacher) return jsonResponse({ isTeacher: true });
+    if (isSuspended) return jsonResponse({ error: 'Your access is paused. Contact the owner.' }, 403);
     if (Deno.env.get('CLASS_PACKS_OPEN_SIGNUP') === 'false') {
       return jsonResponse({ error: 'Teacher sign-up is closed for now. Ask for access.' }, 403);
     }
@@ -184,6 +217,78 @@ Deno.serve(async (request) => {
     return jsonResponse({ isTeacher: true });
   }
 
+  // ---- Owner-only actions: who builds an Ellie, and the controls over them ----
+  if (typeof body?.action === 'string' && body.action.startsWith('admin-')) {
+    if (!isAdmin) return jsonResponse({ error: 'Only the owner can do this.' }, 403);
+
+    if (body.action === 'admin-list') {
+      const { data: rows, error: rowsError } = await db.from(TEACHERS_TABLE).select('user_id,suspended,created_at');
+      if (rowsError) return jsonResponse({ error: 'Could not load the teachers.' }, 500);
+      const ids = (rows ?? []).map((row: any) => row.user_id);
+      if (ids.length === 0) return jsonResponse({ teachers: [] });
+
+      const since = isoDay(new Date(Date.now() - 6 * 86400000));
+      const [{ data: profiles }, { data: packs }, { data: daily }] = await Promise.all([
+        db.from(PROFILES_TABLE).select('id,username').in('id', ids),
+        db.from(PACKS_TABLE).select('code,name,owner_id,version,payload,published_at').in('owner_id', ids),
+        db.from(DAILY_TABLE).select('code,opens').gte('day', since),
+      ]);
+      const usernames = new Map((profiles ?? []).map((profile: any) => [profile.id, profile.username ?? '']));
+      const opensByCode = new Map<string, number>();
+      (daily ?? []).forEach((row: any) => opensByCode.set(row.code, (opensByCode.get(row.code) ?? 0) + (Number(row.opens) || 0)));
+      const packByOwner = new Map((packs ?? []).map((pack: any) => [pack.owner_id, pack]));
+
+      return jsonResponse({
+        teachers: (rows ?? []).map((row: any) => {
+          const pack: any = packByOwner.get(row.user_id);
+          const payload = pack?.payload ?? {};
+          return {
+            userId: row.user_id,
+            username: usernames.get(row.user_id) ?? '',
+            suspended: !!row.suspended,
+            createdAt: row.created_at,
+            isYou: row.user_id === userId,
+            opens7d: pack ? opensByCode.get(pack.code) ?? 0 : 0,
+            pack: pack
+              ? {
+                  code: pack.code,
+                  name: pack.name,
+                  version: Number(pack.version),
+                  publishedAt: pack.published_at,
+                  libraryCount: Array.isArray(payload.libraryVocabIds) ? payload.libraryVocabIds.length : 0,
+                  lessonCount: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons.length : 0,
+                  chapterCount: Array.isArray(payload.customChapters) ? payload.customChapters.length : 0,
+                }
+              : null,
+          };
+        }),
+      });
+    }
+
+    const targetId = asTrimmedString(body?.userId);
+    if (!/^[0-9a-f-]{36}$/i.test(targetId)) return jsonResponse({ error: 'Unknown teacher.' }, 400);
+    if (targetId === userId) return jsonResponse({ error: 'You cannot do this to your own account.' }, 400);
+
+    if (body.action === 'admin-set-suspended') {
+      if (typeof body?.suspended !== 'boolean') return jsonResponse({ error: 'Missing value.' }, 400);
+      const { error } = await db.from(TEACHERS_TABLE).update({ suspended: body.suspended }).eq('user_id', targetId);
+      if (error) return jsonResponse({ error: 'Could not update the teacher.' }, 500);
+      return jsonResponse({ ok: true });
+    }
+
+    if (body.action === 'admin-delete-teacher') {
+      // Their Ellie goes with them (usage numbers are deleted along with it); the account itself stays.
+      const { error: packsError } = await db.from(PACKS_TABLE).delete().eq('owner_id', targetId);
+      if (packsError) return jsonResponse({ error: 'Could not delete the teacher.' }, 500);
+      const { error } = await db.from(TEACHERS_TABLE).delete().eq('user_id', targetId);
+      if (error) return jsonResponse({ error: 'Could not delete the teacher.' }, 500);
+      return jsonResponse({ ok: true });
+    }
+
+    return jsonResponse({ error: 'Unknown action.' }, 400);
+  }
+
+  if (isSuspended) return jsonResponse({ error: 'Your access is paused. Contact the owner.' }, 403);
   if (!isTeacher) return jsonResponse({ error: 'This account is not a teacher account.' }, 403);
 
   if (body?.action === 'create') {
@@ -254,6 +359,13 @@ Deno.serve(async (request) => {
     if (customVocabularyLessons.length !== rawLessons.length) {
       return jsonResponse({ error: 'Some of your lessons are incomplete. Each needs a title and at least one word.' }, 400);
     }
+
+    // The student app lists custom lessons newest-updated first and then reverses them, so lesson i
+    // of n gets an updatedAt (n-1-i) seconds in the past: the teacher's order is the order students see.
+    const publishTime = Date.parse(now);
+    customVocabularyLessons.forEach((lesson: any, index: number) => {
+      lesson.updatedAt = new Date(publishTime - (customVocabularyLessons.length - 1 - index) * 1000).toISOString();
+    });
 
     const customChapters = rawChapters.map((chapter: any) => normalizeChapter(chapter, now)).filter(Boolean);
     if (customChapters.length !== rawChapters.length) {

@@ -1,0 +1,843 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Image } from 'expo-image';
+import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Text from '../shared/ThemedText';
+import MaterialIcons from '../shared/ThemedMaterialIcon';
+import { useTheme } from '../settings/ThemeContext';
+import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
+import { grammarCategories } from '../../content/lessons/grammarRegistry';
+import { studentAppUrl } from '../../lib/config';
+import { LESSON_IMAGE_MAX_SIDE, THUMBNAIL_MAX_SIDE, pickFile } from './teacherImages';
+import type { TeacherPack, DailyOpens } from './teacherPackApi';
+import {
+  duplicateLesson,
+  isWebUrl,
+  makeTeacherChapterId,
+  makeTeacherLessonId,
+  makeTeacherLink,
+  moveChapter,
+  moveItem,
+  parseWordList,
+  renameLevel,
+  renumberChapters,
+  toggleLibraryCategory,
+  toggleLibraryId,
+  wordsToText,
+  type PackDraft,
+} from './teacherPackLogic';
+import { buildPrintSheetHtml, makeQrDataUrl, openPrintSheet } from './teacherShare';
+import { tableToWordText } from './wordTable';
+import { useStudioText } from './studioText';
+import { styles } from './studioStyles';
+import {
+  ImageSlot,
+  LIBRARY_LESSON_COUNT,
+  LessonCard,
+  LessonPreviewModal,
+  SectionHeader,
+  useStudioTones,
+} from './StudioParts';
+
+export type Section = 'home' | 'library' | 'mine' | 'chapters' | 'grammar' | 'teachers';
+type Draft = PackDraft;
+type OnChange = (patch: Partial<Draft>) => void;
+
+// ---- Your Ellie ----------------------------------------------------------------------------
+
+export function HomeSection({
+  pack,
+  draft,
+  isDirty,
+  onChange,
+  onGo,
+  accent,
+  stats,
+}: {
+  pack: TeacherPack;
+  draft: Draft;
+  isDirty: boolean;
+  onChange: OnChange;
+  onGo: (section: Section) => void;
+  accent: string;
+  stats: DailyOpens[];
+}) {
+  const { colors } = useTheme();
+  const { t, language } = useStudioText();
+  const cardStyle = { backgroundColor: colors.card, borderColor: colors.border };
+  const link = makeTeacherLink(studentAppUrl, pack.code);
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const [qr, setQr] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    makeQrDataUrl(link)
+      .then((url) => {
+        if (active) setQr(url);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [link]);
+
+  const copy = (what: 'code' | 'link') => {
+    const clipboard = (globalThis as any).navigator?.clipboard;
+    clipboard?.writeText?.(what === 'code' ? pack.code : link)?.then?.(() => {
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1600);
+    });
+  };
+
+  const printSheet = () => {
+    if (!qr) return;
+    const name = draft.name.trim();
+    openPrintSheet(
+      buildPrintSheetHtml({
+        name,
+        link,
+        code: pack.code,
+        qr,
+        lang: language,
+        labels: {
+          heading: t('printHeading'),
+          subtitle: name ? t('printClassOf', { name }) : t('printOurClass'),
+          scan: t('printScan'),
+          codeIntro: t('printCode'),
+          alt: t('qrAlt'),
+        },
+      })
+    );
+  };
+
+  const hasContent = draft.chapters.length + draft.lessons.length > 0;
+  const published = pack.version > 1 && !isDirty;
+  const steps = [
+    {
+      title: t('step1Title'),
+      detail: draft.libraryIds.length ? t('step1Done', { count: draft.libraryIds.length }) : t('step1Todo'),
+      done: draft.libraryIds.length > 0,
+      go: 'library' as Section,
+    },
+    { title: t('step2Title'), detail: hasContent ? t('step2Done') : t('step2Todo'), done: hasContent, go: 'chapters' as Section },
+    { title: t('step3Title'), detail: published ? t('step3Done') : t('step3Todo'), done: published, go: 'home' as Section },
+  ];
+
+  const weekTotal = stats.slice(-7).reduce((sum, day) => sum + day.opens, 0);
+  const maxOpens = Math.max(1, ...stats.map((day) => day.opens));
+
+  return (
+    <>
+      <SectionHeader title={t('homeTitle')} subtitle={t('homeSubtitle')} />
+
+      <View style={[styles.card, cardStyle]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('howSeen')}</Text>
+        <Text style={[styles.label, { color: colors.secondaryText }]}>{t('yourName')}</Text>
+        <TextInput
+          value={draft.name}
+          onChangeText={(name) => onChange({ name })}
+          maxLength={60}
+          placeholder={t('namePlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          style={[styles.input, styles.nameInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('yourName')}
+        />
+        <Text style={[styles.label, { color: colors.secondaryText, marginTop: 6 }]}>{t('welcomeLabel')}</Text>
+        <TextInput
+          value={draft.welcome}
+          onChangeText={(welcome) => onChange({ welcome })}
+          maxLength={300}
+          multiline
+          numberOfLines={3}
+          placeholder={t('welcomePlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          style={[styles.input, styles.shortMultiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('welcomeLabel')}
+        />
+        <Text style={[styles.body, { color: colors.secondaryText }]}>{t('welcomeHelp')}</Text>
+      </View>
+
+      <View style={[styles.card, cardStyle]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('shareTitle')}</Text>
+        <View style={styles.shareRow}>
+          <View style={styles.shareText}>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>{t('linkLabel')}</Text>
+            <Text selectable style={[styles.linkText, { color: colors.text }]}>{link}</Text>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>{t('shareHelp')}</Text>
+            <View style={styles.buttonRow}>
+              {Platform.OS === 'web' && (
+                <Pressable onPress={() => copy('link')} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
+                  <Text style={styles.buttonText}>{copied === 'link' ? t('copied') : t('copyLink')}</Text>
+                </Pressable>
+              )}
+              <Pressable
+                onPress={() => Linking.openURL(link)}
+                style={[styles.button, { backgroundColor: colors.surface }]}
+                accessibilityRole="link"
+              >
+                <Text style={[styles.buttonText, { color: colors.text }]}>{t('seeAsStudent')}</Text>
+              </Pressable>
+              {Platform.OS === 'web' && (
+                <Pressable
+                  onPress={printSheet}
+                  disabled={!qr}
+                  style={[styles.button, { backgroundColor: colors.surface }, !qr && styles.disabled]}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.buttonText, { color: colors.text }]}>{t('printSheet')}</Text>
+                </Pressable>
+              )}
+            </View>
+          </View>
+          {!!qr && <Image source={{ uri: qr }} style={styles.qr} accessibilityLabel={t('qrAlt')} />}
+        </View>
+        <View style={[styles.divider, { backgroundColor: colors.border }]} />
+        <Text style={[styles.label, { color: colors.secondaryText }]}>{t('teacherCode')}</Text>
+        <Text style={[styles.code, { color: colors.text }]}>{pack.code}</Text>
+        <Text style={[styles.body, { color: colors.secondaryText }]}>{t('codeHelp')}</Text>
+        {Platform.OS === 'web' && (
+          <Pressable onPress={() => copy('code')} style={[styles.button, styles.buttonAuto, { backgroundColor: colors.surface }]} accessibilityRole="button">
+            <Text style={[styles.buttonText, { color: colors.text }]}>{copied === 'code' ? t('copied') : t('copyCode')}</Text>
+          </Pressable>
+        )}
+      </View>
+
+      <View style={[styles.card, cardStyle]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('statsTitle')}</Text>
+        {weekTotal === 0 ? (
+          <Text style={[styles.body, { color: colors.secondaryText }]}>{t('statsNone')}</Text>
+        ) : (
+          <>
+            <Text style={[styles.linkText, { color: colors.text }]}>{t('statsWeek', { count: weekTotal })}</Text>
+            <View style={styles.statBars}>
+              {stats.map((day) => (
+                <View
+                  key={day.day}
+                  accessibilityLabel={`${day.day}: ${day.opens}`}
+                  style={[styles.statBar, { backgroundColor: accent, height: Math.max(2, Math.round((day.opens / maxOpens) * 64)) }]}
+                />
+              ))}
+            </View>
+          </>
+        )}
+        <Text style={[styles.body, { color: colors.secondaryText }]}>{t('statsNote')}</Text>
+      </View>
+
+      <View style={[styles.card, cardStyle]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('stepsTitle')}</Text>
+        {steps.map((step, index) => (
+          <Pressable key={step.title} onPress={() => onGo(step.go)} style={[styles.stepRow, { borderColor: colors.border }]} accessibilityRole="button">
+            <View style={[styles.stepBadge, { backgroundColor: step.done ? '#1E7A4C' : colors.surface }]}>
+              <Text style={[styles.stepBadgeText, { color: step.done ? '#FFFFFF' : colors.text }]}>{step.done ? '✓' : String(index + 1)}</Text>
+            </View>
+            <View style={styles.lessonText}>
+              <Text style={[styles.stepTitle, { color: colors.text }]}>{step.title}</Text>
+              <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{step.detail}</Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={22} color={colors.secondaryText} />
+          </Pressable>
+        ))}
+      </View>
+    </>
+  );
+}
+
+// ---- Lesson library ------------------------------------------------------------------------
+
+export function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: OnChange; accent: string }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const [query, setQuery] = useState('');
+  const [onlyChosen, setOnlyChosen] = useState(false);
+  const [closed, setClosed] = useState<Set<string>>(() => new Set());
+  const [previewLesson, setPreviewLesson] = useState<any | null>(null);
+  const needle = query.trim().toLowerCase();
+
+  const categories = useMemo(
+    () =>
+      vocabularyCategories
+        .map((category) => ({
+          ...category,
+          visible: category.lessons.filter(
+            (lesson: any) =>
+              (!onlyChosen || draft.libraryIds.includes(String(lesson.id))) &&
+              (!needle ||
+                String(lesson.title).toLowerCase().includes(needle) ||
+                String(lesson.description ?? '').toLowerCase().includes(needle))
+          ),
+        }))
+        .filter((category) => category.visible.length > 0),
+    [needle, onlyChosen, draft.libraryIds]
+  );
+
+  const filters = [
+    { id: false, label: t('filterAll', { count: LIBRARY_LESSON_COUNT }) },
+    { id: true, label: t('filterChosen', { count: draft.libraryIds.length }) },
+  ];
+
+  return (
+    <>
+      <SectionHeader title={t('libTitle')} subtitle={t('libSubtitle')} />
+      <View style={styles.toolbar}>
+        <TextInput
+          value={query}
+          onChangeText={setQuery}
+          placeholder={t('searchLessons')}
+          placeholderTextColor={colors.secondaryText}
+          style={[styles.input, styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
+          accessibilityLabel={t('searchLessons')}
+        />
+        <View style={styles.segment}>
+          {filters.map((filter) => {
+            const selected = onlyChosen === filter.id;
+            return (
+              <Pressable
+                key={String(filter.id)}
+                onPress={() => setOnlyChosen(filter.id)}
+                style={[styles.segmentButton, { borderColor: selected ? accent : colors.border, backgroundColor: selected ? colors.primarySoft : colors.card }]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>{filter.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
+
+      {categories.map((category) => {
+        const ids = category.lessons.map((lesson: any) => String(lesson.id));
+        const picked = ids.filter((id) => draft.libraryIds.includes(id)).length;
+        const isOpen = needle || onlyChosen ? true : !closed.has(category.title);
+        return (
+          <View key={category.title} style={styles.categoryBlock}>
+            <View style={styles.categoryHeader}>
+              <Pressable
+                onPress={() =>
+                  setClosed((current) => {
+                    const next = new Set(current);
+                    if (next.has(category.title)) next.delete(category.title);
+                    else next.add(category.title);
+                    return next;
+                  })
+                }
+                style={styles.categoryTitleButton}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: isOpen }}
+              >
+                <MaterialIcons name={isOpen ? 'expand-more' : 'chevron-right'} size={24} color={colors.secondaryText} />
+                <Text style={[styles.categoryTitle, { color: colors.text }]}>{category.title}</Text>
+                <View style={[styles.countPill, { backgroundColor: picked ? accent : colors.surface }]}>
+                  <Text style={[styles.countPillText, { color: picked ? '#FFFFFF' : colors.secondaryText }]}>{t('countOf', { count: picked, total: ids.length })}</Text>
+                </View>
+              </Pressable>
+              <Pressable
+                onPress={() => onChange({ libraryIds: toggleLibraryCategory(draft.libraryIds, ids) })}
+                style={[styles.smallButton, { borderColor: colors.border, backgroundColor: colors.card }]}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>{picked === ids.length ? t('clearAll') : t('selectAll')}</Text>
+              </Pressable>
+            </View>
+            {isOpen && (
+              <View style={styles.lessonGrid}>
+                {category.visible.map((lesson: any) => (
+                  <LessonCard
+                    key={String(lesson.id)}
+                    lesson={lesson}
+                    checked={draft.libraryIds.includes(String(lesson.id))}
+                    onToggle={() => onChange({ libraryIds: toggleLibraryId(draft.libraryIds, String(lesson.id)) })}
+                    onPreview={() => setPreviewLesson(lesson)}
+                    accent={accent}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        );
+      })}
+      {categories.length === 0 && (
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.body, { color: colors.secondaryText }]}>{onlyChosen && !needle ? t('noneChosen') : t('noMatch')}</Text>
+        </View>
+      )}
+
+      <LessonPreviewModal
+        lesson={previewLesson}
+        chosen={!!previewLesson && draft.libraryIds.includes(String(previewLesson.id))}
+        onToggle={() => previewLesson && onChange({ libraryIds: toggleLibraryId(draft.libraryIds, String(previewLesson.id)) })}
+        onClose={() => setPreviewLesson(null)}
+        accent={accent}
+      />
+    </>
+  );
+}
+
+// ---- Your lessons --------------------------------------------------------------------------
+
+export function OwnLessons({
+  draft,
+  onChange,
+  accent,
+  onEditStart,
+}: {
+  draft: Draft;
+  onChange: OnChange;
+  accent: string;
+  onEditStart: () => void;
+}) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const tones = useStudioTones();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [title, setTitle] = useState('');
+  const [text, setText] = useState('');
+  const [thumbnailUrl, setThumbnailUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [importNote, setImportNote] = useState<{ text: string; error: boolean } | null>(null);
+  const words = useMemo(() => parseWordList(text), [text]);
+  const canAdd = title.trim().length > 0 && words.length > 0;
+
+  const clearForm = () => {
+    setEditingId(null);
+    setTitle('');
+    setText('');
+    setThumbnailUrl('');
+    setImageUrl('');
+    setImportNote(null);
+  };
+
+  const startEdit = (lesson: Draft['lessons'][number]) => {
+    setEditingId(lesson.id);
+    setTitle(lesson.title);
+    setText(wordsToText(lesson.flashcards));
+    setThumbnailUrl(lesson.thumbnailUrl ?? '');
+    setImageUrl(lesson.imageUrl ?? '');
+    setImportNote(null);
+    onEditStart();
+  };
+
+  // Saving an edit keeps the lesson's id and place, so chapters linked to it keep working.
+  const save = () => {
+    if (!canAdd) return;
+    if (editingId) {
+      onChange({
+        lessons: draft.lessons.map((lesson) =>
+          lesson.id === editingId ? { ...lesson, title: title.trim(), flashcards: words, thumbnailUrl, imageUrl } : lesson
+        ),
+      });
+    } else {
+      onChange({
+        lessons: [
+          ...draft.lessons,
+          {
+            id: makeTeacherLessonId(),
+            title: title.trim(),
+            category: 'Class lessons',
+            flashcards: words,
+            thumbnailUrl,
+            imageUrl,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      });
+    }
+    clearForm();
+  };
+
+  const importFile = async () => {
+    setImportNote(null);
+    try {
+      const file = await pickFile('.csv,.tsv,.txt,text/csv,text/plain,text/tab-separated-values');
+      if (!file) return;
+      const imported = tableToWordText(await file.text());
+      const count = parseWordList(imported).length;
+      if (count === 0) {
+        setImportNote({ text: t('importEmpty'), error: true });
+        return;
+      }
+      setText((current) => (current.trim() ? `${current.replace(/\s+$/, '')}\n${imported}` : imported));
+      setImportNote({ text: t('importDone', { count }), error: false });
+    } catch (caught) {
+      setImportNote({ text: caught instanceof Error ? caught.message : t('somethingWrong'), error: true });
+    }
+  };
+
+  return (
+    <>
+      <SectionHeader title={t('mineTitle')} subtitle={t('mineSubtitle')} />
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{editingId ? t('editLesson') : t('newLesson')}</Text>
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder={t('lessonTitlePlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          maxLength={120}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('lessonTitlePlaceholder')}
+        />
+        <TextInput
+          value={text}
+          onChangeText={setText}
+          placeholder={t('wordsPlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          multiline
+          numberOfLines={8}
+          style={[styles.input, styles.multiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('wordsHint')}
+        />
+        <View style={styles.buttonRow}>
+          {Platform.OS === 'web' && (
+            <Pressable onPress={importFile} style={[styles.smallButton, { borderColor: colors.border }]} accessibilityRole="button">
+              <Text style={[styles.chipText, { color: colors.text }]}>{t('importFile')}</Text>
+            </Pressable>
+          )}
+          <Text style={[styles.label, { color: colors.secondaryText, marginBottom: 0 }]}>
+            {words.length ? t('wordsFound', { count: words.length }) : t('wordsHint')}
+          </Text>
+        </View>
+        {!!importNote && <Text style={[styles.label, { color: importNote.error ? tones.error : colors.text }]}>{importNote.text}</Text>}
+
+        <View style={styles.slotRow}>
+          <ImageSlot
+            label={t('cardPicture')}
+            hint={t('cardPictureHint')}
+            url={thumbnailUrl}
+            maxSide={THUMBNAIL_MAX_SIDE}
+            frameStyle={styles.slotThumb}
+            onChange={setThumbnailUrl}
+            accent={accent}
+          />
+          <ImageSlot
+            label={t('lessonImage')}
+            hint={t('lessonImageHint')}
+            url={imageUrl}
+            maxSide={LESSON_IMAGE_MAX_SIDE}
+            frameStyle={styles.slotSheet}
+            onChange={setImageUrl}
+            accent={accent}
+          />
+        </View>
+
+        <View style={styles.buttonRow}>
+          <Pressable
+            onPress={save}
+            disabled={!canAdd}
+            style={[styles.button, { backgroundColor: accent }, !canAdd && styles.disabled]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.buttonText}>{editingId ? t('saveChanges') : t('addToEllie')}</Text>
+          </Pressable>
+          {!!editingId && (
+            <Pressable onPress={clearForm} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="button">
+              <Text style={[styles.buttonText, { color: colors.text }]}>{t('cancel')}</Text>
+            </Pressable>
+          )}
+        </View>
+      </View>
+
+      {draft.lessons.length > 0 && (
+        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{t('lessonsAdded')}</Text>
+          {draft.lessons.map((lesson, index) => (
+            <View key={lesson.id} style={[styles.ownRow, { borderColor: colors.border }]}>
+              <View style={[styles.ownThumb, { backgroundColor: colors.surface }]}>
+                {lesson.thumbnailUrl ? (
+                  <Image source={{ uri: lesson.thumbnailUrl }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                ) : (
+                  <MaterialIcons name="style" size={20} color={colors.secondaryText} />
+                )}
+              </View>
+              <View style={styles.lessonText}>
+                <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
+                <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('words', { count: lesson.flashcards.length })}</Text>
+              </View>
+              <Pressable
+                onPress={() => onChange({ lessons: moveItem(draft.lessons, index, -1) })}
+                disabled={index === 0}
+                style={[styles.iconButton, { borderColor: colors.border }, index === 0 && styles.disabled]}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('moveUp')}: ${lesson.title}`}
+              >
+                <MaterialIcons name="arrow-upward" size={20} color={colors.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => onChange({ lessons: moveItem(draft.lessons, index, 1) })}
+                disabled={index === draft.lessons.length - 1}
+                style={[styles.iconButton, { borderColor: colors.border }, index === draft.lessons.length - 1 && styles.disabled]}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('moveDown')}: ${lesson.title}`}
+              >
+                <MaterialIcons name="arrow-downward" size={20} color={colors.text} />
+              </Pressable>
+              <Pressable
+                onPress={() => startEdit(lesson)}
+                style={[styles.smallButton, { borderColor: editingId === lesson.id ? accent : colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('edit')}: ${lesson.title}`}
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>{t('edit')}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => onChange({ lessons: duplicateLesson(draft.lessons, lesson.id, t('copySuffix')) })}
+                style={[styles.smallButton, { borderColor: colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('duplicate')}: ${lesson.title}`}
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>{t('duplicate')}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (editingId === lesson.id) clearForm();
+                  onChange({ lessons: draft.lessons.filter((item) => item.id !== lesson.id) });
+                }}
+                style={[styles.smallButton, { borderColor: colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel={`${t('remove')}: ${lesson.title}`}
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>{t('remove')}</Text>
+              </Pressable>
+            </View>
+          ))}
+        </View>
+      )}
+    </>
+  );
+}
+
+// ---- Chapters ------------------------------------------------------------------------------
+
+export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onChange: OnChange; accent: string }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const tones = useStudioTones();
+  const [level, setLevel] = useState(draft.chapters[draft.chapters.length - 1]?.categoryTitle ?? '');
+  const [title, setTitle] = useState('');
+  const [url, setUrl] = useState('');
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState<{ from: string; value: string } | null>(null);
+
+  // Lessons a chapter can open: the library lessons this Ellie picked, and the teacher's own.
+  const linkable = useMemo(() => {
+    const library = vocabularyCategories
+      .flatMap((category) => category.lessons)
+      .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
+      .map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title) }));
+    return [...library, ...draft.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title }))];
+  }, [draft.libraryIds, draft.lessons]);
+
+  const trimmedUrl = url.trim();
+  const urlProblem = trimmedUrl.length > 0 && !isWebUrl(trimmedUrl);
+  const linked = linkable.find((lesson) => lesson.id === linkedId) ?? null;
+  const canAdd = level.trim().length > 0 && title.trim().length > 0 && !urlProblem && (trimmedUrl.length > 0 || !!linked);
+
+  const add = () => {
+    if (!canAdd) return;
+    onChange({
+      chapters: renumberChapters([
+        ...draft.chapters,
+        {
+          id: makeTeacherChapterId(),
+          categoryTitle: level.trim(),
+          title: title.trim(),
+          url: trimmedUrl,
+          ...(linked ? { appLink: { target: 'vocabulary' as const, lessonTitle: linked.title, lessonId: linked.id } } : {}),
+          createdAt: new Date().toISOString(),
+        },
+      ]),
+    });
+    setTitle('');
+    setUrl('');
+    setLinkedId(null);
+  };
+
+  const saveRename = () => {
+    if (!renaming) return;
+    const next = renaming.value.trim();
+    if (next && next !== renaming.from) onChange({ chapters: renameLevel(draft.chapters, renaming.from, next) });
+    setRenaming(null);
+  };
+
+  const levels = [...new Set(draft.chapters.map((chapter) => chapter.categoryTitle))];
+
+  return (
+    <>
+      <SectionHeader title={t('chaptersTitle')} subtitle={t('chaptersSubtitle')} />
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('addChapterTitle')}</Text>
+        <TextInput
+          value={level}
+          onChangeText={setLevel}
+          placeholder={t('levelPlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          maxLength={60}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('levelPlaceholder')}
+        />
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder={t('chapterTitlePlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          maxLength={120}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('chapterTitlePlaceholder')}
+        />
+        <TextInput
+          value={url}
+          onChangeText={setUrl}
+          placeholder={t('urlPlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[styles.input, { color: colors.text, borderColor: urlProblem ? tones.error : colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('urlPlaceholder')}
+        />
+        {urlProblem && <Text style={[styles.label, { color: tones.error }]}>{t('urlProblem')}</Text>}
+        {linkable.length > 0 && (
+          <>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>{t('linkedLabel')}</Text>
+            <View style={styles.chipRow}>
+              {linkable.map((lesson) => (
+                <Pressable
+                  key={lesson.id}
+                  onPress={() => setLinkedId(linkedId === lesson.id ? null : lesson.id)}
+                  style={[styles.chip, { borderColor: linkedId === lesson.id ? accent : colors.border, backgroundColor: linkedId === lesson.id ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: linkedId === lesson.id }}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{lesson.title}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
+        <Pressable
+          onPress={add}
+          disabled={!canAdd}
+          style={[styles.button, styles.buttonAuto, { backgroundColor: accent }, !canAdd && styles.disabled]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.buttonText}>{t('addChapter')}</Text>
+        </Pressable>
+      </View>
+
+      {levels.map((levelTitle) => {
+        const inLevel = draft.chapters.filter((chapter) => chapter.categoryTitle === levelTitle);
+        const isRenaming = renaming?.from === levelTitle;
+        return (
+          <View key={levelTitle} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.groupHeader}>
+              {isRenaming ? (
+                <>
+                  <TextInput
+                    value={renaming.value}
+                    onChangeText={(value) => setRenaming({ from: levelTitle, value })}
+                    onSubmitEditing={saveRename}
+                    placeholder={t('groupNamePlaceholder')}
+                    placeholderTextColor={colors.secondaryText}
+                    maxLength={60}
+                    autoFocus
+                    style={[styles.input, { flex: 1, minWidth: 160, color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+                    accessibilityLabel={t('renameGroup')}
+                  />
+                  <Pressable onPress={saveRename} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
+                    <Text style={styles.buttonText}>{t('save')}</Text>
+                  </Pressable>
+                  <Pressable onPress={() => setRenaming(null)} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="button">
+                    <Text style={[styles.buttonText, { color: colors.text }]}>{t('cancel')}</Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Text style={[styles.cardTitle, { color: colors.text, flex: 1, marginBottom: 0 }]}>{levelTitle}</Text>
+                  <Pressable
+                    onPress={() => setRenaming({ from: levelTitle, value: levelTitle })}
+                    style={[styles.smallButton, { borderColor: colors.border }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${t('renameGroup')}: ${levelTitle}`}
+                  >
+                    <Text style={[styles.chipText, { color: colors.text }]}>{t('renameGroup')}</Text>
+                  </Pressable>
+                </>
+              )}
+            </View>
+            {inLevel.map((chapter, index) => (
+              <View key={chapter.id} style={[styles.ownRow, { borderColor: colors.border }]}>
+                <View style={styles.lessonText}>
+                  <Text style={[styles.lessonTitle, { color: colors.text }]}>{chapter.title}</Text>
+                  {!!chapter.appLink && <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{t('opens', { title: chapter.appLink.lessonTitle })}</Text>}
+                </View>
+                <Pressable
+                  onPress={() => onChange({ chapters: moveChapter(draft.chapters, chapter.id, -1) })}
+                  disabled={index === 0}
+                  style={[styles.iconButton, { borderColor: colors.border }, index === 0 && styles.disabled]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('moveUp')}: ${chapter.title}`}
+                >
+                  <MaterialIcons name="arrow-upward" size={20} color={colors.text} />
+                </Pressable>
+                <Pressable
+                  onPress={() => onChange({ chapters: moveChapter(draft.chapters, chapter.id, 1) })}
+                  disabled={index === inLevel.length - 1}
+                  style={[styles.iconButton, { borderColor: colors.border }, index === inLevel.length - 1 && styles.disabled]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('moveDown')}: ${chapter.title}`}
+                >
+                  <MaterialIcons name="arrow-downward" size={20} color={colors.text} />
+                </Pressable>
+                <Pressable
+                  onPress={() => onChange({ chapters: renumberChapters(draft.chapters.filter((item) => item.id !== chapter.id)) })}
+                  style={[styles.smallButton, { borderColor: colors.border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${t('remove')}: ${chapter.title}`}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{t('remove')}</Text>
+                </Pressable>
+              </View>
+            ))}
+          </View>
+        );
+      })}
+    </>
+  );
+}
+
+// ---- Grammar -------------------------------------------------------------------------------
+
+export function GrammarTopics({ draft, onChange, accent }: { draft: Draft; onChange: OnChange; accent: string }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+
+  return (
+    <>
+      <SectionHeader title={t('grammarTitle')} subtitle={t('grammarIntro')} />
+      {grammarCategories.map((level) => (
+        <View key={level.group} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{level.title}</Text>
+          <View style={styles.lessonGrid}>
+            {level.subcategories.map((sub) => {
+              const checked = !draft.hiddenGrammarTopics.includes(sub.title);
+              return (
+                <Pressable
+                  key={sub.title}
+                  onPress={() => onChange({ hiddenGrammarTopics: toggleLibraryId(draft.hiddenGrammarTopics, sub.title) })}
+                  style={[styles.lessonRow, { borderColor: checked ? accent : colors.border, backgroundColor: checked ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                  accessibilityLabel={sub.title}
+                >
+                  <MaterialIcons name={checked ? 'check-box' : 'check-box-outline-blank'} size={24} color={checked ? accent : colors.secondaryText} />
+                  <View style={styles.lessonText}>
+                    <Text style={[styles.lessonTitle, { color: colors.text }]}>{sub.title}</Text>
+                    <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{sub.lessons.map((lesson: any) => lesson.title).join(', ')}</Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
