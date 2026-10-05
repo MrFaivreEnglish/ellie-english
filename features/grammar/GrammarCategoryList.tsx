@@ -28,7 +28,9 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import BackButton from '../shared/BackButton';
-import { createMixedGrammarLesson, grammarCategories } from '../../content/lessons/grammarRegistry';
+import { createMixedGrammarLesson, grammarCategories as allGrammarCategories } from '../../content/lessons/grammarRegistry';
+import { filterGrammarCategories } from '../packs/packLibrary';
+import { getActivePackSettings } from '../packs/packStorage';
 import { getGrammarLessonProgressCounts, getGrammarLessonProgressKey, getGrammarLessonKeysPracticedToday } from './grammarProgressStorage';
 import { getMenuCopy } from '../shared/menuCopy';
 import {
@@ -388,6 +390,12 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
   const [expandedSub, setExpandedSub] = useState<Record<string, boolean>>({});
   const seenLessonHighlights = useSeenLessonHighlights();
   const [search, setSearch] = useState('');
+  // Grammar topics a joined class's teacher switched off; empty for default Ellie.
+  const [hiddenGrammarTopics, setHiddenGrammarTopics] = useState<string[]>([]);
+  const grammarCategories = useMemo(
+    () => filterGrammarCategories(allGrammarCategories, hiddenGrammarTopics),
+    [hiddenGrammarTopics]
+  );
   const [grammarProgressCounts, setGrammarProgressCounts] = useState<Record<string, number>>({});
   const [practicedTodayKeys, setPracticedTodayKeys] = useState<Set<string>>(() => new Set());
   const [selectionMode, setSelectionMode] = useState(false);
@@ -403,7 +411,7 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
           )
         )
       ),
-    []
+    [grammarCategories]
   );
   const selectedLessons = useMemo(
     () =>
@@ -419,7 +427,7 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
           subcategory.lessons.map((lesson) => getGrammarLessonProgressKey(lesson))
         )
       ),
-    []
+    [grammarCategories]
   );
 
   useFocusEffect(
@@ -434,6 +442,11 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
         setGrammarProgressCounts(counts);
         setPracticedTodayKeys(todayKeys);
       }).catch(() => {});
+      getActivePackSettings()
+        .then((settings) => {
+          if (active) setHiddenGrammarTopics(settings?.hiddenGrammarTopics ?? []);
+        })
+        .catch(() => {});
 
       return () => {
         active = false;

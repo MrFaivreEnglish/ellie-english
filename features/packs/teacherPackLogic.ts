@@ -8,6 +8,26 @@ export type TeacherLesson = {
   createdAt?: string;
 };
 
+export type TeacherChapter = {
+  id: string;
+  categoryTitle: string;
+  title: string;
+  url: string;
+  // Optional vocabulary lesson (library or the teacher's own) opened from the chapter.
+  appLink?: { target: 'vocabulary'; lessonTitle: string; lessonId: string };
+  createdAt?: string;
+};
+
+// Everything a teacher edits for one class; "dirty" means the draft differs from what was published.
+export type PackDraft = {
+  name: string;
+  welcome: string;
+  libraryIds: string[];
+  lessons: TeacherLesson[];
+  chapters: TeacherChapter[];
+  hiddenGrammarTopics: string[];
+};
+
 // One word per line; the translation follows a tab (spreadsheet paste), a semicolon or a comma.
 export const parseWordList = (text: string): Word[] =>
   text
@@ -17,6 +37,9 @@ export const parseWordList = (text: string): Word[] =>
     .map((parts) => ({ english: parts[0], french: parts[1] }));
 
 export const makeTeacherLessonId = (now = Date.now()) => `pack-${now}`;
+export const makeTeacherChapterId = (now = Date.now()) => `chapter-${now}`;
+
+export const isWebUrl = (value: string) => /^https?:\/\/\S+$/i.test(value.trim());
 
 export const toggleLibraryId = (ids: string[], id: string): string[] =>
   ids.includes(id) ? ids.filter((existing) => existing !== id) : [...ids, id];
@@ -28,10 +51,12 @@ export const toggleLibraryCategory = (ids: string[], categoryLessonIds: string[]
   return [...ids, ...categoryLessonIds.filter((id) => !ids.includes(id))];
 };
 
-export const sameContent = (
-  a: { name: string; libraryIds: string[]; lessons: TeacherLesson[] },
-  b: { name: string; libraryIds: string[]; lessons: TeacherLesson[] }
-) =>
+const sorted = (values: string[]) => [...values].sort();
+
+export const sameContent = (a: PackDraft, b: PackDraft) =>
   a.name === b.name &&
-  JSON.stringify([...a.libraryIds].sort()) === JSON.stringify([...b.libraryIds].sort()) &&
-  JSON.stringify(a.lessons) === JSON.stringify(b.lessons);
+  a.welcome === b.welcome &&
+  JSON.stringify(sorted(a.libraryIds)) === JSON.stringify(sorted(b.libraryIds)) &&
+  JSON.stringify(sorted(a.hiddenGrammarTopics)) === JSON.stringify(sorted(b.hiddenGrammarTopics)) &&
+  JSON.stringify(a.lessons) === JSON.stringify(b.lessons) &&
+  JSON.stringify(a.chapters) === JSON.stringify(b.chapters);

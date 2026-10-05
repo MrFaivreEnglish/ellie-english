@@ -7,6 +7,7 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 import BackButton from '../shared/BackButton';
 import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
+import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import {
   createTeacherPack,
   fetchTeacherSpace,
@@ -14,24 +15,35 @@ import {
   type TeacherPack,
 } from './teacherPackApi';
 import {
+  isWebUrl,
+  makeTeacherChapterId,
   makeTeacherLessonId,
   parseWordList,
   sameContent,
   toggleLibraryCategory,
   toggleLibraryId,
-  type TeacherLesson,
+  type PackDraft,
 } from './teacherPackLogic';
 
-type Section = 'class' | 'library' | 'mine';
-type Draft = { name: string; libraryIds: string[]; lessons: TeacherLesson[] };
+type Section = 'class' | 'library' | 'mine' | 'chapters' | 'grammar';
+type Draft = PackDraft;
 
 const SECTIONS: { id: Section; label: string }[] = [
   { id: 'class', label: 'Your class' },
   { id: 'library', label: 'Lesson library' },
   { id: 'mine', label: 'Your lessons' },
+  { id: 'chapters', label: 'Chapters' },
+  { id: 'grammar', label: 'Grammar' },
 ];
 
-const toDraft = (pack: TeacherPack): Draft => ({ name: pack.name, libraryIds: pack.libraryIds, lessons: pack.lessons });
+const toDraft = (pack: TeacherPack): Draft => ({
+  name: pack.name,
+  welcome: pack.welcome,
+  libraryIds: pack.libraryIds,
+  lessons: pack.lessons,
+  chapters: pack.chapters,
+  hiddenGrammarTopics: pack.hiddenGrammarTopics,
+});
 
 export default function TeacherSpaceScreen() {
   const navigation = useNavigation<any>();
@@ -250,6 +262,19 @@ export default function TeacherSpaceScreen() {
                     accessibilityLabel="Class name"
                   />
                 </View>
+                <View style={[styles.card, cardStyle]}>
+                  <Text style={[styles.label, { color: colors.secondaryText }]}>Welcome message</Text>
+                  <Text style={[styles.body, { color: colors.secondaryText }]}>Shown at the top of your students' home screen. Leave empty to show nothing.</Text>
+                  <TextInput
+                    value={draft.welcome}
+                    onChangeText={(welcome) => updateDraft({ welcome })}
+                    maxLength={300}
+                    multiline
+                    numberOfLines={3}
+                    style={[styles.input, styles.shortMultiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+                    accessibilityLabel="Welcome message"
+                  />
+                </View>
                 {createRow}
               </>
             )}
@@ -260,6 +285,14 @@ export default function TeacherSpaceScreen() {
 
             {section === 'mine' && (
               <OwnLessons draft={draft} onChange={updateDraft} accent={accent} />
+            )}
+
+            {section === 'chapters' && (
+              <ChaptersEditor draft={draft} onChange={updateDraft} accent={accent} />
+            )}
+
+            {section === 'grammar' && (
+              <GrammarTopics draft={draft} onChange={updateDraft} accent={accent} />
             )}
           </>
         )}
@@ -397,6 +430,183 @@ function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: (p
   );
 }
 
+function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onChange: (patch: Partial<Draft>) => void; accent: string }) {
+  const { colors } = useTheme();
+  const [level, setLevel] = useState(draft.chapters[draft.chapters.length - 1]?.categoryTitle ?? '');
+  const [title, setTitle] = useState('');
+  const [url, setUrl] = useState('');
+  const [linkedId, setLinkedId] = useState<string | null>(null);
+
+  // Lessons a chapter can open: the library lessons this class picked, and the teacher's own.
+  const linkable = useMemo(() => {
+    const library = vocabularyCategories
+      .flatMap((category) => category.lessons)
+      .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
+      .map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title) }));
+    return [...library, ...draft.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title }))];
+  }, [draft.libraryIds, draft.lessons]);
+
+  const trimmedUrl = url.trim();
+  const urlProblem = trimmedUrl.length > 0 && !isWebUrl(trimmedUrl);
+  const linked = linkable.find((lesson) => lesson.id === linkedId) ?? null;
+  const canAdd = level.trim().length > 0 && title.trim().length > 0 && !urlProblem && (trimmedUrl.length > 0 || !!linked);
+
+  const add = () => {
+    if (!canAdd) return;
+    onChange({
+      chapters: [
+        ...draft.chapters,
+        {
+          id: makeTeacherChapterId(),
+          categoryTitle: level.trim(),
+          title: title.trim(),
+          url: trimmedUrl,
+          ...(linked ? { appLink: { target: 'vocabulary' as const, lessonTitle: linked.title, lessonId: linked.id } } : {}),
+          createdAt: new Date().toISOString(),
+        },
+      ],
+    });
+    setTitle('');
+    setUrl('');
+    setLinkedId(null);
+  };
+
+  const levels = [...new Set(draft.chapters.map((chapter) => chapter.categoryTitle))];
+
+  return (
+    <>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Add a chapter</Text>
+        <Text style={[styles.body, { color: colors.secondaryText }]}>
+          Chapters appear on your students' Lessons tab, grouped by level. Link your own sheet or page, and optionally a vocabulary lesson to revise with it.
+        </Text>
+        <TextInput
+          value={level}
+          onChangeText={setLevel}
+          placeholder="Level or group, for example 6B"
+          placeholderTextColor={colors.secondaryText}
+          maxLength={60}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel="Level or group"
+        />
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          placeholder="Chapter title"
+          placeholderTextColor={colors.secondaryText}
+          maxLength={120}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel="Chapter title"
+        />
+        <TextInput
+          value={url}
+          onChangeText={setUrl}
+          placeholder="Link to your sheet (https://...)"
+          placeholderTextColor={colors.secondaryText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[styles.input, { color: colors.text, borderColor: urlProblem ? '#B91C1C' : colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel="Link to your sheet"
+        />
+        {urlProblem && <Text style={[styles.label, { color: '#B91C1C' }]}>The link must start with http:// or https://</Text>}
+        {linkable.length > 0 && (
+          <>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Vocabulary lesson to open with it (optional)</Text>
+            <View style={styles.chipRow}>
+              {linkable.map((lesson) => (
+                <Pressable
+                  key={lesson.id}
+                  onPress={() => setLinkedId(linkedId === lesson.id ? null : lesson.id)}
+                  style={[styles.chip, { borderColor: linkedId === lesson.id ? accent : colors.border, backgroundColor: linkedId === lesson.id ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: linkedId === lesson.id }}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{lesson.title}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
+        <Pressable
+          onPress={add}
+          disabled={!canAdd}
+          style={[styles.button, { backgroundColor: accent }, !canAdd && styles.disabled]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.buttonText}>Add chapter</Text>
+        </Pressable>
+      </View>
+
+      {levels.map((levelTitle) => (
+        <View key={levelTitle} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{levelTitle}</Text>
+          {draft.chapters
+            .filter((chapter) => chapter.categoryTitle === levelTitle)
+            .map((chapter) => (
+              <View key={chapter.id} style={[styles.ownRow, { borderColor: colors.border }]}>
+                <View style={styles.lessonText}>
+                  <Text style={[styles.lessonTitle, { color: colors.text }]}>{chapter.title}</Text>
+                  {!!chapter.appLink && <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>Opens: {chapter.appLink.lessonTitle}</Text>}
+                </View>
+                <Pressable
+                  onPress={() => onChange({ chapters: draft.chapters.filter((item) => item.id !== chapter.id) })}
+                  style={[styles.smallButton, { borderColor: colors.border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={'Remove ' + chapter.title}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>Remove</Text>
+                </Pressable>
+              </View>
+            ))}
+        </View>
+      ))}
+    </>
+  );
+}
+
+function GrammarTopics({ draft, onChange, accent }: { draft: Draft; onChange: (patch: Partial<Draft>) => void; accent: string }) {
+  const { colors } = useTheme();
+
+  return (
+    <>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Grammar your class sees</Text>
+        <Text style={[styles.body, { color: colors.secondaryText }]}>
+          Every topic is on by default. Untick the topics you have not taught yet; students will not see them in Grammar or in search.
+        </Text>
+      </View>
+      {grammarCategories.map((level) => (
+        <View key={level.group} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{level.title}</Text>
+          <View style={styles.lessonGrid}>
+            {level.subcategories.map((sub) => {
+              const checked = !draft.hiddenGrammarTopics.includes(sub.title);
+              return (
+                <Pressable
+                  key={sub.title}
+                  onPress={() => onChange({ hiddenGrammarTopics: toggleLibraryId(draft.hiddenGrammarTopics, sub.title) })}
+                  style={[styles.lessonRow, { borderColor: checked ? accent : colors.border, backgroundColor: checked ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked }}
+                  accessibilityLabel={sub.title}
+                >
+                  <MaterialIcons name={checked ? 'check-box' : 'check-box-outline-blank'} size={24} color={checked ? accent : colors.secondaryText} />
+                  <View style={styles.lessonText}>
+                    <Text style={[styles.lessonTitle, { color: colors.text }]}>{sub.title}</Text>
+                    <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>
+                      {sub.lessons.map((lesson: any) => lesson.title).join(', ')}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </>
+  );
+}
+
 function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patch: Partial<Draft>) => void; accent: string }) {
   const { colors } = useTheme();
   const [title, setTitle] = useState('');
@@ -492,6 +702,7 @@ const styles = StyleSheet.create({
   code: { fontSize: 40, fontWeight: '800', letterSpacing: 4 },
   input: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, minHeight: 44 },
   multiline: { minHeight: 160, textAlignVertical: 'top' },
+  shortMultiline: { minHeight: 80, textAlignVertical: 'top' },
   button: { minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
   buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.45 },

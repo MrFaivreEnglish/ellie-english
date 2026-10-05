@@ -11,7 +11,24 @@ export type LiveContentPayload = {
   // Ids of bundled vocabulary lessons a class pack picked from the shared library.
   // null means no pack filter: every bundled lesson is shown (the default Ellie).
   libraryVocabIds: string[] | null;
+  settings: PackSettings;
 };
+
+// Teacher choices that shape what a joined class sees. Defaults mean "nothing changed".
+export type PackSettings = {
+  welcome: string;
+  // Titles of grammar subcategories (for example "Temps du présent") the teacher switched off.
+  hiddenGrammarTopics: string[];
+};
+
+export const defaultPackSettings = (): PackSettings => ({ welcome: '', hiddenGrammarTopics: [] });
+
+const normalizeSettings = (value: any): PackSettings => ({
+  welcome: typeof value?.welcome === 'string' ? value.welcome.slice(0, 300) : '',
+  hiddenGrammarTopics: Array.isArray(value?.hiddenGrammarTopics)
+    ? value.hiddenGrammarTopics.filter((topic: unknown): topic is string => typeof topic === 'string')
+    : [],
+});
 
 export type LiveContentSnapshot = {
   version: number;
@@ -24,6 +41,7 @@ const emptyPayload = (): LiveContentPayload => ({
   customChapters: [],
   customVocabularyLessons: [],
   libraryVocabIds: null,
+  settings: defaultPackSettings(),
 });
 
 const normalizePayload = (value: any): LiveContentPayload => ({
@@ -33,6 +51,7 @@ const normalizePayload = (value: any): LiveContentPayload => ({
   libraryVocabIds: Array.isArray(value?.libraryVocabIds)
     ? value.libraryVocabIds.filter((id: unknown): id is string => typeof id === 'string')
     : null,
+  settings: normalizeSettings(value?.settings),
 });
 
 const normalizeSnapshot = (value: any): LiveContentSnapshot | null => {

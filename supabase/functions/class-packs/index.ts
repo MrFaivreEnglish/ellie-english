@@ -9,6 +9,8 @@ const ADMIN_TABLE = 'admin_content_publishers';
 const MAX_PACKS_PER_TEACHER = 5;
 const MAX_LIBRARY_IDS = 500;
 const MAX_CUSTOM_LESSONS = 200;
+const MAX_CHAPTERS = 300;
+const MAX_HIDDEN_TOPICS = 100;
 // No 0/O/1/I so a code read off a board cannot be mistyped.
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CODE_DIGITS = '23456789';
@@ -56,6 +58,43 @@ const normalizeVocabLesson = (raw: any, now: string) => {
     imageUrl: asTrimmedString(raw?.imageUrl),
     category: asTrimmedString(raw?.category) || 'Class lessons',
     flashcards,
+    isCustom: true,
+    createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
+    updatedAt: now,
+  };
+};
+
+const normalizeAppLink = (raw: unknown) => {
+  if (!raw || typeof raw !== 'object') return null;
+  const value = raw as { target?: unknown; lessonTitle?: unknown; lessonId?: unknown };
+  // Teachers link a chapter to a vocabulary lesson (library or their own).
+  if (value.target !== 'vocabulary') return null;
+  const lessonTitle = asTrimmedString(value.lessonTitle);
+  const lessonId = asTrimmedString(value.lessonId);
+  if (!lessonTitle && !lessonId) return null;
+  return { target: 'vocabulary', lessonTitle, ...(lessonId ? { lessonId } : {}) };
+};
+
+const normalizeChapter = (raw: any, now: string) => {
+  const id = asTrimmedString(raw?.id);
+  const categoryTitle = asTrimmedString(raw?.categoryTitle);
+  const title = asTrimmedString(raw?.title);
+  const url = asTrimmedString(raw?.url);
+  const appLink = normalizeAppLink(raw?.appLink);
+  if (!id || id.length > 64 || !categoryTitle || categoryTitle.length > 60 || !title || title.length > 120) return null;
+  if (!url && !appLink) return null;
+  // Sheets open in the browser, so only web links are accepted.
+  if (url && !/^https?:\/\//i.test(url)) return null;
+
+  return {
+    id,
+    categoryTitle,
+    categoryIcon: '📚',
+    categoryColor: '#1671B6',
+    title,
+    url,
+    ...(appLink ? { appLink } : {}),
+    position: 0,
     isCustom: true,
     createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
     updatedAt: now,
@@ -173,7 +212,14 @@ Deno.serve(async (request) => {
 
     const rawIds = Array.isArray(body?.libraryVocabIds) ? body.libraryVocabIds : [];
     const rawLessons = Array.isArray(body?.customVocabularyLessons) ? body.customVocabularyLessons : [];
-    if (rawIds.length > MAX_LIBRARY_IDS || rawLessons.length > MAX_CUSTOM_LESSONS) {
+    const rawChapters = Array.isArray(body?.customChapters) ? body.customChapters : [];
+    const rawTopics = Array.isArray(body?.hiddenGrammarTopics) ? body.hiddenGrammarTopics : [];
+    if (
+      rawIds.length > MAX_LIBRARY_IDS ||
+      rawLessons.length > MAX_CUSTOM_LESSONS ||
+      rawChapters.length > MAX_CHAPTERS ||
+      rawTopics.length > MAX_HIDDEN_TOPICS
+    ) {
       return jsonResponse({ error: 'The class content is too large.' }, 400);
     }
     const libraryVocabIds = [...new Set(rawIds.map((id: unknown) => asTrimmedString(id)).filter(Boolean))];
@@ -187,6 +233,14 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: 'Some of your lessons are incomplete. Each needs a title and at least one word.' }, 400);
     }
 
+    const customChapters = rawChapters.map((chapter: any) => normalizeChapter(chapter, now)).filter(Boolean);
+    if (customChapters.length !== rawChapters.length) {
+      return jsonResponse({ error: 'Some chapters are incomplete. Each needs a level, a title and a web link or a lesson.' }, 400);
+    }
+    const hiddenGrammarTopics = [...new Set(rawTopics.map((topic: unknown) => asTrimmedString(topic)).filter(Boolean))]
+      .filter((topic) => (topic as string).length <= 80);
+    const settings = { welcome: asTrimmedString(body?.welcome).slice(0, 300), hiddenGrammarTopics };
+
     const nextVersion = Number(pack.version) + 1;
     const { data: published, error: publishError } = await db
       .from(PACKS_TABLE)
@@ -196,9 +250,10 @@ Deno.serve(async (request) => {
         published_at: now,
         payload: {
           chapterLinkOverrides: [],
-          customChapters: [],
+          customChapters,
           customVocabularyLessons,
           libraryVocabIds,
+          settings,
         },
       })
       .eq('code', code)
@@ -215,6 +270,7 @@ Deno.serve(async (request) => {
       publishedAt: published.published_at,
       libraryLessonCount: libraryVocabIds.length,
       customLessonCount: customVocabularyLessons.length,
+      chapterCount: customChapters.length,
     });
   }
 

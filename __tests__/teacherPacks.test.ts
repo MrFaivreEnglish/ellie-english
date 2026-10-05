@@ -13,12 +13,25 @@ import {
   publishTeacherPack,
 } from '../features/packs/teacherPackApi';
 import {
+  isWebUrl,
   parseWordList,
   sameContent,
   toggleLibraryCategory,
   toggleLibraryId,
 } from '../features/packs/teacherPackLogic';
 import libraryIds from './fixtures/libraryVocabIds.json';
+import { filterGrammarCategories, flattenGrammarLessons } from '../features/packs/packLibrary';
+import type { PackDraft } from '../features/packs/teacherPackLogic';
+
+const draft = (patch: Partial<PackDraft> = {}): PackDraft => ({
+  name: 'A',
+  welcome: '',
+  libraryIds: [],
+  lessons: [],
+  chapters: [],
+  hiddenGrammarTopics: [],
+  ...patch,
+});
 
 describe('library ids teachers rely on', () => {
   const currentIds = vocabularyLessons.map((lesson: any) => String(lesson.id));
@@ -70,10 +83,25 @@ describe('library selection', () => {
   });
 
   it('detects unchanged content regardless of id order', () => {
-    const a = { name: 'A', libraryIds: ['1', '2'], lessons: [] };
-    expect(sameContent(a, { ...a, libraryIds: ['2', '1'] })).toBe(true);
+    const a = draft({ libraryIds: ['1', '2'], hiddenGrammarTopics: ['x', 'y'] });
+    expect(sameContent(a, { ...a, libraryIds: ['2', '1'], hiddenGrammarTopics: ['y', 'x'] })).toBe(true);
     expect(sameContent(a, { ...a, name: 'B' })).toBe(false);
     expect(sameContent(a, { ...a, libraryIds: ['1'] })).toBe(false);
+  });
+
+  it('notices a changed welcome message, hidden topic or chapter', () => {
+    const a = draft();
+    expect(sameContent(a, { ...a, welcome: 'Hi' })).toBe(false);
+    expect(sameContent(a, { ...a, hiddenGrammarTopics: ['x'] })).toBe(false);
+    expect(sameContent(a, { ...a, chapters: [{ id: 'c', categoryTitle: '6B', title: 'T', url: 'https://x.y' }] })).toBe(false);
+  });
+
+  it('only accepts http(s) links for chapters', () => {
+    expect(isWebUrl('https://docs.google.com/x')).toBe(true);
+    expect(isWebUrl(' http://a.b ')).toBe(true);
+    expect(isWebUrl('javascript:alert(1)')).toBe(false);
+    expect(isWebUrl('ftp://a.b')).toBe(false);
+    expect(isWebUrl('not a link')).toBe(false);
   });
 });
 
@@ -104,6 +132,8 @@ describe('teacher pack api', () => {
     expect(space.isTeacher).toBe(true);
     expect(space.packs[0].libraryIds).toEqual(['47']);
     expect(space.packs[0].lessons[0]).toMatchObject({ id: 'pack-1', title: 'Veg', category: 'Class lessons' });
+    // A pack published before settings existed still loads, with nothing hidden.
+    expect(space.packs[0]).toMatchObject({ welcome: '', hiddenGrammarTopics: [], chapters: [] });
   });
 
   it('creates a class by name', async () => {
@@ -116,17 +146,47 @@ describe('teacher pack api', () => {
   it('publishes library ids and own lessons', async () => {
     respond({ version: 2, publishedAt: 'now' });
     const result = await publishTeacherPack({
-      code: 'ABCD-23', name: '6B', libraryIds: ['47'],
-      lessons: [{ id: 'pack-1', title: 'Veg', category: 'Class lessons', flashcards: [{ english: 'pea', french: 'pois' }] }],
+      ...draft({
+        name: '6B', welcome: 'Hello 6B', libraryIds: ['47'], hiddenGrammarTopics: ['Futur'],
+        lessons: [{ id: 'pack-1', title: 'Veg', category: 'Class lessons', flashcards: [{ english: 'pea', french: 'pois' }] }],
+        chapters: [{ id: 'chapter-1', categoryTitle: '6B', title: 'Unit 1', url: 'https://x.y', appLink: { target: 'vocabulary', lessonTitle: 'Veg', lessonId: 'pack-1' } }],
+      }),
+      code: 'ABCD-23',
     });
     const body = JSON.parse(calls[0].init.body);
     expect(body).toMatchObject({ action: 'publish', code: 'ABCD-23', name: '6B', libraryVocabIds: ['47'] });
     expect(body.customVocabularyLessons[0].flashcards).toEqual([{ english: 'pea', french: 'pois' }]);
+    expect(body).toMatchObject({ welcome: 'Hello 6B', hiddenGrammarTopics: ['Futur'] });
+    expect(body.customChapters[0]).toMatchObject({ id: 'chapter-1', appLink: { lessonId: 'pack-1' } });
     expect(result).toEqual({ version: 2, publishedAt: 'now' });
   });
 
   it('surfaces the server error message', async () => {
     respond({ error: 'Class not found.' }, false, 404);
-    await expect(publishTeacherPack({ code: 'X', name: 'n', libraryIds: [], lessons: [] })).rejects.toThrow('Class not found.');
+    await expect(publishTeacherPack({ ...draft(), code: 'X' })).rejects.toThrow('Class not found.');
+  });
+});
+
+describe('hiding grammar topics', () => {
+  const levels = [
+    { group: 'a', subcategories: [{ title: 'Futur', lessons: [{ title: 'Will' }] }, { title: 'Modaux', lessons: [{ title: 'Can' }] }] },
+    { group: 'b', subcategories: [{ title: 'Conditions', lessons: [{ title: 'If' }] }] },
+  ];
+
+  it('shows everything when nothing is hidden (default Ellie)', () => {
+    expect(filterGrammarCategories(levels, [])).toBe(levels);
+  });
+
+  it('removes hidden subcategories and the levels they empty', () => {
+    const visible = filterGrammarCategories(levels, ['Conditions', 'Futur']);
+    expect(visible.map((level) => level.group)).toEqual(['a']);
+    expect(flattenGrammarLessons(visible)).toEqual([{ title: 'Can' }]);
+  });
+
+  it('only uses topic names that exist in the real grammar registry', () => {
+    const { grammarCategories } = require('../content/lessons/grammarRegistry');
+    const titles = grammarCategories.flatMap((level: any) => level.subcategories.map((sub: any) => sub.title));
+    expect(titles.length).toBeGreaterThan(10);
+    expect(new Set(titles).size).toBe(titles.length);
   });
 });

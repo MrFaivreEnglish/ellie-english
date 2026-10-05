@@ -12,7 +12,9 @@ import { useTheme } from '../settings/ThemeContext';
 import { getTopSafeAreaInset } from '../shared/responsiveLayout';
 import { useEnglishSpeech } from '../shared/useEnglishSpeech';
 import { vocabularyLessons } from '../../content/lessons/vocabularyRegistry';
-import { grammarLessons } from '../../content/lessons/grammarRegistry';
+import { grammarCategories, grammarLessons as allGrammarLessons } from '../../content/lessons/grammarRegistry';
+import { filterGrammarCategories, flattenGrammarLessons } from '../packs/packLibrary';
+import { getActivePackSettings } from '../packs/packStorage';
 import { getAllVocabularyLessons, vocabularyWordKey } from '../vocabulary/knownWords';
 import { getLearnedFlashcardKeysByLesson } from '../vocabulary/flashcardProgressStorage';
 import { getLessonThumbnailSource, getSerializableVocabularyLesson } from '../vocabulary/vocabularyUtils';
@@ -42,12 +44,21 @@ export default function SearchScreen() {
   const [learntKeys, setLearntKeys] = React.useState<Set<string>>(() => new Set());
   // Built-in lessons are searchable straight away; teacher-added ones join once loaded.
   const [vocabularySource, setVocabularySource] = React.useState<any[]>(vocabularyLessons);
+  // A joined class's teacher can switch grammar topics off; search must not surface them.
+  const [grammarLessons, setGrammarLessons] = React.useState<any[]>(allGrammarLessons);
 
   React.useEffect(() => {
     let active = true;
     getAllVocabularyLessons()
       .then((all) => {
         if (active) setVocabularySource(all);
+      })
+      .catch(() => {});
+    getActivePackSettings()
+      .then((settings) => {
+        if (active && settings?.hiddenGrammarTopics.length) {
+          setGrammarLessons(flattenGrammarLessons(filterGrammarCategories(grammarCategories, settings.hiddenGrammarTopics)));
+        }
       })
       .catch(() => {});
     getRecentSearches()
@@ -70,7 +81,7 @@ export default function SearchScreen() {
 
   const results = React.useMemo(
     () => searchContent(query, vocabularySource, grammarLessons),
-    [query, vocabularySource]
+    [query, vocabularySource, grammarLessons]
   );
   const suggestions = React.useMemo(
     () => vocabularySource.slice(0, SUGGESTION_COUNT).map((lesson) => String(lesson?.title ?? '')).filter(Boolean),

@@ -1,14 +1,11 @@
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { getSignedInAccountAccessToken } from '../account/accountStorage';
-import type { TeacherLesson } from './teacherPackLogic';
+import type { PackDraft, TeacherChapter, TeacherLesson } from './teacherPackLogic';
 
-export type TeacherPack = {
+export type TeacherPack = PackDraft & {
   code: string;
-  name: string;
   version: number;
   publishedAt: string;
-  libraryIds: string[];
-  lessons: TeacherLesson[];
 };
 
 const ENDPOINT = () => `${supabaseUrl}/functions/v1/class-packs`;
@@ -51,6 +48,22 @@ const toTeacherPack = (raw: any): TeacherPack => ({
         createdAt: typeof lesson.createdAt === 'string' ? lesson.createdAt : undefined,
       }))
     : [],
+  chapters: Array.isArray(raw?.payload?.customChapters)
+    ? raw.payload.customChapters.map((chapter: any): TeacherChapter => ({
+        id: String(chapter.id),
+        categoryTitle: String(chapter.categoryTitle ?? ''),
+        title: String(chapter.title ?? ''),
+        url: String(chapter.url ?? ''),
+        ...(chapter.appLink?.lessonId
+          ? { appLink: { target: 'vocabulary' as const, lessonTitle: String(chapter.appLink.lessonTitle ?? ''), lessonId: String(chapter.appLink.lessonId) } }
+          : {}),
+        createdAt: typeof chapter.createdAt === 'string' ? chapter.createdAt : undefined,
+      }))
+    : [],
+  welcome: typeof raw?.payload?.settings?.welcome === 'string' ? raw.payload.settings.welcome : '',
+  hiddenGrammarTopics: Array.isArray(raw?.payload?.settings?.hiddenGrammarTopics)
+    ? raw.payload.settings.hiddenGrammarTopics.filter((topic: unknown): topic is string => typeof topic === 'string')
+    : [],
 });
 
 export const fetchTeacherSpace = async (): Promise<{ isTeacher: boolean; packs: TeacherPack[] }> => {
@@ -72,7 +85,7 @@ export const createTeacherPack = async (name: string): Promise<TeacherPack> => {
 };
 
 export const publishTeacherPack = async (
-  pack: Pick<TeacherPack, 'code' | 'name' | 'libraryIds' | 'lessons'>
+  pack: PackDraft & { code: string }
 ): Promise<{ version: number; publishedAt: string }> => {
   const token = await getToken();
   const payload = await readJson(await fetch(ENDPOINT(), {
@@ -82,6 +95,9 @@ export const publishTeacherPack = async (
       action: 'publish',
       code: pack.code,
       name: pack.name,
+      welcome: pack.welcome,
+      hiddenGrammarTopics: pack.hiddenGrammarTopics,
+      customChapters: pack.chapters,
       libraryVocabIds: pack.libraryIds,
       customVocabularyLessons: pack.lessons.map((lesson) => ({
         id: lesson.id,

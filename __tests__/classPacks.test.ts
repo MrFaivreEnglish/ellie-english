@@ -42,6 +42,7 @@ describe('joining a class', () => {
       customChapters: [],
       customVocabularyLessons: [{ id: 'mine' }],
       libraryVocabIds: ['47'],
+      settings: { welcome: 'Welcome 6A', hiddenGrammarTopics: ['Futur'] },
     },
   };
   const calls: string[] = [];
@@ -112,6 +113,26 @@ describe('joining a class', () => {
     const snapshot = await live.getLiveContentSnapshot();
     expect(snapshot?.payload.customVocabularyLessons).toEqual([{ id: 'mine' }]);
     expect(calls.some((url) => url.includes('published_admin_content'))).toBe(false);
+  });
+
+  it('exposes the teacher settings of the joined class, and none for default Ellie', async () => {
+    const { packStorage } = loadModules();
+    expect(await packStorage.getActivePackSettings()).toBeNull();
+    await packStorage.joinClass('FAIV-42');
+    expect(await packStorage.getActivePackSettings()).toEqual({
+      name: 'Class 6A',
+      welcome: 'Welcome 6A',
+      hiddenGrammarTopics: ['Futur'],
+    });
+    await packStorage.leaveClass();
+    expect(await packStorage.getActivePackSettings()).toBeNull();
+  });
+
+  it('treats a pack without settings as nothing customised', async () => {
+    delete (livePayload.payload as any).settings;
+    const { packStorage } = loadModules();
+    await packStorage.joinClass('FAIV-42');
+    expect(await packStorage.getActivePackSettings()).toEqual({ name: 'Class 6A', welcome: '', hiddenGrammarTopics: [] });
   });
 
   it('restores the joined class after an app restart', async () => {

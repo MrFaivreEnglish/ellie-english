@@ -3,7 +3,7 @@ import { getSignedInAccountAccessToken } from '../account/accountStorage';
 import type { ChapterLinkOverride } from './chapterLinkStorage';
 import type { CustomChapter } from './customChapterStorage';
 import type { CustomVocabularyLesson } from './customLessonStorage';
-import { setLiveContentSnapshotCache, type LiveContentPayload } from './liveContentStorage';
+import { defaultPackSettings, setLiveContentSnapshotCache, type LiveContentPayload } from './liveContentStorage';
 
 export const isAdminContentSyncConfigured = () => supabaseUrl.length > 0 && supabaseAnonKey.length > 0;
 
@@ -107,6 +107,7 @@ export const publishAdminContent = async (
     customChapters: content.customChapters,
     customVocabularyLessons: content.customVocabularyLessons,
     libraryVocabIds: null,
+    settings: defaultPackSettings(),
   };
   await setLiveContentSnapshotCache({ version, publishedAt, payload: livePayload });
 

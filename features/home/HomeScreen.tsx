@@ -24,6 +24,7 @@ import { getLearningLibrary } from '../progress/learningLibrary';
 import type { Word } from '../../types/VocabularyTypes';
 import { getGoalWeek, type GoalWeek } from '../progress/dailyGoal';
 import { ContinueCard, MilestoneBanner, WeekCard } from './HomeCards';
+import ClassWelcomeCard from '../packs/ClassWelcomeCard';
 import { getLearnedFlashcardSummary } from '../vocabulary/flashcardProgressStorage';
 import { getMenuCopy } from '../shared/menuCopy';
 import { useAccount } from '../account/AccountContext';
@@ -384,6 +385,8 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
         </View>
+
+        <ClassWelcomeCard />
 
         {goalWeek && <WeekCard week={goalWeek} compact={!isWide} />}
 

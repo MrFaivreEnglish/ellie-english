@@ -2,8 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   fetchPackByCode,
   getActivePackCode,
+  defaultPackSettings,
   getLiveContentSnapshot,
   normalizePackCode,
+  type PackSettings,
   setActivePackCode,
 } from '../lessons/liveContentStorage';
 import { clearRemoteChapterLinkCache } from '../lessons/chapterLinkStorage';
@@ -37,6 +39,16 @@ export const getActiveLibraryVocabIds = async (): Promise<string[] | null> => {
   const snapshot = await getLiveContentSnapshot();
   // A joined class whose content is not loaded yet shows nothing from the library, not everything.
   return snapshot?.payload.libraryVocabIds ?? [];
+};
+
+export type ActivePackSettings = PackSettings & { name: string };
+
+// What the joined class's teacher customised. Default Ellie (no class) gets no customisation.
+export const getActivePackSettings = async (): Promise<ActivePackSettings | null> => {
+  const pack = await getActivePack();
+  if (!pack) return null;
+  const snapshot = await getLiveContentSnapshot();
+  return { name: pack.name, ...(snapshot?.payload.settings ?? defaultPackSettings()) };
 };
 
 // Per-class caches and the default content must never mix, so both are cleared on every switch.
