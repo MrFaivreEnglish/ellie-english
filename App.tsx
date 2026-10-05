@@ -28,6 +28,7 @@ import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
 import SearchScreen from "./features/home/SearchScreen";
 import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
+import { applyEntryTeacherCode } from "./features/packs/packStorage";
 import { Asset } from 'expo-asset';
 import { applyAppChrome, applyImmersiveMode, bindImmersiveOnForeground } from './lib/immersive';
 import { primeSoundEffects } from './features/shared/soundEffects';
@@ -944,8 +945,15 @@ function AppInner() {
 
 export default function App() {
   const [pixelFontLoaded] = useFonts({ PressStart2P_400Regular });
+  // A teacher's link or built-in code must be applied before any screen loads its content.
+  const [entryCodeApplied, setEntryCodeApplied] = React.useState(false);
+  React.useEffect(() => {
+    applyEntryTeacherCode()
+      .catch(() => {})
+      .finally(() => setEntryCodeApplied(true));
+  }, []);
 
-  if (!pixelFontLoaded) return null;
+  if (!pixelFontLoaded || !entryCodeApplied) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

@@ -4,7 +4,7 @@ import Text from '../shared/ThemedText';
 import { useTheme } from '../settings/ThemeContext';
 import { bilingual } from '../shared/bilingual';
 import { getButtonStyle, getButtonTextColor, getPixelSurfaceStyle } from '../shared/uiPrimitives';
-import { getActivePack, joinClass, leaveClass, type ActivePack } from './packStorage';
+import { getActivePack, isTeacherCodeLocked, joinClass, leaveClass, type ActivePack } from './packStorage';
 
 const FONT_FAMILY = Platform.select({
   ios: 'System',
@@ -76,6 +76,9 @@ export default function ClassCodeCard() {
       ]
     );
   }, []);
+
+  // A teacher's own build of Ellie is tied to that teacher; there is nothing to enter or leave.
+  if (isTeacherCodeLocked()) return null;
 
   const primaryButtonStyle = getButtonStyle(colors, isDarkMode, 'primary');
   const primaryButtonTextColor = getButtonTextColor(colors, isDarkMode, 'primary');

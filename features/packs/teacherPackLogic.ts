@@ -39,6 +39,10 @@ export const parseWordList = (text: string): Word[] =>
 export const makeTeacherLessonId = (now = Date.now()) => `pack-${now}`;
 export const makeTeacherChapterId = (now = Date.now()) => `chapter-${now}`;
 
+// The link a teacher sends to students: Ellie's web address plus their code.
+export const makeTeacherLink = (baseUrl: string, code: string) =>
+  `${baseUrl.replace(/[?#].*$/, '').replace(/\/*$/, '/')}?teacher=${encodeURIComponent(code)}`;
+
 export const isWebUrl = (value: string) => /^https?:\/\/\S+$/i.test(value.trim());
 
 export const toggleLibraryId = (ids: string[], id: string): string[] =>

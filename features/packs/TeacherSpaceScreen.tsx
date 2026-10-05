@@ -6,6 +6,7 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
+import { studentAppUrl } from '../../lib/config';
 import {
   createTeacherPack,
   fetchTeacherSpace,
@@ -15,6 +16,7 @@ import {
 import {
   isWebUrl,
   makeTeacherChapterId,
+  makeTeacherLink,
   makeTeacherLessonId,
   parseWordList,
   sameContent,
@@ -56,7 +58,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const [section, setSection] = useState<Section>('home');
   const [isBusy, setIsBusy] = useState(false);
   const [newName, setNewName] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'code' | 'link' | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -114,12 +116,13 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     }
   };
 
-  const handleCopy = () => {
+  const handleCopy = (what: 'code' | 'link') => {
     if (!pack) return;
+    const text = what === 'code' ? pack.code : makeTeacherLink(studentAppUrl, pack.code);
     const clipboard = (globalThis as any).navigator?.clipboard;
-    clipboard?.writeText?.(pack.code)?.then?.(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
+    clipboard?.writeText?.(text)?.then?.(() => {
+      setCopied(what);
+      setTimeout(() => setCopied(null), 1600);
     });
   };
 
@@ -251,14 +254,24 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         <>
           <Text style={[styles.pageTitle, { color: colors.text }]}>Your Ellie</Text>
           <View style={[styles.card, cardStyle]}>
-            <Text style={[styles.label, { color: colors.secondaryText }]}>Your teacher code</Text>
-            <Text style={[styles.code, { color: colors.text }]}>{pack.code}</Text>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Link for your students</Text>
+            <Text selectable style={[styles.linkText, { color: colors.text }]}>{makeTeacherLink(studentAppUrl, pack.code)}</Text>
             <Text style={[styles.body, { color: colors.secondaryText }]}>
-              Students open the Ellie app, go to Settings, and type this code once. They then see your lessons, for all your groups. Grammar is the same for everyone.
+              Send this link to your students. Ellie opens as your own version, for all your groups, and remembers it. They type nothing. Grammar is the same for everyone.
             </Text>
             {Platform.OS === 'web' && (
-              <Pressable onPress={handleCopy} style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]} accessibilityRole="button">
-                <Text style={styles.buttonText}>{copied ? 'Copied' : 'Copy code'}</Text>
+              <Pressable onPress={() => handleCopy('link')} style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]} accessibilityRole="button">
+                <Text style={styles.buttonText}>{copied === 'link' ? 'Copied' : 'Copy link'}</Text>
+              </Pressable>
+            )}
+            <Text style={[styles.label, { color: colors.secondaryText, marginTop: 10 }]}>Your teacher code</Text>
+            <Text style={[styles.code, { color: colors.text }]}>{pack.code}</Text>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>
+              Needed only if a student uses the Ellie app instead of the link: Settings, then Teacher code.
+            </Text>
+            {Platform.OS === 'web' && (
+              <Pressable onPress={() => handleCopy('code')} style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]} accessibilityRole="button">
+                <Text style={styles.buttonText}>{copied === 'code' ? 'Copied' : 'Copy code'}</Text>
               </Pressable>
             )}
           </View>
@@ -768,6 +781,7 @@ const styles = StyleSheet.create({
   body: { fontSize: 14, lineHeight: 20 },
   label: { fontSize: 13, fontWeight: '700', marginBottom: 2 },
   code: { fontSize: 40, fontWeight: '800', letterSpacing: 4 },
+  linkText: { fontSize: 15, fontWeight: '700' },
   input: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, minHeight: 44 },
   multiline: { minHeight: 160, textAlignVertical: 'top' },
   shortMultiline: { minHeight: 80, textAlignVertical: 'top' },

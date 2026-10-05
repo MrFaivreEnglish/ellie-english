@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { builtInTeacherCode } from '../../lib/config';
 import {
   fetchPackByCode,
   getActivePackCode,
@@ -87,4 +88,49 @@ export const leaveClass = async () => {
     await AsyncStorage.removeItem(ACTIVE_PACK_NAME_KEY);
   } catch {}
   await getLiveContentSnapshot({ forceRefresh: true });
+};
+
+const CODE_PATTERN = /^[A-Z0-9-]{4,16}$/;
+const ENTRY_JOIN_TIMEOUT_MS = 4000;
+
+// A build with a baked-in code cannot leave it: the whole app is that teacher's Ellie.
+export const isTeacherCodeLocked = () => builtInTeacherCode.length > 0;
+
+// A teacher's link (…/?teacher=CODE) on the web.
+export const readTeacherCodeFromUrl = (): string | null => {
+  try {
+    const search = (globalThis as any).window?.location?.search;
+    if (typeof search !== 'string') return null;
+    const code = normalizePackCode(new URLSearchParams(search).get('teacher') ?? '');
+    return CODE_PATTERN.test(code) ? code : null;
+  } catch {
+    return null;
+  }
+};
+
+// Runs once at app start, before any screen loads content, so the right Ellie shows first.
+//  - Built-in code: adopted straight away, without the network. If the phone is offline on
+//    first launch it shows nothing from the default Ellie rather than the wrong teacher's content.
+//  - Teacher link: validated like a typed code. A wrong or unreachable link leaves things as they are.
+export const applyEntryTeacherCode = async (): Promise<void> => {
+  if (isTeacherCodeLocked()) {
+    if ((await getActivePackCode()) !== builtInTeacherCode) {
+      await setActivePackCode(builtInTeacherCode);
+      await resetRemoteCaches();
+    }
+    // Fill in the teacher's name and fresh content without holding up the launch.
+    fetchPackByCode(builtInTeacherCode)
+      .then((pack) => {
+        if (pack) AsyncStorage.setItem(ACTIVE_PACK_NAME_KEY, pack.name).catch(() => {});
+      })
+      .catch(() => {});
+    return;
+  }
+
+  const urlCode = readTeacherCodeFromUrl();
+  if (!urlCode || (await getActivePackCode()) === urlCode) return;
+  await Promise.race([
+    joinClass(urlCode).catch(() => null),
+    new Promise((resolve) => setTimeout(resolve, ENTRY_JOIN_TIMEOUT_MS)),
+  ]);
 };
