@@ -230,3 +230,24 @@ describe('editing a lesson keeps its words intact', () => {
     expect(parse(wordsToText(words))).toEqual(words);
   });
 });
+
+describe('registering as a teacher', () => {
+  it('sends the acceptance to the server', async () => {
+    const { registerAsTeacher } = require('../features/packs/teacherPackApi');
+    let sent: any = null;
+    (globalThis as any).fetch = jest.fn((_url: string, init: any) => {
+      sent = JSON.parse(init.body);
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ isTeacher: true }) });
+    });
+    await registerAsTeacher();
+    expect(sent).toEqual({ action: 'register', acceptTerms: true });
+  });
+
+  it('shows the server message when sign-up is closed', async () => {
+    const { registerAsTeacher } = require('../features/packs/teacherPackApi');
+    (globalThis as any).fetch = jest.fn(() =>
+      Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({ error: 'Teacher sign-up is closed for now. Ask for access.' }) })
+    );
+    await expect(registerAsTeacher()).rejects.toThrow('closed');
+  });
+});

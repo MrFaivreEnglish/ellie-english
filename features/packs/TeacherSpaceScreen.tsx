@@ -13,6 +13,7 @@ import { LESSON_IMAGE_MAX_SIDE, THUMBNAIL_MAX_SIDE, pickImageFile, uploadTeacher
 import {
   createTeacherPack,
   fetchTeacherSpace,
+  registerAsTeacher,
   publishTeacherPack,
   type TeacherPack,
 } from './teacherPackApi';
@@ -34,6 +35,15 @@ type Section = 'home' | 'library' | 'mine' | 'chapters' | 'grammar';
 type Draft = PackDraft;
 
 const WIDE_BREAKPOINT = 960;
+
+// A plain-language summary shown before a teacher starts. A draft, not a legal contract.
+const STUDIO_RULES = [
+  'Ellie and its lessons belong to Mr Faivre. You may use them with your own students inside your Ellie. You may not copy, resell or share them elsewhere.',
+  'What you create (your lessons, pictures and chapters) stays yours. You allow Ellie to store it and show it to your students.',
+  'Only upload material you have the right to use.',
+  'Your students are often minors: do not collect their personal data through your Ellie.',
+  'Access is free while we test. Paid access may come later, and you will be told first.',
+];
 const GRAMMAR_TOPIC_COUNT = new Set(
   grammarCategories.flatMap((level) => level.subcategories.map((sub) => sub.title))
 ).size;
@@ -57,6 +67,8 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [needsRegistration, setNeedsRegistration] = useState(false);
+  const [acceptedRules, setAcceptedRules] = useState(false);
   const [pack, setPack] = useState<TeacherPack | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState<Draft | null>(null);
@@ -71,10 +83,8 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     setLoadError('');
     try {
       const space = await fetchTeacherSpace();
-      if (!space.isTeacher) {
-        setLoadError('This account is not set up as a teacher account yet.');
-        return;
-      }
+      setNeedsRegistration(!space.isTeacher);
+      if (!space.isTeacher) return;
       const mine = space.packs[0] ?? null;
       setPack(mine);
       setDraft(mine ? toDraft(mine) : null);
@@ -91,6 +101,18 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   }, [load]);
 
   const isDirty = !!draft && !!saved && !sameContent(draft, saved);
+
+  const handleRegister = async () => {
+    setIsBusy(true);
+    try {
+      await registerAsTeacher();
+      await load();
+    } catch (error) {
+      Alert.alert('Could not start', error instanceof Error ? error.message : 'Try again.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   const handleCreate = async () => {
     setIsBusy(true);
@@ -170,6 +192,47 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     return (
       <View style={[styles.center, { backgroundColor: colors.background, paddingTop: insets.top }]}>
         <ActivityIndicator color={accent} />
+      </View>
+    );
+  }
+
+  if (needsRegistration) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        {topBar}
+        <ScrollView contentContainerStyle={styles.errorScroll}>
+          <View style={[styles.card, cardStyle, styles.errorCard]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Build your own Ellie</Text>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>
+              Choose lessons, add your own, and get a link for your students. It is free while we test.
+            </Text>
+            <Text style={[styles.label, { color: colors.text, marginTop: 6 }]}>The rules, in short</Text>
+            {STUDIO_RULES.map((rule) => (
+              <View key={rule} style={styles.ruleRow}>
+                <Text style={[styles.body, { color: colors.secondaryText }]}>•</Text>
+                <Text style={[styles.body, { color: colors.secondaryText, flex: 1 }]}>{rule}</Text>
+              </View>
+            ))}
+            <Pressable
+              onPress={() => setAcceptedRules(!acceptedRules)}
+              style={styles.ruleRow}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: acceptedRules }}
+              accessibilityLabel="I accept the rules"
+            >
+              <MaterialIcons name={acceptedRules ? 'check-box' : 'check-box-outline-blank'} size={26} color={acceptedRules ? accent : colors.secondaryText} />
+              <Text style={[styles.lessonTitle, { color: colors.text, flex: 1 }]}>I have read and accept these rules</Text>
+            </Pressable>
+            <Pressable
+              onPress={handleRegister}
+              disabled={isBusy || !acceptedRules}
+              style={[styles.button, { backgroundColor: accent }, (isBusy || !acceptedRules) && styles.disabled]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.buttonText}>{isBusy ? 'Starting…' : 'Start building my Ellie'}</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
       </View>
     );
   }
@@ -1067,6 +1130,8 @@ const styles = StyleSheet.create({
   codePill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   codePillText: { fontSize: 13, fontWeight: '700', letterSpacing: 1 },
   errorCard: { margin: 16, alignSelf: 'center', width: '100%', maxWidth: 560 },
+  errorScroll: { paddingBottom: 24 },
+  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, minHeight: 32 },
   layout: { gap: 20 },
   layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
   nav: { gap: 6, flexDirection: 'row', flexWrap: 'wrap' },

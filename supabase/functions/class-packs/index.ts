@@ -162,14 +162,29 @@ Deno.serve(async (request) => {
     });
   }
 
-  if (!isTeacher) return jsonResponse({ error: 'This account is not a teacher account.' }, 403);
-
   let body: any;
   try {
     body = await request.json();
   } catch {
     return jsonResponse({ error: 'Send a JSON body.' }, 400);
   }
+
+  // Free during testing: any signed-in account can become a teacher once it accepts the rules.
+  // Set the function secret CLASS_PACKS_OPEN_SIGNUP to "false" to close sign-up without redeploying.
+  if (body?.action === 'register') {
+    if (isTeacher) return jsonResponse({ isTeacher: true });
+    if (Deno.env.get('CLASS_PACKS_OPEN_SIGNUP') === 'false') {
+      return jsonResponse({ error: 'Teacher sign-up is closed for now. Ask for access.' }, 403);
+    }
+    if (body?.acceptTerms !== true) {
+      return jsonResponse({ error: 'Accept the rules to continue.' }, 400);
+    }
+    const { error } = await db.from(TEACHERS_TABLE).upsert({ user_id: userId }, { onConflict: 'user_id' });
+    if (error) return jsonResponse({ error: 'Could not enable your teacher access. Try again.' }, 500);
+    return jsonResponse({ isTeacher: true });
+  }
+
+  if (!isTeacher) return jsonResponse({ error: 'This account is not a teacher account.' }, 403);
 
   if (body?.action === 'create') {
     const name = asTrimmedString(body?.name);

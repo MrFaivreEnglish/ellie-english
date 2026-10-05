@@ -77,6 +77,16 @@ export const fetchTeacherSpace = async (): Promise<{ isTeacher: boolean; packs: 
   };
 };
 
+// Free sign-up while testing: the account accepts the rules and becomes a teacher.
+export const registerAsTeacher = async (): Promise<void> => {
+  const token = await getToken();
+  await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'register', acceptTerms: true }),
+  }));
+};
+
 export const createTeacherPack = async (name: string): Promise<TeacherPack> => {
   const token = await getToken();
   return toTeacherPack(await readJson(await fetch(ENDPOINT(), {

@@ -47,7 +47,7 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
         <Text style={[styles.body, { color: colors.secondaryText }]}>
           {mode === 'signin'
             ? 'Sign in to build your own version of Ellie for your students.'
-            : 'Create your account. You will be able to use the studio once it is enabled for you.'}
+            : 'Create your account. It is free while we test, and you can start building right away.'}
         </Text>
         <TextInput
           value={username}
