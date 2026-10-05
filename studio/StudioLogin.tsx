@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import Text from '../features/shared/ThemedText';
+import { useTheme } from '../features/settings/ThemeContext';
+import {
+  createSupabaseAccount,
+  signInWithSupabase,
+  type AccountSession,
+} from '../features/account/accountStorage';
+
+const FONT_FAMILY = Platform.select({
+  web: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
+  default: undefined,
+});
+
+// Teachers use the same Ellie accounts as students (username and password), so an existing
+// account works. Being allowed into the studio is a separate step, done by the Ellie admin.
+export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: AccountSession) => void }) {
+  const { colors } = useTheme();
+  const [mode, setMode] = useState<'signin' | 'create'>('signin');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [isBusy, setIsBusy] = useState(false);
+
+  const submit = async () => {
+    setError('');
+    setIsBusy(true);
+    try {
+      const session = mode === 'signin'
+        ? await signInWithSupabase(username, password)
+        : await createSupabaseAccount(username, password, 0);
+      onSignedIn(session);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Something went wrong. Try again.');
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  const canSubmit = username.trim().length > 0 && password.length > 0 && !isBusy;
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colors.background }]}>
+      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        <Text style={[styles.brand, { color: colors.primary }]}>Ellie Studio</Text>
+        <Text style={[styles.body, { color: colors.secondaryText }]}>
+          {mode === 'signin'
+            ? 'Sign in to build your own version of Ellie for your students.'
+            : 'Create your account. You will be able to use the studio once it is enabled for you.'}
+        </Text>
+        <TextInput
+          value={username}
+          onChangeText={setUsername}
+          placeholder="Username"
+          placeholderTextColor={colors.secondaryText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel="Username"
+        />
+        <TextInput
+          value={password}
+          onChangeText={setPassword}
+          placeholder="Password"
+          placeholderTextColor={colors.secondaryText}
+          secureTextEntry
+          autoCapitalize="none"
+          autoCorrect={false}
+          onSubmitEditing={canSubmit ? submit : undefined}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel="Password"
+        />
+        {!!error && <Text style={styles.error}>{error}</Text>}
+        <Pressable
+          onPress={submit}
+          disabled={!canSubmit}
+          style={[styles.button, { backgroundColor: colors.primary }, !canSubmit && styles.disabled]}
+          accessibilityRole="button"
+        >
+          {isBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{mode === 'signin' ? 'Sign in' : 'Create account'}</Text>}
+        </Pressable>
+        <Pressable
+          onPress={() => {
+            setMode(mode === 'signin' ? 'create' : 'signin');
+            setError('');
+          }}
+          style={styles.switch}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.switchText, { color: colors.primary }]}>
+            {mode === 'signin' ? 'No account yet? Create one' : 'I already have an account'}
+          </Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  card: { width: '100%', maxWidth: 420, borderWidth: 1.5, borderRadius: 16, padding: 24, gap: 12 },
+  brand: { fontFamily: FONT_FAMILY, fontSize: 28, fontWeight: '800' },
+  body: { fontFamily: FONT_FAMILY, fontSize: 14, lineHeight: 20 },
+  input: { fontFamily: FONT_FAMILY, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, minHeight: 44 },
+  error: { color: '#B91C1C', fontFamily: FONT_FAMILY, fontSize: 13, lineHeight: 18 },
+  button: { minHeight: 46, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  buttonText: { color: '#FFFFFF', fontFamily: FONT_FAMILY, fontSize: 15, fontWeight: '700' },
+  disabled: { opacity: 0.45 },
+  switch: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  switchText: { fontFamily: FONT_FAMILY, fontSize: 14, fontWeight: '700' },
+});

@@ -28,7 +28,6 @@ import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
 import SearchScreen from "./features/home/SearchScreen";
 import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
-import TeacherSpaceScreen from "./features/packs/TeacherSpaceScreen";
 import { Asset } from 'expo-asset';
 import { applyAppChrome, applyImmersiveMode, bindImmersiveOnForeground } from './lib/immersive';
 import { primeSoundEffects } from './features/shared/soundEffects';
@@ -496,13 +495,6 @@ function RootStack() {
         <RootStackNav.Screen
           name="AdminLessonPreview"
           component={AdminLessonPreviewScreen}
-          options={{ headerShown: false }}
-        />
-      )}
-      {Platform.OS === 'web' && (
-        <RootStackNav.Screen
-          name="TeacherSpace"
-          component={TeacherSpaceScreen}
           options={{ headerShown: false }}
         />
       )}

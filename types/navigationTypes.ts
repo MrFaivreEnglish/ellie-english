@@ -13,7 +13,6 @@ export type RootStackParamList = {
   FullImageModal: { source?: ImageSourcePropType; uri?: string };
   MainTabs: NavigatorScreenParams<TabParamList> | undefined;
   AdminLessonPreview: undefined;
-  TeacherSpace: undefined;
 };
 
 

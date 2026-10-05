@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
-import BackButton from '../shared/BackButton';
 import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
@@ -44,8 +42,7 @@ const toDraft = (pack: TeacherPack): Draft => ({
 });
 
 // A teacher has exactly one Ellie: their own version, with content for all their groups.
-export default function TeacherSpaceScreen() {
-  const navigation = useNavigation<any>();
+export default function TeacherSpaceScreen({ username, onSignOut }: { username?: string; onSignOut: () => void }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { colors } = useTheme();
@@ -133,20 +130,29 @@ export default function TeacherSpaceScreen() {
 
   const topBar = (
     <View style={[styles.topBar, { backgroundColor: colors.card, borderColor: colors.border, paddingTop: insets.top + 10 }]}>
-      <BackButton label="Back to Settings" onPress={() => navigation.goBack()} />
       <View style={styles.topBarRow}>
         <View style={styles.brandRow}>
           <Text style={[styles.brand, { color: accent }]}>Ellie</Text>
-          <Text style={[styles.brandSub, { color: colors.secondaryText }]}>Teacher space</Text>
+          <Text style={[styles.brandSub, { color: colors.secondaryText }]}>Studio</Text>
         </View>
-        {pack && (
-          <View style={styles.brandRow}>
-            <Text style={[styles.topName, { color: colors.text }]}>{draft?.name || pack.name}</Text>
-            <View style={[styles.codePill, { backgroundColor: colors.surface }]}>
-              <Text style={[styles.codePillText, { color: colors.text }]}>{pack.code}</Text>
-            </View>
-          </View>
-        )}
+        <View style={styles.brandRow}>
+          {pack && (
+            <>
+              <Text style={[styles.topName, { color: colors.text }]}>{draft?.name || pack.name}</Text>
+              <View style={[styles.codePill, { backgroundColor: colors.surface }]}>
+                <Text style={[styles.codePillText, { color: colors.text }]}>{pack.code}</Text>
+              </View>
+            </>
+          )}
+          <Pressable
+            onPress={onSignOut}
+            style={[styles.smallButton, { borderColor: colors.border }]}
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+          >
+            <Text style={[styles.chipText, { color: colors.text }]}>{username ? `Sign out (${username})` : 'Sign out'}</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -248,7 +254,7 @@ export default function TeacherSpaceScreen() {
             <Text style={[styles.label, { color: colors.secondaryText }]}>Your teacher code</Text>
             <Text style={[styles.code, { color: colors.text }]}>{pack.code}</Text>
             <Text style={[styles.body, { color: colors.secondaryText }]}>
-              Students open Ellie, go to Settings, and type this code once. They then see your lessons, for all your groups. Grammar is the same for everyone.
+              Students open the Ellie app, go to Settings, and type this code once. They then see your lessons, for all your groups. Grammar is the same for everyone.
             </Text>
             {Platform.OS === 'web' && (
               <Pressable onPress={handleCopy} style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]} accessibilityRole="button">

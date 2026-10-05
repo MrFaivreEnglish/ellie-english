@@ -8,6 +8,7 @@ Ellie2/
 .expo/
 .expo-apk-check/
 dist/
+dist-studio/
 web-build/
 expo-env.d.ts
 

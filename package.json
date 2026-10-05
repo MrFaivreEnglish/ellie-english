@@ -17,6 +17,8 @@
     "validate:build-config": "node scripts/validate-build-config.js",
     "check": "npm run typecheck && npm run validate:content && npm run validate:logic && npm run validate:build-config && npm test -- --ci",
     "test": "jest",
+    "studio": "node scripts/studio.js start",
+    "build:studio": "node scripts/studio.js build",
     "build:web": "npx expo export --platform web && node scripts/fix-web-base-path.js",
     "predeploy": "npm run build:web",
     "deploy": "gh-pages -d dist",

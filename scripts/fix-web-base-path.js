@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const rootDir = path.resolve(__dirname, '..');
-const distDir = path.join(rootDir, 'dist');
+const distDir = path.join(rootDir, process.env.WEB_DIST_DIR || 'dist');
 const configuredBasePath = process.env.EXPO_WEB_BASE_PATH || process.env.WEB_BASE_PATH || '.';
 
 const normalizeBasePath = (value) => {
