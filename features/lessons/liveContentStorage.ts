@@ -3,6 +3,7 @@ import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 
 const LIVE_CONTENT_CACHE_KEY = 'LIVE_ADMIN_CONTENT_CACHE_V1';
 const ACTIVE_PACK_CODE_KEY = '@ellie_active_pack_code_v1';
+export const ACTIVE_PACK_NAME_KEY = '@ellie_active_pack_name_v1';
 
 export type LiveContentPayload = {
   chapterLinkOverrides: any[];
@@ -140,7 +141,12 @@ export const fetchPackByCode = async (code: string): Promise<(LiveContentSnapsho
 
 const fetchRemoteSnapshot = async (packCode: string | null): Promise<LiveContentSnapshot | null> => {
   if (!supabaseUrl || !supabaseAnonKey) return null;
-  if (packCode) return fetchPackByCode(packCode);
+  if (packCode) {
+    const pack = await fetchPackByCode(packCode);
+    // Keep the teacher's name current: if they rename themselves, students see it on the next refresh.
+    if (pack) AsyncStorage.setItem(ACTIVE_PACK_NAME_KEY, pack.name).catch(() => {});
+    return pack;
+  }
 
   const response = await fetch(
     `${supabaseUrl}/rest/v1/published_admin_content?id=eq.live&select=version,payload,published_at`,

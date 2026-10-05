@@ -173,3 +173,35 @@ describe('joining a class', () => {
     expect(await noCache.getActiveLibraryVocabIds()).toEqual([]);
   });
 });
+
+describe('teacher name stays current', () => {
+  it('shows a renamed teacher after the next content refresh', async () => {
+    const store: Record<string, string> = {};
+    jest.mocked(AsyncStorage.getItem).mockImplementation((key: string) => Promise.resolve(store[key] ?? null));
+    jest.mocked(AsyncStorage.setItem).mockImplementation((key: string, value: string) => {
+      store[key] = value;
+      return Promise.resolve();
+    });
+    jest.mocked(AsyncStorage.removeItem).mockImplementation((key: string) => {
+      delete store[key];
+      return Promise.resolve();
+    });
+    let name = 'Mr Dupont';
+    (globalThis as any).fetch = jest.fn(() =>
+      Promise.resolve({ ok: true, json: () => Promise.resolve({ code: 'FAIV-42', name, version: 1, publishedAt: 'x', payload: { libraryVocabIds: [] } }) })
+    );
+    let modules!: { packStorage: any; live: any };
+    jest.isolateModules(() => {
+      modules = {
+        packStorage: require('../features/packs/packStorage'),
+        live: require('../features/lessons/liveContentStorage'),
+      };
+    });
+    await modules.packStorage.joinClass('FAIV-42');
+    expect((await modules.packStorage.getActivePack()).name).toBe('Mr Dupont');
+
+    name = 'Mrs Martin';
+    await modules.live.getLiveContentSnapshot({ forceRefresh: true });
+    expect((await modules.packStorage.getActivePack()).name).toBe('Mrs Martin');
+  });
+});

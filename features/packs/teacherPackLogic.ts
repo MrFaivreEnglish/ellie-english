@@ -36,6 +36,16 @@ export const parseWordList = (text: string): Word[] =>
     .filter((parts) => parts[0] && parts[1])
     .map((parts) => ({ english: parts[0], french: parts[1] }));
 
+// Library lessons hold either a flat word list or groups of words (categories).
+export const countLessonWords = (lesson: { flashcards?: any[] } | null | undefined): number => {
+  const cards = lesson?.flashcards;
+  if (!Array.isArray(cards) || cards.length === 0) return 0;
+  if (Array.isArray(cards[0]?.words)) {
+    return cards.reduce((total, group) => total + (Array.isArray(group?.words) ? group.words.length : 0), 0);
+  }
+  return cards.length;
+};
+
 export const makeTeacherLessonId = (now = Date.now()) => `pack-${now}`;
 export const makeTeacherChapterId = (now = Date.now()) => `chapter-${now}`;
 

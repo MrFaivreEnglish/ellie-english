@@ -190,3 +190,19 @@ describe('hiding grammar topics', () => {
     expect(new Set(titles).size).toBe(titles.length);
   });
 });
+
+describe('library lesson word counts', () => {
+  it('counts flat lists and grouped lists', () => {
+    const { countLessonWords } = require('../features/packs/teacherPackLogic');
+    expect(countLessonWords({ flashcards: [{}, {}, {}] })).toBe(3);
+    expect(countLessonWords({ flashcards: [{ words: [{}, {}] }, { words: [{}] }] })).toBe(3);
+    expect(countLessonWords({ flashcards: [] })).toBe(0);
+    expect(countLessonWords(null)).toBe(0);
+  });
+
+  it('gives every real library lesson a word count', () => {
+    const { countLessonWords } = require('../features/packs/teacherPackLogic');
+    const empty = vocabularyLessons.filter((lesson: any) => countLessonWords(lesson) === 0).map((lesson: any) => lesson.title);
+    expect(empty).toEqual([]);
+  });
+});

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { builtInTeacherCode } from '../../lib/config';
 import {
+  ACTIVE_PACK_NAME_KEY,
   fetchPackByCode,
   getActivePackCode,
   defaultPackSettings,
@@ -12,7 +13,6 @@ import {
 import { clearRemoteChapterLinkCache } from '../lessons/chapterLinkStorage';
 import { clearRemoteVocabularyLessonsCache } from '../lessons/customLessonStorage';
 
-const ACTIVE_PACK_NAME_KEY = '@ellie_active_pack_name_v1';
 
 export type ActivePack = {
   code: string;

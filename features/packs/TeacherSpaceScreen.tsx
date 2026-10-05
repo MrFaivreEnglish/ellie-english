@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Image } from 'expo-image';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../shared/ThemedText';
@@ -7,6 +8,7 @@ import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import { studentAppUrl } from '../../lib/config';
+import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
 import {
   createTeacherPack,
   fetchTeacherSpace,
@@ -16,6 +18,7 @@ import {
 import {
   isWebUrl,
   makeTeacherChapterId,
+  countLessonWords,
   makeTeacherLink,
   makeTeacherLessonId,
   parseWordList,
@@ -141,7 +144,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         <View style={styles.brandRow}>
           {pack && (
             <>
-              <Text style={[styles.topName, { color: colors.text }]}>{draft?.name || pack.name}</Text>
+              <Text style={[styles.topName, { color: colors.text }]}>{draft?.name.trim() || pack.name}</Text>
               <View style={[styles.codePill, { backgroundColor: colors.surface }]}>
                 <Text style={[styles.codePillText, { color: colors.text }]}>{pack.code}</Text>
               </View>
@@ -198,7 +201,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
             placeholderTextColor={colors.secondaryText}
             maxLength={60}
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-            accessibilityLabel="Name students see"
+            accessibilityLabel="Your name"
           />
           <Pressable
             onPress={handleCreate}
@@ -252,22 +255,52 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     <View style={styles.main}>
       {section === 'home' && (
         <>
-          <Text style={[styles.pageTitle, { color: colors.text }]}>Your Ellie</Text>
+          <SectionHeader title="Your Ellie" subtitle="Your own version of Ellie, for all your groups. Set how students see you, then share your link." />
+
           <View style={[styles.card, cardStyle]}>
-            <Text style={[styles.label, { color: colors.secondaryText }]}>Link for your students</Text>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>How students see you</Text>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Your name</Text>
+            <TextInput
+              value={draft.name}
+              onChangeText={(name) => updateDraft({ name })}
+              maxLength={60}
+              placeholder="For example: Mr Dupont"
+              placeholderTextColor={colors.secondaryText}
+              style={[styles.input, styles.nameInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+              accessibilityLabel="Your name"
+            />
+            <Text style={[styles.label, { color: colors.secondaryText, marginTop: 6 }]}>Welcome message (optional)</Text>
+            <TextInput
+              value={draft.welcome}
+              onChangeText={(welcome) => updateDraft({ welcome })}
+              maxLength={300}
+              multiline
+              numberOfLines={3}
+              placeholder="For example: Welcome to our English class. Revise a little every day!"
+              placeholderTextColor={colors.secondaryText}
+              style={[styles.input, styles.shortMultiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+              accessibilityLabel="Welcome message"
+            />
+            <Text style={[styles.body, { color: colors.secondaryText }]}>Shown at the top of your students' home screen. The preview on the right updates as you type.</Text>
+          </View>
+
+          <View style={[styles.card, cardStyle]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Share with your students</Text>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Link</Text>
             <Text selectable style={[styles.linkText, { color: colors.text }]}>{makeTeacherLink(studentAppUrl, pack.code)}</Text>
             <Text style={[styles.body, { color: colors.secondaryText }]}>
-              Send this link to your students. Ellie opens as your own version, for all your groups, and remembers it. They type nothing. Grammar is the same for everyone.
+              Send this link to your students. Ellie opens as your own version and remembers it. They type nothing. Grammar is the same for everyone.
             </Text>
             {Platform.OS === 'web' && (
               <Pressable onPress={() => handleCopy('link')} style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]} accessibilityRole="button">
                 <Text style={styles.buttonText}>{copied === 'link' ? 'Copied' : 'Copy link'}</Text>
               </Pressable>
             )}
-            <Text style={[styles.label, { color: colors.secondaryText, marginTop: 10 }]}>Your teacher code</Text>
+            <View style={[styles.divider, { backgroundColor: colors.border }]} />
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Teacher code</Text>
             <Text style={[styles.code, { color: colors.text }]}>{pack.code}</Text>
             <Text style={[styles.body, { color: colors.secondaryText }]}>
-              Needed only if a student uses the Ellie app instead of the link: Settings, then Teacher code.
+              Only needed if a student uses the Ellie app instead of the link: Settings, then Teacher code.
             </Text>
             {Platform.OS === 'web' && (
               <Pressable onPress={() => handleCopy('code')} style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]} accessibilityRole="button">
@@ -289,33 +322,12 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
                   <Text style={[styles.stepBadgeText, { color: step.done ? '#FFFFFF' : colors.text }]}>{step.done ? '✓' : String(index + 1)}</Text>
                 </View>
                 <View style={styles.lessonText}>
-                  <Text style={[styles.lessonTitle, { color: colors.text }]}>{step.title}</Text>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>{step.title}</Text>
                   <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{step.detail}</Text>
                 </View>
+                <MaterialIcons name="chevron-right" size={22} color={colors.secondaryText} />
               </Pressable>
             ))}
-          </View>
-
-          <View style={[styles.card, cardStyle]}>
-            <Text style={[styles.label, { color: colors.secondaryText }]}>Name students see</Text>
-            <TextInput
-              value={draft.name}
-              onChangeText={(name) => updateDraft({ name })}
-              maxLength={60}
-              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-              accessibilityLabel="Name students see"
-            />
-            <Text style={[styles.label, { color: colors.secondaryText, marginTop: 6 }]}>Welcome message</Text>
-            <Text style={[styles.body, { color: colors.secondaryText }]}>Shown at the top of your students' home screen. Leave empty to show nothing.</Text>
-            <TextInput
-              value={draft.welcome}
-              onChangeText={(welcome) => updateDraft({ welcome })}
-              maxLength={300}
-              multiline
-              numberOfLines={3}
-              style={[styles.input, styles.shortMultiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-              accessibilityLabel="Welcome message"
-            />
           </View>
         </>
       )}
@@ -359,15 +371,17 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   );
 }
 
+type PreviewLesson = { title: string; thumb?: any };
+
 // What a student sees after joining: the teacher's name and welcome message, then their lessons.
 function PhonePreview({ draft, accent }: { draft: Draft; accent: string }) {
   const { colors } = useTheme();
-  const picked = useMemo(() => {
+  const picked = useMemo<PreviewLesson[]>(() => {
     const library = vocabularyCategories
       .flatMap((category) => category.lessons)
       .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
-      .map((lesson: any) => String(lesson.title));
-    return [...library, ...draft.lessons.map((lesson) => lesson.title)];
+      .map((lesson: any) => ({ title: String(lesson.title), thumb: getLessonThumbnailSource(lesson) }));
+    return [...library, ...draft.lessons.map((lesson) => ({ title: lesson.title }))];
   }, [draft.libraryIds, draft.lessons]);
   const shown = picked.slice(0, 5);
   const grammarOn = GRAMMAR_TOPIC_COUNT - draft.hiddenGrammarTopics.length;
@@ -377,15 +391,18 @@ function PhonePreview({ draft, accent }: { draft: Draft; accent: string }) {
       <Text style={[styles.label, { color: colors.secondaryText, alignSelf: 'flex-start' }]}>What students see</Text>
       <View style={[styles.phone, { backgroundColor: colors.card }]}>
         <View style={[styles.phoneHeader, { backgroundColor: accent }]}>
-          <Text style={styles.phoneBrand}>Ellie</Text>
-          <Text style={styles.phoneName}>{draft.name || 'Your Ellie'}</Text>
+          <Text style={styles.phoneBrand}>Your teacher</Text>
+          <Text style={styles.phoneName}>{draft.name.trim() || 'Your name'}</Text>
           {!!draft.welcome.trim() && <Text style={styles.phoneWelcome}>{draft.welcome}</Text>}
         </View>
         <Text style={[styles.phoneSection, { color: colors.secondaryText }]}>Vocabulary</Text>
         <View style={styles.phoneList}>
-          {shown.map((title) => (
-            <View key={title} style={[styles.phoneItem, { borderColor: colors.border }]}>
-              <Text style={[styles.phoneItemText, { color: colors.text }]}>{title}</Text>
+          {shown.map((lesson) => (
+            <View key={lesson.title} style={[styles.phoneItem, { borderColor: colors.border }]}>
+              <View style={[styles.phoneThumb, { backgroundColor: colors.surface }]}>
+                {lesson.thumb ? <Image source={lesson.thumb} style={StyleSheet.absoluteFill} contentFit="cover" /> : <MaterialIcons name="style" size={16} color={colors.secondaryText} />}
+              </View>
+              <Text numberOfLines={1} style={[styles.phoneItemText, { color: colors.text }]}>{lesson.title}</Text>
             </View>
           ))}
           {picked.length === 0 && <Text style={[styles.phoneEmpty, { color: colors.secondaryText }]}>Pick lessons to see them here.</Text>}
@@ -402,11 +419,55 @@ function PhonePreview({ draft, accent }: { draft: Draft; accent: string }) {
   );
 }
 
+function SectionHeader({ title, subtitle }: { title: string; subtitle: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={[styles.pageTitle, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.sectionSubtitle, { color: colors.secondaryText }]}>{subtitle}</Text>
+    </View>
+  );
+}
+
+function LessonCard({ lesson, checked, onToggle, accent }: { lesson: any; checked: boolean; onToggle: () => void; accent: string }) {
+  const { colors } = useTheme();
+  const source = getLessonThumbnailSource(lesson);
+  const words = countLessonWords(lesson);
+
+  return (
+    <Pressable
+      onPress={onToggle}
+      style={[styles.lessonCard, { backgroundColor: colors.card, borderColor: checked ? accent : colors.border, borderWidth: checked ? 2.5 : 1.5 }]}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel={String(lesson.title)}
+    >
+      <View style={[styles.lessonThumb, { backgroundColor: colors.surface }]}>
+        {source ? (
+          <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" />
+        ) : (
+          <MaterialIcons name="style" size={40} color={colors.secondaryText} />
+        )}
+        <View style={[styles.lessonBadge, { backgroundColor: checked ? accent : 'rgba(255,255,255,0.94)', borderColor: checked ? accent : '#9AA3B0' }]}>
+          {checked && <MaterialIcons name="check" size={18} color="#FFFFFF" />}
+        </View>
+      </View>
+      <View style={styles.lessonBody}>
+        <Text numberOfLines={1} style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
+        {!!lesson.description && (
+          <Text numberOfLines={2} style={[styles.lessonDesc, { color: colors.secondaryText }]}>{lesson.description}</Text>
+        )}
+        <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{words} words</Text>
+      </View>
+    </Pressable>
+  );
+}
+
 function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: (patch: Partial<Draft>) => void; accent: string }) {
   const { colors } = useTheme();
   const [query, setQuery] = useState('');
+  const [onlyChosen, setOnlyChosen] = useState(false);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
-  const total = useMemo(() => vocabularyCategories.reduce((sum, category) => sum + category.lessons.length, 0), []);
   const needle = query.trim().toLowerCase();
 
   const categories = useMemo(
@@ -416,39 +477,60 @@ function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: (p
           ...category,
           visible: category.lessons.filter(
             (lesson: any) =>
-              !needle ||
-              String(lesson.title).toLowerCase().includes(needle) ||
-              String(lesson.description ?? '').toLowerCase().includes(needle)
+              (!onlyChosen || draft.libraryIds.includes(String(lesson.id))) &&
+              (!needle ||
+                String(lesson.title).toLowerCase().includes(needle) ||
+                String(lesson.description ?? '').toLowerCase().includes(needle))
           ),
         }))
         .filter((category) => category.visible.length > 0),
-    [needle]
+    [needle, onlyChosen, draft.libraryIds]
   );
+
+  const filters = [
+    { id: false, label: `All lessons (${LIBRARY_LESSON_COUNT})` },
+    { id: true, label: `Chosen (${draft.libraryIds.length})` },
+  ];
 
   return (
     <>
-      <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Choose from MrFaivre's lessons</Text>
-        <Text style={[styles.body, { color: colors.secondaryText }]}>
-          Tick the vocabulary lessons your students should have. They stay linked to the original, so improvements reach your students too.
-        </Text>
+      <SectionHeader
+        title="Lesson library"
+        subtitle="Tick the vocabulary lessons your students should have. They stay linked to the original, so improvements reach your students too."
+      />
+      <View style={styles.toolbar}>
         <TextInput
           value={query}
           onChangeText={setQuery}
           placeholder="Search lessons"
           placeholderTextColor={colors.secondaryText}
-          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          style={[styles.input, styles.search, { color: colors.text, borderColor: colors.border, backgroundColor: colors.card }]}
           accessibilityLabel="Search lessons"
         />
-        <Text style={[styles.label, { color: colors.text }]}>{draft.libraryIds.length} of {total} lessons chosen</Text>
+        <View style={styles.segment}>
+          {filters.map((filter) => {
+            const selected = onlyChosen === filter.id;
+            return (
+              <Pressable
+                key={String(filter.id)}
+                onPress={() => setOnlyChosen(filter.id)}
+                style={[styles.segmentButton, { borderColor: selected ? accent : colors.border, backgroundColor: selected ? colors.primarySoft : colors.card }]}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>{filter.label}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       {categories.map((category) => {
         const ids = category.lessons.map((lesson: any) => String(lesson.id));
         const picked = ids.filter((id) => draft.libraryIds.includes(id)).length;
-        const isOpen = needle ? true : !closed.has(category.title);
+        const isOpen = needle || onlyChosen ? true : !closed.has(category.title);
         return (
-          <View key={category.title} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View key={category.title} style={styles.categoryBlock}>
             <View style={styles.categoryHeader}>
               <Pressable
                 onPress={() =>
@@ -463,13 +545,15 @@ function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: (p
                 accessibilityRole="button"
                 accessibilityState={{ expanded: isOpen }}
               >
-                <MaterialIcons name={isOpen ? 'expand-more' : 'chevron-right'} size={22} color={colors.secondaryText} />
-                <Text style={[styles.cardTitle, { color: colors.text, marginBottom: 0 }]}>{category.title}</Text>
-                <Text style={[styles.label, { color: colors.secondaryText, marginBottom: 0 }]}>{picked} of {ids.length}</Text>
+                <MaterialIcons name={isOpen ? 'expand-more' : 'chevron-right'} size={24} color={colors.secondaryText} />
+                <Text style={[styles.categoryTitle, { color: colors.text }]}>{category.title}</Text>
+                <View style={[styles.countPill, { backgroundColor: picked ? accent : colors.surface }]}>
+                  <Text style={[styles.countPillText, { color: picked ? '#FFFFFF' : colors.secondaryText }]}>{picked} of {ids.length}</Text>
+                </View>
               </Pressable>
               <Pressable
                 onPress={() => onChange({ libraryIds: toggleLibraryCategory(draft.libraryIds, ids) })}
-                style={[styles.smallButton, { borderColor: colors.border }]}
+                style={[styles.smallButton, { borderColor: colors.border, backgroundColor: colors.card }]}
                 accessibilityRole="button"
               >
                 <Text style={[styles.chipText, { color: colors.text }]}>{picked === ids.length ? 'Clear all' : 'Select all'}</Text>
@@ -477,26 +561,15 @@ function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: (p
             </View>
             {isOpen && (
               <View style={styles.lessonGrid}>
-                {category.visible.map((lesson: any) => {
-                  const id = String(lesson.id);
-                  const checked = draft.libraryIds.includes(id);
-                  return (
-                    <Pressable
-                      key={id}
-                      onPress={() => onChange({ libraryIds: toggleLibraryId(draft.libraryIds, id) })}
-                      style={[styles.lessonRow, { borderColor: checked ? accent : colors.border, backgroundColor: checked ? colors.primarySoft : colors.surface }]}
-                      accessibilityRole="checkbox"
-                      accessibilityState={{ checked }}
-                      accessibilityLabel={lesson.title}
-                    >
-                      <MaterialIcons name={checked ? 'check-box' : 'check-box-outline-blank'} size={24} color={checked ? accent : colors.secondaryText} />
-                      <View style={styles.lessonText}>
-                        <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
-                        {!!lesson.description && <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{lesson.description}</Text>}
-                      </View>
-                    </Pressable>
-                  );
-                })}
+                {category.visible.map((lesson: any) => (
+                  <LessonCard
+                    key={String(lesson.id)}
+                    lesson={lesson}
+                    checked={draft.libraryIds.includes(String(lesson.id))}
+                    onToggle={() => onChange({ libraryIds: toggleLibraryId(draft.libraryIds, String(lesson.id)) })}
+                    accent={accent}
+                  />
+                ))}
               </View>
             )}
           </View>
@@ -504,7 +577,9 @@ function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: (p
       })}
       {categories.length === 0 && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.body, { color: colors.secondaryText }]}>No lesson matches this search.</Text>
+          <Text style={[styles.body, { color: colors.secondaryText }]}>
+            {onlyChosen && !needle ? 'You have not chosen any lesson yet.' : 'No lesson matches this search.'}
+          </Text>
         </View>
       )}
     </>
@@ -795,7 +870,7 @@ const styles = StyleSheet.create({
   categoryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
   categoryTitleButton: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, flexShrink: 1 },
   smallButton: { minHeight: 40, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
-  lessonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  lessonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   lessonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1.5, borderRadius: 12, padding: 12, flexGrow: 1, flexBasis: 260, minHeight: 44 },
   lessonText: { flex: 1 },
   lessonTitle: { fontSize: 15, fontWeight: '700' },
@@ -823,7 +898,25 @@ const styles = StyleSheet.create({
   navLabel: { fontSize: 15, fontWeight: '700' },
   navHint: { fontSize: 13, marginTop: 2 },
   main: { flex: 1, minWidth: 0, gap: 16 },
-  pageTitle: { fontSize: 26, fontWeight: '800' },
+  pageTitle: { fontSize: 28, fontWeight: '800' },
+  sectionHeader: { gap: 4 },
+  sectionSubtitle: { fontSize: 15, lineHeight: 22 },
+  nameInput: { fontSize: 18, fontWeight: '700', minHeight: 50 },
+  divider: { height: 1, marginVertical: 10 },
+  stepTitle: { fontSize: 16, fontWeight: '700' },
+  toolbar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  search: { flexGrow: 1, flexBasis: 240, minWidth: 200 },
+  segment: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
+  segmentButton: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 16, minHeight: 44, justifyContent: 'center' },
+  categoryBlock: { gap: 10 },
+  categoryTitle: { fontSize: 20, fontWeight: '800' },
+  countPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+  countPillText: { fontSize: 12, fontWeight: '800' },
+  lessonCard: { flexGrow: 1, flexBasis: 200, minWidth: 180, maxWidth: 300, borderRadius: 16, overflow: 'hidden' },
+  lessonThumb: { height: 130, alignItems: 'center', justifyContent: 'center' },
+  lessonBadge: { position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  lessonBody: { padding: 12, gap: 3 },
+  lessonMeta: { fontSize: 12, fontWeight: '700', marginTop: 4 },
   buttonAuto: { alignSelf: 'flex-start' },
   stepRow: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderRadius: 12, padding: 14, minHeight: 44 },
   stepBadge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
@@ -836,7 +929,8 @@ const styles = StyleSheet.create({
   phoneWelcome: { color: '#FFFFFF', fontSize: 13, lineHeight: 18, marginTop: 6 },
   phoneSection: { fontSize: 13, fontWeight: '800', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 },
   phoneList: { paddingHorizontal: 14, gap: 8 },
-  phoneItem: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11 },
-  phoneItemText: { fontSize: 14, fontWeight: '700' },
+  phoneItem: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  phoneThumb: { width: 34, height: 34, borderRadius: 8, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  phoneItemText: { fontSize: 14, fontWeight: '700', flexShrink: 1 },
   phoneEmpty: { fontSize: 13, textAlign: 'center', paddingVertical: 16 },
 });
