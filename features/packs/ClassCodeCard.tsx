@@ -14,9 +14,9 @@ const FONT_FAMILY = Platform.select({
 });
 
 const joinErrorMessage = (reason: 'empty' | 'not-found' | 'network') => {
-  if (reason === 'empty') return bilingual('Type your class code.', 'Écris le code de ta classe.');
+  if (reason === 'empty') return bilingual('Type your teacher’s code.', 'Écris le code de ton prof.');
   if (reason === 'not-found') {
-    return bilingual('This class code does not exist. Check it and try again.', 'Ce code de classe n’existe pas. Vérifie-le et réessaie.');
+    return bilingual('This code does not exist. Check it and try again.', 'Ce code n’existe pas. Vérifie-le et réessaie.');
   }
   return bilingual('Could not reach the server. Check your connection.', 'Impossible de joindre le serveur. Vérifie ta connexion.');
 };
@@ -44,7 +44,7 @@ export default function ClassCodeCard() {
     try {
       const result = await joinClass(code);
       if (!result.ok) {
-        Alert.alert(bilingual('Class not joined', 'Classe non rejointe'), joinErrorMessage(result.reason));
+        Alert.alert(bilingual('Could not join', 'Impossible de rejoindre'), joinErrorMessage(result.reason));
         return;
       }
       setActivePack(result.pack);
@@ -56,7 +56,7 @@ export default function ClassCodeCard() {
 
   const handleLeave = useCallback(() => {
     Alert.alert(
-      bilingual('Leave this class?', 'Quitter cette classe ?'),
+      bilingual('Leave this teacher’s Ellie?', 'Quitter l’Ellie de ce prof ?'),
       bilingual('Ellie goes back to the default lessons. Your progress is kept.', 'Ellie reprend les leçons par défaut. Ta progression est conservée.'),
       [
         { text: 'Cancel', style: 'cancel' },
@@ -88,7 +88,7 @@ export default function ClassCodeCard() {
         getPixelSurfaceStyle(colors, isDarkMode, 'soft'),
       ]}
     >
-      <Text style={[styles.title, { color: colors.text }]}>Class</Text>
+      <Text style={[styles.title, { color: colors.text }]}>Teacher code</Text>
       {activePack ? (
         <>
           <Text style={[styles.body, { color: colors.secondaryText }]}>
@@ -99,15 +99,15 @@ export default function ClassCodeCard() {
             disabled={isBusy}
             style={[styles.button, primaryButtonStyle]}
             accessibilityRole="button"
-            accessibilityLabel="Leave class"
+            accessibilityLabel="Leave"
           >
-            <Text style={[styles.buttonText, { color: primaryButtonTextColor }]}>Leave class</Text>
+            <Text style={[styles.buttonText, { color: primaryButtonTextColor }]}>Leave</Text>
           </Pressable>
         </>
       ) : (
         <>
           <Text style={[styles.body, { color: colors.secondaryText }]}>
-            {bilingual('Does your teacher use Ellie? Enter the class code.', 'Ton prof utilise Ellie ? Entre le code de la classe.')}
+            {bilingual('Does your teacher use Ellie? Enter your teacher’s code.', 'Ton prof utilise Ellie ? Entre le code de ton prof.')}
           </Text>
           <TextInput
             value={code}
@@ -120,19 +120,19 @@ export default function ClassCodeCard() {
             editable={!isBusy}
             onSubmitEditing={handleJoin}
             style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-            accessibilityLabel="Class code"
+            accessibilityLabel="Teacher code"
           />
           <Pressable
             onPress={handleJoin}
             disabled={isBusy}
             style={[styles.button, primaryButtonStyle]}
             accessibilityRole="button"
-            accessibilityLabel="Join class"
+            accessibilityLabel="Join"
           >
             {isBusy ? (
               <ActivityIndicator color={primaryButtonTextColor} />
             ) : (
-              <Text style={[styles.buttonText, { color: primaryButtonTextColor }]}>Join class</Text>
+              <Text style={[styles.buttonText, { color: primaryButtonTextColor }]}>Join</Text>
             )}
           </Pressable>
         </>

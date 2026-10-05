@@ -47,7 +47,7 @@ export default function TeacherSpaceEntry() {
         <MaterialIcons name="school" size={24} color={colors.primary} />
         <View style={styles.text}>
           <Text style={[styles.title, { color: colors.text }]}>Teacher space</Text>
-          <Text style={[styles.body, { color: colors.secondaryText }]}>Create a class, pick lessons, share a code.</Text>
+          <Text style={[styles.body, { color: colors.secondaryText }]}>Your own version of Ellie: lessons, chapters, grammar.</Text>
         </View>
         <MaterialIcons name="chevron-right" size={24} color={colors.secondaryText} />
       </Pressable>

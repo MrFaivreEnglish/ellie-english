@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../shared/ThemedText';
@@ -25,16 +25,14 @@ import {
   type PackDraft,
 } from './teacherPackLogic';
 
-type Section = 'class' | 'library' | 'mine' | 'chapters' | 'grammar';
+type Section = 'home' | 'library' | 'mine' | 'chapters' | 'grammar';
 type Draft = PackDraft;
 
-const SECTIONS: { id: Section; label: string }[] = [
-  { id: 'class', label: 'Your class' },
-  { id: 'library', label: 'Lesson library' },
-  { id: 'mine', label: 'Your lessons' },
-  { id: 'chapters', label: 'Chapters' },
-  { id: 'grammar', label: 'Grammar' },
-];
+const WIDE_BREAKPOINT = 960;
+const GRAMMAR_TOPIC_COUNT = new Set(
+  grammarCategories.flatMap((level) => level.subcategories.map((sub) => sub.title))
+).size;
+const LIBRARY_LESSON_COUNT = vocabularyCategories.reduce((sum, category) => sum + category.lessons.length, 0);
 
 const toDraft = (pack: TeacherPack): Draft => ({
   name: pack.name,
@@ -45,20 +43,22 @@ const toDraft = (pack: TeacherPack): Draft => ({
   hiddenGrammarTopics: pack.hiddenGrammarTopics,
 });
 
+// A teacher has exactly one Ellie: their own version, with content for all their groups.
 export default function TeacherSpaceScreen() {
   const navigation = useNavigation<any>();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { colors } = useTheme();
+  const isWide = width >= WIDE_BREAKPOINT;
 
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [packs, setPacks] = useState<TeacherPack[]>([]);
-  const [activeCode, setActiveCode] = useState<string | null>(null);
+  const [pack, setPack] = useState<TeacherPack | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState<Draft | null>(null);
-  const [section, setSection] = useState<Section>('class');
+  const [section, setSection] = useState<Section>('home');
   const [isBusy, setIsBusy] = useState(false);
-  const [newClassName, setNewClassName] = useState('');
+  const [newName, setNewName] = useState('');
   const [copied, setCopied] = useState(false);
 
   const load = useCallback(async () => {
@@ -70,13 +70,12 @@ export default function TeacherSpaceScreen() {
         setLoadError('This account is not set up as a teacher account yet.');
         return;
       }
-      setPacks(space.packs);
-      const first = space.packs[0] ?? null;
-      setActiveCode(first?.code ?? null);
-      setDraft(first ? toDraft(first) : null);
-      setSaved(first ? toDraft(first) : null);
+      const mine = space.packs[0] ?? null;
+      setPack(mine);
+      setDraft(mine ? toDraft(mine) : null);
+      setSaved(mine ? toDraft(mine) : null);
     } catch (error) {
-      setLoadError(error instanceof Error ? error.message : 'Could not load your classes.');
+      setLoadError(error instanceof Error ? error.message : 'Could not load your Ellie.');
     } finally {
       setIsLoading(false);
     }
@@ -86,43 +85,30 @@ export default function TeacherSpaceScreen() {
     void load();
   }, [load]);
 
-  const activePack = packs.find((pack) => pack.code === activeCode) ?? null;
   const isDirty = !!draft && !!saved && !sameContent(draft, saved);
-
-  const selectPack = (pack: TeacherPack) => {
-    if (isDirty) {
-      Alert.alert('Unpublished changes', 'Publish or reload before switching class.');
-      return;
-    }
-    setActiveCode(pack.code);
-    setDraft(toDraft(pack));
-    setSaved(toDraft(pack));
-  };
 
   const handleCreate = async () => {
     setIsBusy(true);
     try {
-      const pack = await createTeacherPack(newClassName);
-      setPacks((current) => [...current, pack]);
-      setActiveCode(pack.code);
-      setDraft(toDraft(pack));
-      setSaved(toDraft(pack));
-      setNewClassName('');
+      const created = await createTeacherPack(newName);
+      setPack(created);
+      setDraft(toDraft(created));
+      setSaved(toDraft(created));
+      setNewName('');
       setSection('library');
     } catch (error) {
-      Alert.alert('Could not create the class', error instanceof Error ? error.message : 'Try again.');
+      Alert.alert('Could not set up your Ellie', error instanceof Error ? error.message : 'Try again.');
     } finally {
       setIsBusy(false);
     }
   };
 
   const handlePublish = async () => {
-    if (!activePack || !draft) return;
+    if (!pack || !draft) return;
     setIsBusy(true);
     try {
-      const result = await publishTeacherPack({ code: activePack.code, ...draft });
-      const updated: TeacherPack = { ...activePack, ...draft, version: result.version, publishedAt: result.publishedAt };
-      setPacks((current) => current.map((pack) => (pack.code === updated.code ? updated : pack)));
+      const result = await publishTeacherPack({ code: pack.code, ...draft });
+      setPack({ ...pack, ...draft, version: result.version, publishedAt: result.publishedAt });
       setSaved({ ...draft });
     } catch (error) {
       Alert.alert('Could not publish', error instanceof Error ? error.message : 'Try again.');
@@ -132,9 +118,9 @@ export default function TeacherSpaceScreen() {
   };
 
   const handleCopy = () => {
-    if (!activePack) return;
+    if (!pack) return;
     const clipboard = (globalThis as any).navigator?.clipboard;
-    clipboard?.writeText?.(activePack.code)?.then?.(() => {
+    clipboard?.writeText?.(pack.code)?.then?.(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     });
@@ -145,14 +131,24 @@ export default function TeacherSpaceScreen() {
   const accent = colors.primary;
   const cardStyle = { backgroundColor: colors.card, borderColor: colors.border };
 
-  const header = (
-    <>
+  const topBar = (
+    <View style={[styles.topBar, { backgroundColor: colors.card, borderColor: colors.border, paddingTop: insets.top + 10 }]}>
       <BackButton label="Back to Settings" onPress={() => navigation.goBack()} />
-      <View style={styles.header}>
-        <Text style={[styles.eyebrow, { color: colors.secondaryText }]}>Teacher space</Text>
-        <Text style={[styles.title, { color: colors.text }]}>Your classes</Text>
+      <View style={styles.topBarRow}>
+        <View style={styles.brandRow}>
+          <Text style={[styles.brand, { color: accent }]}>Ellie</Text>
+          <Text style={[styles.brandSub, { color: colors.secondaryText }]}>Teacher space</Text>
+        </View>
+        {pack && (
+          <View style={styles.brandRow}>
+            <Text style={[styles.topName, { color: colors.text }]}>{draft?.name || pack.name}</Text>
+            <View style={[styles.codePill, { backgroundColor: colors.surface }]}>
+              <Text style={[styles.codePillText, { color: colors.text }]}>{pack.code}</Text>
+            </View>
+          </View>
+        )}
       </View>
-    </>
+    </View>
   );
 
   if (isLoading) {
@@ -165,158 +161,224 @@ export default function TeacherSpaceScreen() {
 
   if (loadError) {
     return (
-      <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={{ paddingTop: insets.top }}>
-        {header}
-        <View style={[styles.card, cardStyle]}>
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        {topBar}
+        <View style={[styles.card, cardStyle, styles.errorCard]}>
           <Text style={[styles.body, { color: colors.text }]}>{loadError}</Text>
           <Pressable onPress={load} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
             <Text style={styles.buttonText}>Try again</Text>
           </Pressable>
         </View>
-      </ScrollView>
+      </View>
     );
   }
 
-  const createRow = (
-    <View style={[styles.card, cardStyle]}>
-      <Text style={[styles.cardTitle, { color: colors.text }]}>{packs.length ? 'Add another class' : 'Create your first class'}</Text>
-      <TextInput
-        value={newClassName}
-        onChangeText={setNewClassName}
-        placeholder="Class name, for example 6B English"
-        placeholderTextColor={colors.secondaryText}
-        maxLength={60}
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-        accessibilityLabel="New class name"
-      />
-      <Pressable
-        onPress={handleCreate}
-        disabled={isBusy || !newClassName.trim()}
-        style={[styles.button, { backgroundColor: accent }, (isBusy || !newClassName.trim()) && styles.disabled]}
-        accessibilityRole="button"
-      >
-        <Text style={styles.buttonText}>Create class</Text>
-      </Pressable>
+  if (!pack || !draft) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        {topBar}
+        <View style={[styles.card, cardStyle, styles.errorCard]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Set up your Ellie</Text>
+          <Text style={[styles.body, { color: colors.secondaryText }]}>
+            You get your own version of Ellie, with lessons for all your groups. Choose the name your students will see.
+          </Text>
+          <TextInput
+            value={newName}
+            onChangeText={setNewName}
+            placeholder="For example: Mr Dupont"
+            placeholderTextColor={colors.secondaryText}
+            maxLength={60}
+            style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+            accessibilityLabel="Name students see"
+          />
+          <Pressable
+            onPress={handleCreate}
+            disabled={isBusy || !newName.trim()}
+            style={[styles.button, { backgroundColor: accent }, (isBusy || !newName.trim()) && styles.disabled]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.buttonText}>Create my Ellie</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  const hiddenCount = draft.hiddenGrammarTopics.length;
+  const navItems: { id: Section; label: string; hint: string }[] = [
+    { id: 'home', label: 'Your Ellie', hint: 'Code and set-up' },
+    { id: 'library', label: 'Lesson library', hint: `${draft.libraryIds.length} of ${LIBRARY_LESSON_COUNT} chosen` },
+    { id: 'mine', label: 'Your lessons', hint: draft.lessons.length ? `${draft.lessons.length} added` : 'Add your own words' },
+    { id: 'chapters', label: 'Chapters', hint: draft.chapters.length ? `${draft.chapters.length} added` : 'Link your sheets' },
+    { id: 'grammar', label: 'Grammar', hint: hiddenCount ? `${hiddenCount} topics hidden` : 'All topics on' },
+  ];
+
+  const steps = [
+    { title: 'Choose your lessons', detail: draft.libraryIds.length ? `${draft.libraryIds.length} lessons chosen from the library` : 'Pick lessons from the library', done: draft.libraryIds.length > 0, go: 'library' as Section },
+    { title: 'Add your chapters and words', detail: draft.chapters.length + draft.lessons.length ? 'Your own content is added' : 'Link your sheets and add your own vocabulary', done: draft.chapters.length + draft.lessons.length > 0, go: 'chapters' as Section },
+    { title: 'Publish and share your code', detail: pack.version > 1 && !isDirty ? 'Published. Give students your code.' : 'Publish, then give students your code', done: pack.version > 1 && !isDirty, go: 'home' as Section },
+  ];
+
+  const nav = (
+    <View style={[styles.nav, isWide && styles.navWide]}>
+      {navItems.map((item) => {
+        const selected = section === item.id;
+        return (
+          <Pressable
+            key={item.id}
+            onPress={() => setSection(item.id)}
+            style={[styles.navItem, isWide ? styles.navItemWide : styles.navItemNarrow, { borderColor: selected ? accent : 'transparent', backgroundColor: selected ? colors.primarySoft : 'transparent' }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected }}
+          >
+            <Text style={[styles.navLabel, { color: colors.text }]}>{item.label}</Text>
+            <Text style={[styles.navHint, { color: colors.secondaryText }]}>{item.hint}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+
+  const main = (
+    <View style={styles.main}>
+      {section === 'home' && (
+        <>
+          <Text style={[styles.pageTitle, { color: colors.text }]}>Your Ellie</Text>
+          <View style={[styles.card, cardStyle]}>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Your teacher code</Text>
+            <Text style={[styles.code, { color: colors.text }]}>{pack.code}</Text>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>
+              Students open Ellie, go to Settings, and type this code once. They then see your lessons, for all your groups. Grammar is the same for everyone.
+            </Text>
+            {Platform.OS === 'web' && (
+              <Pressable onPress={handleCopy} style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]} accessibilityRole="button">
+                <Text style={styles.buttonText}>{copied ? 'Copied' : 'Copy code'}</Text>
+              </Pressable>
+            )}
+          </View>
+
+          <View style={[styles.card, cardStyle]}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Set up in three steps</Text>
+            {steps.map((step, index) => (
+              <Pressable
+                key={step.title}
+                onPress={() => setSection(step.go)}
+                style={[styles.stepRow, { borderColor: colors.border }]}
+                accessibilityRole="button"
+              >
+                <View style={[styles.stepBadge, { backgroundColor: step.done ? '#1E7A4C' : colors.surface }]}>
+                  <Text style={[styles.stepBadgeText, { color: step.done ? '#FFFFFF' : colors.text }]}>{step.done ? '✓' : String(index + 1)}</Text>
+                </View>
+                <View style={styles.lessonText}>
+                  <Text style={[styles.lessonTitle, { color: colors.text }]}>{step.title}</Text>
+                  <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{step.detail}</Text>
+                </View>
+              </Pressable>
+            ))}
+          </View>
+
+          <View style={[styles.card, cardStyle]}>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>Name students see</Text>
+            <TextInput
+              value={draft.name}
+              onChangeText={(name) => updateDraft({ name })}
+              maxLength={60}
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+              accessibilityLabel="Name students see"
+            />
+            <Text style={[styles.label, { color: colors.secondaryText, marginTop: 6 }]}>Welcome message</Text>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>Shown at the top of your students' home screen. Leave empty to show nothing.</Text>
+            <TextInput
+              value={draft.welcome}
+              onChangeText={(welcome) => updateDraft({ welcome })}
+              maxLength={300}
+              multiline
+              numberOfLines={3}
+              style={[styles.input, styles.shortMultiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+              accessibilityLabel="Welcome message"
+            />
+          </View>
+        </>
+      )}
+
+      {section === 'library' && <LibraryPicker draft={draft} onChange={updateDraft} accent={accent} />}
+      {section === 'mine' && <OwnLessons draft={draft} onChange={updateDraft} accent={accent} />}
+      {section === 'chapters' && <ChaptersEditor draft={draft} onChange={updateDraft} accent={accent} />}
+      {section === 'grammar' && <GrammarTopics draft={draft} onChange={updateDraft} accent={accent} />}
     </View>
   );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingTop: insets.top, paddingBottom: 24 }]}>
-        {header}
-
-        {packs.length > 1 && (
-          <View style={styles.chipRow}>
-            {packs.map((pack) => (
-              <Pressable
-                key={pack.code}
-                onPress={() => selectPack(pack)}
-                style={[styles.chip, { borderColor: pack.code === activeCode ? accent : colors.border, backgroundColor: colors.card }]}
-                accessibilityRole="button"
-              >
-                <Text style={[styles.chipText, { color: colors.text }]}>{pack.name}</Text>
-              </Pressable>
-            ))}
-          </View>
-        )}
-
-        {!activePack || !draft ? (
-          createRow
-        ) : (
-          <>
-            <View style={styles.chipRow}>
-              {SECTIONS.map((item) => (
-                <Pressable
-                  key={item.id}
-                  onPress={() => setSection(item.id)}
-                  style={[styles.tab, { borderColor: section === item.id ? accent : colors.border, backgroundColor: section === item.id ? colors.primarySoft : colors.card }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: section === item.id }}
-                >
-                  <Text style={[styles.chipText, { color: colors.text }]}>{item.label}</Text>
-                </Pressable>
-              ))}
-            </View>
-
-            {section === 'class' && (
-              <>
-                <View style={[styles.card, cardStyle]}>
-                  <Text style={[styles.label, { color: colors.secondaryText }]}>Class code</Text>
-                  <Text style={[styles.code, { color: colors.text }]}>{activePack.code}</Text>
-                  <Text style={[styles.body, { color: colors.secondaryText }]}>
-                    Students open Ellie, go to Settings, and type this code. They then see your lessons. Grammar is the same for everyone.
-                  </Text>
-                  {Platform.OS === 'web' && (
-                    <Pressable onPress={handleCopy} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
-                      <Text style={styles.buttonText}>{copied ? 'Copied' : 'Copy code'}</Text>
-                    </Pressable>
-                  )}
-                </View>
-                <View style={[styles.card, cardStyle]}>
-                  <Text style={[styles.label, { color: colors.secondaryText }]}>Class name</Text>
-                  <TextInput
-                    value={draft.name}
-                    onChangeText={(name) => updateDraft({ name })}
-                    maxLength={60}
-                    style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-                    accessibilityLabel="Class name"
-                  />
-                </View>
-                <View style={[styles.card, cardStyle]}>
-                  <Text style={[styles.label, { color: colors.secondaryText }]}>Welcome message</Text>
-                  <Text style={[styles.body, { color: colors.secondaryText }]}>Shown at the top of your students' home screen. Leave empty to show nothing.</Text>
-                  <TextInput
-                    value={draft.welcome}
-                    onChangeText={(welcome) => updateDraft({ welcome })}
-                    maxLength={300}
-                    multiline
-                    numberOfLines={3}
-                    style={[styles.input, styles.shortMultiline, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-                    accessibilityLabel="Welcome message"
-                  />
-                </View>
-                {createRow}
-              </>
-            )}
-
-            {section === 'library' && (
-              <LibraryPicker draft={draft} onChange={updateDraft} accent={accent} />
-            )}
-
-            {section === 'mine' && (
-              <OwnLessons draft={draft} onChange={updateDraft} accent={accent} />
-            )}
-
-            {section === 'chapters' && (
-              <ChaptersEditor draft={draft} onChange={updateDraft} accent={accent} />
-            )}
-
-            {section === 'grammar' && (
-              <GrammarTopics draft={draft} onChange={updateDraft} accent={accent} />
-            )}
-          </>
-        )}
+      {topBar}
+      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}>
+        <View style={[styles.layout, isWide && styles.layoutWide]}>
+          {nav}
+          {main}
+          <PhonePreview draft={draft} accent={accent} />
+        </View>
       </ScrollView>
 
-      {activePack && draft && (
-        <View style={[styles.publishBar, { backgroundColor: colors.card, borderColor: colors.border, paddingBottom: insets.bottom + 12 }]}>
-          <Text style={[styles.publishText, { color: colors.text }]}>
-            {isDirty
-              ? 'You have changes students cannot see yet.'
-              : activePack.version > 1
-                ? 'Published. Your students have the latest version.'
-                : 'Choose lessons, then publish.'}
-          </Text>
-          <Pressable
-            onPress={handlePublish}
-            disabled={isBusy || !isDirty}
-            style={[styles.button, styles.publishButton, { backgroundColor: accent }, (isBusy || !isDirty) && styles.disabled]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.buttonText}>{isBusy ? 'Publishing…' : 'Publish to my students'}</Text>
-          </Pressable>
+      <View style={[styles.publishBar, { backgroundColor: colors.card, borderColor: colors.border, paddingBottom: insets.bottom + 12 }]}>
+        <Text style={[styles.publishText, { color: colors.text }]}>
+          {isDirty
+            ? 'You have changes students cannot see yet.'
+            : pack.version > 1
+              ? 'Published. Your students have the latest version.'
+              : 'Nothing to publish yet. Choose some lessons first.'}
+        </Text>
+        <Pressable
+          onPress={handlePublish}
+          disabled={isBusy || !isDirty}
+          style={[styles.button, styles.publishButton, { backgroundColor: accent }, (isBusy || !isDirty) && styles.disabled]}
+          accessibilityRole="button"
+        >
+          <Text style={styles.buttonText}>{isBusy ? 'Publishing…' : 'Publish to my students'}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+// What a student sees after joining: the teacher's name and welcome message, then their lessons.
+function PhonePreview({ draft, accent }: { draft: Draft; accent: string }) {
+  const { colors } = useTheme();
+  const picked = useMemo(() => {
+    const library = vocabularyCategories
+      .flatMap((category) => category.lessons)
+      .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
+      .map((lesson: any) => String(lesson.title));
+    return [...library, ...draft.lessons.map((lesson) => lesson.title)];
+  }, [draft.libraryIds, draft.lessons]);
+  const shown = picked.slice(0, 5);
+  const grammarOn = GRAMMAR_TOPIC_COUNT - draft.hiddenGrammarTopics.length;
+
+  return (
+    <View style={styles.preview}>
+      <Text style={[styles.label, { color: colors.secondaryText, alignSelf: 'flex-start' }]}>What students see</Text>
+      <View style={[styles.phone, { backgroundColor: colors.card }]}>
+        <View style={[styles.phoneHeader, { backgroundColor: accent }]}>
+          <Text style={styles.phoneBrand}>Ellie</Text>
+          <Text style={styles.phoneName}>{draft.name || 'Your Ellie'}</Text>
+          {!!draft.welcome.trim() && <Text style={styles.phoneWelcome}>{draft.welcome}</Text>}
         </View>
-      )}
+        <Text style={[styles.phoneSection, { color: colors.secondaryText }]}>Vocabulary</Text>
+        <View style={styles.phoneList}>
+          {shown.map((title) => (
+            <View key={title} style={[styles.phoneItem, { borderColor: colors.border }]}>
+              <Text style={[styles.phoneItemText, { color: colors.text }]}>{title}</Text>
+            </View>
+          ))}
+          {picked.length === 0 && <Text style={[styles.phoneEmpty, { color: colors.secondaryText }]}>Pick lessons to see them here.</Text>}
+          {picked.length > 5 && <Text style={[styles.phoneEmpty, { color: colors.secondaryText, textAlign: 'left' }]}>+ {picked.length - 5} more lessons</Text>}
+        </View>
+        <Text style={[styles.phoneSection, { color: colors.secondaryText }]}>Grammar</Text>
+        <View style={styles.phoneList}>
+          <View style={[styles.phoneItem, { borderColor: colors.border }]}>
+            <Text style={[styles.phoneItemText, { color: colors.text }]}>{grammarOn} of {GRAMMAR_TOPIC_COUNT} topics</Text>
+          </View>
+        </View>
+      </View>
     </View>
   );
 }
@@ -349,7 +411,7 @@ function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onChange: (p
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>Choose from MrFaivre's lessons</Text>
         <Text style={[styles.body, { color: colors.secondaryText }]}>
-          Tick the vocabulary lessons your class should have. They stay linked to the original, so improvements reach your students too.
+          Tick the vocabulary lessons your students should have. They stay linked to the original, so improvements reach your students too.
         </Text>
         <TextInput
           value={query}
@@ -570,7 +632,7 @@ function GrammarTopics({ draft, onChange, accent }: { draft: Draft; onChange: (p
   return (
     <>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>Grammar your class sees</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>Grammar your students see</Text>
         <Text style={[styles.body, { color: colors.secondaryText }]}>
           Every topic is on by default. Untick the topics you have not taught yet; students will not see them in Grammar or in search.
         </Text>
@@ -661,7 +723,7 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
           style={[styles.button, { backgroundColor: accent }, !canAdd && styles.disabled]}
           accessibilityRole="button"
         >
-          <Text style={styles.buttonText}>Add to my class</Text>
+          <Text style={styles.buttonText}>Add to my Ellie</Text>
         </Pressable>
       </View>
 
@@ -690,7 +752,7 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  scroll: { width: '100%', maxWidth: 900, alignSelf: 'center', paddingHorizontal: 16, gap: 14 },
+  scroll: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   header: { paddingVertical: 6 },
   eyebrow: { fontSize: 13, fontWeight: '700' },
@@ -722,4 +784,39 @@ const styles = StyleSheet.create({
   publishBar: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
   publishText: { flex: 1, minWidth: 220, fontSize: 14, fontWeight: '700' },
   publishButton: { minHeight: 48 },
+  topBar: { borderBottomWidth: 1, paddingBottom: 8, paddingHorizontal: 16 },
+  topBarRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  brandRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' },
+  brand: { fontSize: 24, fontWeight: '800' },
+  brandSub: { fontSize: 14, fontWeight: '600' },
+  topName: { fontSize: 14, fontWeight: '700' },
+  codePill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  codePillText: { fontSize: 13, fontWeight: '700', letterSpacing: 1 },
+  errorCard: { margin: 16, alignSelf: 'center', width: '100%', maxWidth: 560 },
+  layout: { gap: 20 },
+  layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
+  nav: { gap: 6, flexDirection: 'row', flexWrap: 'wrap' },
+  navWide: { flexDirection: 'column', flexWrap: 'nowrap', width: 220 },
+  navItem: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44 },
+  navItemWide: { width: '100%' },
+  navItemNarrow: { flexGrow: 1, flexBasis: 150 },
+  navLabel: { fontSize: 15, fontWeight: '700' },
+  navHint: { fontSize: 13, marginTop: 2 },
+  main: { flex: 1, minWidth: 0, gap: 16 },
+  pageTitle: { fontSize: 26, fontWeight: '800' },
+  buttonAuto: { alignSelf: 'flex-start' },
+  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderRadius: 12, padding: 14, minHeight: 44 },
+  stepBadge: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  stepBadgeText: { fontSize: 15, fontWeight: '800' },
+  preview: { alignItems: 'center', gap: 10, width: '100%', maxWidth: 320, alignSelf: 'center' },
+  phone: { width: 290, minHeight: 520, borderWidth: 8, borderColor: '#1B2430', borderRadius: 34, overflow: 'hidden' },
+  phoneHeader: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 14 },
+  phoneBrand: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
+  phoneName: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', marginTop: 2 },
+  phoneWelcome: { color: '#FFFFFF', fontSize: 13, lineHeight: 18, marginTop: 6 },
+  phoneSection: { fontSize: 13, fontWeight: '800', paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6 },
+  phoneList: { paddingHorizontal: 14, gap: 8 },
+  phoneItem: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11 },
+  phoneItemText: { fontSize: 14, fontWeight: '700' },
+  phoneEmpty: { fontSize: 13, textAlign: 'center', paddingVertical: 16 },
 });
