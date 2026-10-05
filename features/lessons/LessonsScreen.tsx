@@ -34,6 +34,7 @@ import { FRESH_COLORS } from '../shared/freshDirection';
 import type { Word } from '../../types/VocabularyTypes';
 import { getCustomChapters, type CustomChapter } from './customChapterStorage';
 import { mergeCustomChapters } from './chapterContent';
+import { getActivePack } from '../packs/packStorage';
 import { getCustomVocabularyLessons, type CustomVocabularyLesson } from './customLessonStorage';
 
 const bundledCustomChapterLinks = require('../../content/lessons/customChapterLinks.json') as any[];
@@ -178,9 +179,11 @@ export default function LessonsScreen() {
       .map((link) => (link ? getAppLinkHighlight(link) : undefined));
     return kinds.includes('new') ? 'new' : kinds.includes('updated') ? 'updated' : undefined;
   };
+  // The bundled year chapters are MrFaivre's own classes; a joined class shows only its teacher's chapters.
+  const [isClassPackActive, setIsClassPackActive] = useState(false);
   const effectiveChapterCategories = useMemo(
-    () => mergeCustomChapters(chapterCategories, customChapters),
-    [customChapters]
+    () => mergeCustomChapters(isClassPackActive ? [] : chapterCategories, customChapters),
+    [customChapters, isClassPackActive]
   );
   const chapterLinkOverrideMap = useMemo(() => {
     const map = new Map<string, ChapterLinkOverride>();
@@ -238,6 +241,7 @@ export default function LessonsScreen() {
     setLocalChapterLinkOverrides(overrides);
     setCustomChapters(chapters);
     setLiveVocabularyLessons(vocabularyLessons);
+    setIsClassPackActive((await getActivePack()) !== null);
   }, []);
 
   useFocusEffect(

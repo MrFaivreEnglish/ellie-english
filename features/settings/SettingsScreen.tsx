@@ -18,6 +18,7 @@ import { getDesktopContentMaxWidth, getDesktopTypographyScale, getTopSafeAreaIns
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import { useAccount } from '../account/AccountContext';
 import { getAdminContentAccess } from '../lessons/adminContentSync';
+import ClassCodeCard from '../packs/ClassCodeCard';
 
 const SETTINGS_FONT_FAMILY = Platform.select({
   ios: 'System',
@@ -570,6 +571,8 @@ export default function SettingsScreen() {
           </View>
         </View>
       )}
+
+      <ClassCodeCard />
 
       <View style={[styles.creditsContainer, { backgroundColor: settingsCardBackground, borderColor: settingsCardBorder }, pixelSurfaceStyle]}>
         <Text style={[styles.creditsTitle, { color: colors.text }]}>{copy.credits}</Text>

@@ -2,11 +2,15 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 
 const LIVE_CONTENT_CACHE_KEY = 'LIVE_ADMIN_CONTENT_CACHE_V1';
+const ACTIVE_PACK_CODE_KEY = '@ellie_active_pack_code_v1';
 
 export type LiveContentPayload = {
   chapterLinkOverrides: any[];
   customChapters: any[];
   customVocabularyLessons: any[];
+  // Ids of bundled vocabulary lessons a class pack picked from the shared library.
+  // null means no pack filter: every bundled lesson is shown (the default Ellie).
+  libraryVocabIds: string[] | null;
 };
 
 export type LiveContentSnapshot = {
@@ -19,12 +23,16 @@ const emptyPayload = (): LiveContentPayload => ({
   chapterLinkOverrides: [],
   customChapters: [],
   customVocabularyLessons: [],
+  libraryVocabIds: null,
 });
 
 const normalizePayload = (value: any): LiveContentPayload => ({
   chapterLinkOverrides: Array.isArray(value?.chapterLinkOverrides) ? value.chapterLinkOverrides : [],
   customChapters: Array.isArray(value?.customChapters) ? value.customChapters : [],
   customVocabularyLessons: Array.isArray(value?.customVocabularyLessons) ? value.customVocabularyLessons : [],
+  libraryVocabIds: Array.isArray(value?.libraryVocabIds)
+    ? value.libraryVocabIds.filter((id: unknown): id is string => typeof id === 'string')
+    : null,
 });
 
 const normalizeSnapshot = (value: any): LiveContentSnapshot | null => {
@@ -44,25 +52,76 @@ const normalizeSnapshot = (value: any): LiveContentSnapshot | null => {
 
 let memorySnapshot: LiveContentSnapshot | null = null;
 let fetchInFlight: Promise<LiveContentSnapshot | null> | null = null;
+// undefined = not read from storage yet; null = no class joined (default Ellie).
+let activePackCode: string | null | undefined;
 
-const readCachedSnapshot = async () => {
+export const normalizePackCode = (value: string) => value.trim().toUpperCase();
+
+export const getActivePackCode = async (): Promise<string | null> => {
+  if (activePackCode !== undefined) return activePackCode;
   try {
-    const raw = await AsyncStorage.getItem(LIVE_CONTENT_CACHE_KEY);
+    const raw = await AsyncStorage.getItem(ACTIVE_PACK_CODE_KEY);
+    activePackCode = raw ? normalizePackCode(raw) || null : null;
+  } catch {
+    activePackCode = null;
+  }
+  return activePackCode;
+};
+
+// Switching class drops the in-memory snapshot so the next read fetches the right content.
+export const setActivePackCode = async (code: string | null) => {
+  activePackCode = code ? normalizePackCode(code) || null : null;
+  memorySnapshot = null;
+  fetchInFlight = null;
+  try {
+    if (activePackCode) await AsyncStorage.setItem(ACTIVE_PACK_CODE_KEY, activePackCode);
+    else await AsyncStorage.removeItem(ACTIVE_PACK_CODE_KEY);
+  } catch {}
+};
+
+const cacheKeyFor = (packCode: string | null) =>
+  packCode ? `${LIVE_CONTENT_CACHE_KEY}:PACK:${packCode}` : LIVE_CONTENT_CACHE_KEY;
+
+const readCachedSnapshot = async (packCode: string | null) => {
+  try {
+    const raw = await AsyncStorage.getItem(cacheKeyFor(packCode));
     return raw ? normalizeSnapshot(JSON.parse(raw)) : null;
   } catch {
     return null;
   }
 };
 
-const cacheSnapshot = async (snapshot: LiveContentSnapshot) => {
+const cacheSnapshot = async (snapshot: LiveContentSnapshot, packCode: string | null) => {
   memorySnapshot = snapshot;
   try {
-    await AsyncStorage.setItem(LIVE_CONTENT_CACHE_KEY, JSON.stringify(snapshot));
+    await AsyncStorage.setItem(cacheKeyFor(packCode), JSON.stringify(snapshot));
   } catch {}
 };
 
-const fetchRemoteSnapshot = async (): Promise<LiveContentSnapshot | null> => {
+// A class pack is fetched by join code through get_class_pack, so codes cannot be listed.
+export const fetchPackByCode = async (code: string): Promise<(LiveContentSnapshot & { name: string }) | null> => {
+  if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured on this build.');
+
+  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/get_class_pack`, {
+    method: 'POST',
+    headers: {
+      apikey: supabaseAnonKey,
+      Authorization: `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ p_code: normalizePackCode(code) }),
+  });
+  if (!response.ok) throw new Error(`Class lookup failed (${response.status})`);
+
+  const row = await response.json();
+  const snapshot = normalizeSnapshot(row);
+  if (!snapshot) return null;
+  return { ...snapshot, name: typeof row?.name === 'string' ? row.name : '' };
+};
+
+const fetchRemoteSnapshot = async (packCode: string | null): Promise<LiveContentSnapshot | null> => {
   if (!supabaseUrl || !supabaseAnonKey) return null;
+  if (packCode) return fetchPackByCode(packCode);
 
   const response = await fetch(
     `${supabaseUrl}/rest/v1/published_admin_content?id=eq.live&select=version,payload,published_at`,
@@ -83,17 +142,18 @@ const fetchRemoteSnapshot = async (): Promise<LiveContentSnapshot | null> => {
 export const getLiveContentSnapshot = async (
   options: { forceRefresh?: boolean } = {}
 ): Promise<LiveContentSnapshot | null> => {
+  const packCode = await getActivePackCode();
   if (!options.forceRefresh && memorySnapshot) return memorySnapshot;
   if (fetchInFlight) return fetchInFlight;
 
   fetchInFlight = (async () => {
     try {
-      const remote = await fetchRemoteSnapshot();
-      if (remote) await cacheSnapshot(remote);
+      const remote = await fetchRemoteSnapshot(packCode);
+      if (remote) await cacheSnapshot(remote, packCode);
       return remote;
     } catch {
       if (memorySnapshot) return memorySnapshot;
-      const cached = await readCachedSnapshot();
+      const cached = await readCachedSnapshot(packCode);
       if (cached) memorySnapshot = cached;
       return cached;
     } finally {
@@ -105,9 +165,12 @@ export const getLiveContentSnapshot = async (
 };
 
 export const setLiveContentSnapshotCache = async (snapshot: LiveContentSnapshot) => {
+  const packCode = await getActivePackCode();
+  // Publishing goes to the default live content, so it must not overwrite a joined class's cache.
+  if (packCode) return;
   await cacheSnapshot({
     ...snapshot,
     payload: normalizePayload(snapshot.payload ?? emptyPayload()),
-  });
+  }, null);
 };
 

@@ -1,5 +1,7 @@
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
+import { filterCategoriesByLibrary } from '../packs/packLibrary';
+import { getActiveLibraryVocabIds } from '../packs/packStorage';
 import {
   getLearnedFlashcardKeysByLesson,
   getLearnedFlashcardRecencyByActivityKey,
@@ -39,10 +41,11 @@ export const MAX_VOCAB_RUSH_WORDS = 30;
 // Every vocabulary lesson a student can have learned words in: bundled, teacher-added, built-in.
 export const getAllVocabularyLessons = async (): Promise<any[]> => {
   const customLessons = await getCustomVocabularyLessons().catch(() => []);
+  const libraryIds = await getActiveLibraryVocabIds().catch(() => null);
   return [
     ...bundledCustomVocabularyLessons,
     ...customLessons,
-    ...vocabularyCategories.flatMap((category) => category.lessons),
+    ...filterCategoriesByLibrary(vocabularyCategories, libraryIds).flatMap((category) => category.lessons),
   ];
 };
 

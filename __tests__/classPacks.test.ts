@@ -1,0 +1,154 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+jest.mock('../lib/config', () => ({
+  supabaseUrl: 'https://example.supabase.co',
+  supabaseAnonKey: 'anon-key',
+}));
+
+import { filterCategoriesByLibrary, filterLessonsByLibrary } from '../features/packs/packLibrary';
+
+describe('library filter', () => {
+  const lessons = [{ id: '1' }, { id: 2 }, { id: '3' }, {}];
+  const categories = [
+    { title: 'A', lessons: [{ id: '1' }, { id: '2' }] },
+    { title: 'B', lessons: [{ id: '3' }] },
+  ];
+
+  it('keeps everything when no class filter is set (default Ellie)', () => {
+    expect(filterLessonsByLibrary(lessons, null)).toBe(lessons);
+    expect(filterCategoriesByLibrary(categories, null)).toBe(categories);
+  });
+
+  it('keeps only picked lessons, matching numeric ids as strings', () => {
+    expect(filterLessonsByLibrary(lessons, ['2', '3'])).toEqual([{ id: 2 }, { id: '3' }]);
+  });
+
+  it('drops categories left empty', () => {
+    expect(filterCategoriesByLibrary(categories, ['3'])).toEqual([{ title: 'B', lessons: [{ id: '3' }] }]);
+  });
+
+  it('shows nothing from the library for an empty pick, not everything', () => {
+    expect(filterCategoriesByLibrary(categories, [])).toEqual([]);
+  });
+});
+
+describe('joining a class', () => {
+  const store: Record<string, string> = {};
+  const livePayload = {
+    version: 4,
+    published_at: '2026-10-01T00:00:00Z',
+    payload: {
+      chapterLinkOverrides: [],
+      customChapters: [],
+      customVocabularyLessons: [{ id: 'mine' }],
+      libraryVocabIds: ['47'],
+    },
+  };
+  const calls: string[] = [];
+
+  const loadModules = () => {
+    let modules!: {
+      packStorage: typeof import('../features/packs/packStorage');
+      live: typeof import('../features/lessons/liveContentStorage');
+    };
+    jest.isolateModules(() => {
+      modules = {
+        packStorage: require('../features/packs/packStorage'),
+        live: require('../features/lessons/liveContentStorage'),
+      };
+    });
+    return modules;
+  };
+
+  beforeEach(() => {
+    for (const key of Object.keys(store)) delete store[key];
+    calls.length = 0;
+    jest.mocked(AsyncStorage.getItem).mockImplementation((key: string) => Promise.resolve(store[key] ?? null));
+    jest.mocked(AsyncStorage.setItem).mockImplementation((key: string, value: string) => {
+      store[key] = value;
+      return Promise.resolve();
+    });
+    jest.mocked(AsyncStorage.removeItem).mockImplementation((key: string) => {
+      delete store[key];
+      return Promise.resolve();
+    });
+    (globalThis as any).fetch = jest.fn((url: string, init?: any) => {
+      calls.push(url);
+      if (url.includes('/rpc/get_class_pack')) {
+        const wanted = JSON.parse(init.body).p_code;
+        return Promise.resolve({
+          ok: true,
+          json: () => Promise.resolve(wanted === 'FAIV-42' ? { code: wanted, name: 'Class 6A', ...livePayload } : null),
+        });
+      }
+      return Promise.resolve({ ok: true, json: () => Promise.resolve([{ version: 1, published_at: 'x', payload: { customVocabularyLessons: [{ id: 'default' }] } }]) });
+    });
+  });
+
+  it('rejects an unknown code without changing anything', async () => {
+    const { packStorage } = loadModules();
+    expect(await packStorage.joinClass('NOPE-1')).toEqual({ ok: false, reason: 'not-found' });
+    expect(await packStorage.getActivePack()).toBeNull();
+    expect(await packStorage.getActiveLibraryVocabIds()).toBeNull();
+  });
+
+  it('rejects an empty code', async () => {
+    const { packStorage } = loadModules();
+    expect(await packStorage.joinClass('   ')).toEqual({ ok: false, reason: 'empty' });
+  });
+
+  it('reports a network failure', async () => {
+    (globalThis as any).fetch = jest.fn(() => Promise.reject(new Error('offline')));
+    const { packStorage } = loadModules();
+    expect(await packStorage.joinClass('FAIV-42')).toEqual({ ok: false, reason: 'network' });
+  });
+
+  it('joins with a lowercase code and serves the pack content, not the default', async () => {
+    const { packStorage, live } = loadModules();
+    const result = await packStorage.joinClass(' faiv-42 ');
+    expect(result).toEqual({ ok: true, pack: { code: 'FAIV-42', name: 'Class 6A' } });
+    expect(await packStorage.getActiveLibraryVocabIds()).toEqual(['47']);
+
+    const snapshot = await live.getLiveContentSnapshot();
+    expect(snapshot?.payload.customVocabularyLessons).toEqual([{ id: 'mine' }]);
+    expect(calls.some((url) => url.includes('published_admin_content'))).toBe(false);
+  });
+
+  it('restores the joined class after an app restart', async () => {
+    await loadModules().packStorage.joinClass('FAIV-42');
+    const restarted = loadModules().packStorage;
+    expect(await restarted.getActivePack()).toEqual({ code: 'FAIV-42', name: 'Class 6A' });
+    expect(await restarted.getActiveLibraryVocabIds()).toEqual(['47']);
+  });
+
+  it('goes back to the default content when leaving', async () => {
+    const { packStorage, live } = loadModules();
+    await packStorage.joinClass('FAIV-42');
+    await packStorage.leaveClass();
+
+    expect(await packStorage.getActivePack()).toBeNull();
+    expect(await packStorage.getActiveLibraryVocabIds()).toBeNull();
+    const snapshot = await live.getLiveContentSnapshot();
+    expect(snapshot?.payload.customVocabularyLessons).toEqual([{ id: 'default' }]);
+  });
+
+  it('keeps default behaviour for an install that never joined a class', async () => {
+    const { packStorage, live } = loadModules();
+    expect(await packStorage.getActiveLibraryVocabIds()).toBeNull();
+    const snapshot = await live.getLiveContentSnapshot();
+    expect(snapshot?.payload.libraryVocabIds).toBeNull();
+    expect(snapshot?.payload.customVocabularyLessons).toEqual([{ id: 'default' }]);
+  });
+
+  it('shows no library lessons, not all of them, if the class content has not loaded', async () => {
+    const { packStorage } = loadModules();
+    await packStorage.joinClass('FAIV-42');
+    (globalThis as any).fetch = jest.fn(() => Promise.reject(new Error('offline')));
+    const restarted = loadModules().packStorage;
+    // Cached pack is used offline.
+    expect(await restarted.getActiveLibraryVocabIds()).toEqual(['47']);
+    for (const key of Object.keys(store)) if (key.includes(':PACK:')) delete store[key];
+    const noCache = loadModules().packStorage;
+    expect(await noCache.getActiveLibraryVocabIds()).toEqual([]);
+  });
+});

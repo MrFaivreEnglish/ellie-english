@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
-import { getLiveContentSnapshot } from './liveContentStorage';
+import { getActivePackCode, getLiveContentSnapshot } from './liveContentStorage';
 
 const CUSTOM_CHAPTER_LINK_OVERRIDES_KEY = 'CUSTOM_CHAPTER_LINK_OVERRIDES_V1';
 
@@ -125,6 +125,8 @@ const fetchRemoteOverrides = async (
 
   const snapshot = await getLiveContentSnapshot(options);
   if (snapshot) return normalizeChapterLinkOverrides(snapshot.payload.chapterLinkOverrides);
+  // A joined class never falls back to the default (legacy) override table.
+  if (await getActivePackCode()) return [];
 
   const response = await fetch(`${supabaseUrl}/rest/v1/chapter_link_overrides?select=*`, {
     headers: {
@@ -228,6 +230,9 @@ export const deleteCustomChapterLinkOverride = async (id: string): Promise<Chapt
   await writeDeletedOverrideIds(deletedIds);
   return getCustomChapterLinkOverrides();
 };
+
+export const clearRemoteChapterLinkCache = () =>
+  AsyncStorage.removeItem(REMOTE_CHAPTER_LINK_CACHE_KEY);
 
 export const clearChapterLinkDeletionMarkers = async () => {
   await AsyncStorage.removeItem(DELETED_CHAPTER_LINK_OVERRIDE_IDS_KEY);

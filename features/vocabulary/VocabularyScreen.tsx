@@ -32,6 +32,8 @@ import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import { getLessonImage, getLessonThumbnailSource, getSerializableVocabularyLesson, shuffleArray } from './vocabularyUtils';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
+import { filterCategoriesByLibrary } from '../packs/packLibrary';
+import { getActiveLibraryVocabIds } from '../packs/packStorage';
 import { getMenuCopy } from '../shared/menuCopy';
 import { MAX_XP_PER_PAIR } from './vocabRush/VocabRushGame';
 import { MAX_VOCAB_RUSH_WORDS } from './knownWords';
@@ -284,6 +286,12 @@ export default function VocabularyScreen() {
   );
 
   const [customLessons, setCustomLessons] = useState<any[]>([]);
+  // null = default Ellie (every bundled lesson); an array = the lessons a joined class picked.
+  const [libraryIds, setLibraryIds] = useState<string[] | null>(null);
+  const bundledCategories = useMemo(
+    () => filterCategoriesByLibrary(vocabularyCategories, libraryIds),
+    [libraryIds]
+  );
   const [selectedDifficulty, setSelectedDifficulty] = useState<number | null>(null);
   const [showDifficultyMenu, setShowDifficultyMenu] = useState(false);
   const [showSortMenu, setShowSortMenu] = useState(false);
@@ -321,7 +329,7 @@ export default function VocabularyScreen() {
       }
     });
 
-    if (!mergedCustomLessons.length) return vocabularyCategories;
+    if (!mergedCustomLessons.length) return bundledCategories;
 
 
 
@@ -335,7 +343,7 @@ export default function VocabularyScreen() {
     });
 
     const usedCategoryTitles = new Set<string>();
-    const mergedBundledCategories = vocabularyCategories.map((category) => {
+    const mergedBundledCategories = bundledCategories.map((category) => {
       const matchKey = [...customByCategory.keys()].find(
         (title) => title.toLowerCase() === category.title.toLowerCase()
       );
@@ -350,7 +358,7 @@ export default function VocabularyScreen() {
       .map(([title, lessons]) => ({ title, lessons }));
 
     return [...newCustomCategories, ...mergedBundledCategories];
-  }, [bundledCustomLessons, customLessons]);
+  }, [bundledCategories, bundledCustomLessons, customLessons]);
 
   const allLessons = useMemo(() => {
     return categories
@@ -364,6 +372,7 @@ export default function VocabularyScreen() {
 
   const refreshCustomLessons = useCallback(async () => {
     setCustomLessons(await getCustomVocabularyLessons({ forceRefresh: true }));
+    setLibraryIds(await getActiveLibraryVocabIds());
   }, []);
 
   useFocusEffect(

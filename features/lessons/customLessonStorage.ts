@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import type { Word } from '../../types/VocabularyTypes';
-import { getLiveContentSnapshot } from './liveContentStorage';
+import { getActivePackCode, getLiveContentSnapshot } from './liveContentStorage';
 
 const CUSTOM_VOCABULARY_LESSONS_KEY = 'CUSTOM_VOCABULARY_LESSONS_V1';
 
@@ -80,6 +80,8 @@ const fetchRemoteLessons = async (
   if (!supabaseUrl || !supabaseAnonKey) return [];
 
   const snapshot = await getLiveContentSnapshot(options);
+  // A joined class never falls back to the default (legacy) lesson table.
+  if (!snapshot && (await getActivePackCode())) return [];
   if (snapshot) {
     return snapshot.payload.customVocabularyLessons
       .map(normalizeLesson)
@@ -203,6 +205,9 @@ export const deleteCustomVocabularyLesson = async (id: string): Promise<CustomVo
   await writeDeletedLessonIds(deletedIds);
   return getCustomVocabularyLessons();
 };
+
+export const clearRemoteVocabularyLessonsCache = () =>
+  AsyncStorage.removeItem(REMOTE_VOCABULARY_LESSONS_CACHE_KEY);
 
 export const clearVocabularyLessonDeletionMarkers = async () => {
   await AsyncStorage.removeItem(DELETED_VOCABULARY_LESSON_IDS_KEY);
