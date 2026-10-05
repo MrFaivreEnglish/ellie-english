@@ -1,0 +1,222 @@
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+// Teacher-side API for class packs: list my packs, create one, publish one.
+// Students never call this; they read packs through the get_class_pack RPC.
+
+const PACKS_TABLE = 'class_packs';
+const TEACHERS_TABLE = 'class_pack_teachers';
+const ADMIN_TABLE = 'admin_content_publishers';
+const MAX_PACKS_PER_TEACHER = 5;
+const MAX_LIBRARY_IDS = 500;
+const MAX_CUSTOM_LESSONS = 200;
+// No 0/O/1/I so a code read off a board cannot be mistyped.
+const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const CODE_DIGITS = '23456789';
+
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+};
+
+const jsonResponse = (body: Record<string, unknown>, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+
+const asTrimmedString = (value: unknown, fallback = '') =>
+  typeof value === 'string' ? value.trim() : fallback;
+
+const pick = (alphabet: string, count: number) => {
+  const bytes = crypto.getRandomValues(new Uint8Array(count));
+  return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+};
+
+const makeCode = () => `${pick(CODE_LETTERS, 4)}-${pick(CODE_DIGITS, 2)}`;
+
+const normalizeVocabLesson = (raw: any, now: string) => {
+  const id = asTrimmedString(raw?.id);
+  const title = asTrimmedString(raw?.title);
+  const flashcards = Array.isArray(raw?.flashcards)
+    ? raw.flashcards
+        .map((word: any) => ({
+          english: asTrimmedString(word?.english),
+          french: asTrimmedString(word?.french),
+        }))
+        .filter((word: { english: string; french: string }) => word.english && word.french)
+        .slice(0, 2000)
+    : [];
+  if (!id || id.length > 64 || !title || title.length > 120 || flashcards.length === 0) return null;
+
+  return {
+    id,
+    title,
+    description: asTrimmedString(raw?.description).slice(0, 300),
+    imageUrl: asTrimmedString(raw?.imageUrl),
+    category: asTrimmedString(raw?.category) || 'Class lessons',
+    flashcards,
+    isCustom: true,
+    createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
+    updatedAt: now,
+  };
+};
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (request.method !== 'GET' && request.method !== 'POST') {
+    return jsonResponse({ error: 'Use GET or POST.' }, 405);
+  }
+
+  const supabaseUrl = Deno.env.get('SUPABASE_URL');
+  const anonKey = Deno.env.get('SUPABASE_ANON_KEY');
+  const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!supabaseUrl || !anonKey || !serviceRoleKey) {
+    return jsonResponse({ error: 'Supabase credentials are not configured.' }, 500);
+  }
+
+  const token = (request.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return jsonResponse({ error: 'Sign in with your teacher account.' }, 401);
+
+  const authClient = createClient(supabaseUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: authData, error: authError } = await authClient.auth.getUser(token);
+  if (authError || !authData.user) return jsonResponse({ error: 'Your session is invalid or expired.' }, 401);
+  const userId = authData.user.id;
+
+  const db = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  const [{ data: teacher, error: teacherError }, { data: admin }] = await Promise.all([
+    db.from(TEACHERS_TABLE).select('user_id').eq('user_id', userId).maybeSingle(),
+    db.from(ADMIN_TABLE).select('user_id').eq('user_id', userId).maybeSingle(),
+  ]);
+  if (teacherError) return jsonResponse({ error: 'Teacher access is not configured yet.' }, 500);
+  const isTeacher = !!teacher || !!admin;
+
+  if (request.method === 'GET') {
+    if (!isTeacher) return jsonResponse({ isTeacher: false, packs: [] });
+    const { data: packs, error } = await db
+      .from(PACKS_TABLE)
+      .select('code,name,version,payload,published_at')
+      .eq('owner_id', userId)
+      .order('created_at', { ascending: true });
+    if (error) return jsonResponse({ error: 'Could not load your classes.' }, 500);
+    return jsonResponse({
+      isTeacher: true,
+      packs: (packs ?? []).map((pack: any) => ({
+        code: pack.code,
+        name: pack.name,
+        version: Number(pack.version),
+        publishedAt: pack.published_at,
+        payload: pack.payload,
+      })),
+    });
+  }
+
+  if (!isTeacher) return jsonResponse({ error: 'This account is not a teacher account.' }, 403);
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Send a JSON body.' }, 400);
+  }
+
+  if (body?.action === 'create') {
+    const name = asTrimmedString(body?.name);
+    if (!name || name.length > 60) return jsonResponse({ error: 'Give the class a name (60 characters at most).' }, 400);
+
+    const { count } = await db.from(PACKS_TABLE).select('code', { count: 'exact', head: true }).eq('owner_id', userId);
+    if ((count ?? 0) >= MAX_PACKS_PER_TEACHER) {
+      return jsonResponse({ error: `You can have ${MAX_PACKS_PER_TEACHER} classes at most.` }, 400);
+    }
+
+    for (let attempt = 0; attempt < 8; attempt += 1) {
+      const code = makeCode();
+      const { data: created, error } = await db
+        .from(PACKS_TABLE)
+        .insert({ code, name, owner_id: userId })
+        .select('code,name,version,payload,published_at')
+        .maybeSingle();
+      if (created) {
+        return jsonResponse({
+          code: created.code,
+          name: created.name,
+          version: Number(created.version),
+          publishedAt: created.published_at,
+          payload: created.payload,
+        });
+      }
+      // 23505 = the random code already exists; try another. Anything else is a real failure.
+      if (error && error.code !== '23505') return jsonResponse({ error: 'Could not create the class.' }, 500);
+    }
+    return jsonResponse({ error: 'Could not find a free class code. Try again.' }, 500);
+  }
+
+  if (body?.action === 'publish') {
+    const code = asTrimmedString(body?.code).toUpperCase();
+    const name = asTrimmedString(body?.name);
+    if (!code) return jsonResponse({ error: 'Missing class code.' }, 400);
+    if (!name || name.length > 60) return jsonResponse({ error: 'Give the class a name (60 characters at most).' }, 400);
+
+    const { data: pack, error: packError } = await db
+      .from(PACKS_TABLE)
+      .select('code,version,owner_id')
+      .eq('code', code)
+      .maybeSingle();
+    if (packError) return jsonResponse({ error: 'Could not load the class.' }, 500);
+    // Same answer for "missing" and "someone else's" so codes cannot be probed.
+    if (!pack || pack.owner_id !== userId) return jsonResponse({ error: 'Class not found.' }, 404);
+
+    const rawIds = Array.isArray(body?.libraryVocabIds) ? body.libraryVocabIds : [];
+    const rawLessons = Array.isArray(body?.customVocabularyLessons) ? body.customVocabularyLessons : [];
+    if (rawIds.length > MAX_LIBRARY_IDS || rawLessons.length > MAX_CUSTOM_LESSONS) {
+      return jsonResponse({ error: 'The class content is too large.' }, 400);
+    }
+    const libraryVocabIds = [...new Set(rawIds.map((id: unknown) => asTrimmedString(id)).filter(Boolean))];
+    if (libraryVocabIds.some((id) => (id as string).length > 64)) {
+      return jsonResponse({ error: 'A library lesson id is invalid.' }, 400);
+    }
+
+    const now = new Date().toISOString();
+    const customVocabularyLessons = rawLessons.map((lesson: any) => normalizeVocabLesson(lesson, now)).filter(Boolean);
+    if (customVocabularyLessons.length !== rawLessons.length) {
+      return jsonResponse({ error: 'Some of your lessons are incomplete. Each needs a title and at least one word.' }, 400);
+    }
+
+    const nextVersion = Number(pack.version) + 1;
+    const { data: published, error: publishError } = await db
+      .from(PACKS_TABLE)
+      .update({
+        name,
+        version: nextVersion,
+        published_at: now,
+        payload: {
+          chapterLinkOverrides: [],
+          customChapters: [],
+          customVocabularyLessons,
+          libraryVocabIds,
+        },
+      })
+      .eq('code', code)
+      .eq('owner_id', userId)
+      .eq('version', pack.version)
+      .select('version,published_at')
+      .maybeSingle();
+    if (publishError || !published) {
+      return jsonResponse({ error: 'The class changed while you were editing. Reload and try again.' }, 409);
+    }
+
+    return jsonResponse({
+      version: Number(published.version),
+      publishedAt: published.published_at,
+      libraryLessonCount: libraryVocabIds.length,
+      customLessonCount: customVocabularyLessons.length,
+    });
+  }
+
+  return jsonResponse({ error: 'Unknown action.' }, 400);
+});
