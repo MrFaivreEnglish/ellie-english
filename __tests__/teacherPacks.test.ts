@@ -206,3 +206,27 @@ describe('library lesson word counts', () => {
     expect(empty).toEqual([]);
   });
 });
+
+describe('editing a lesson keeps its words intact', () => {
+  const { parseWordList: parse, wordsToText } = require('../features/packs/teacherPackLogic');
+
+  it('keeps commas inside a translation when the separator is a tab or semicolon', () => {
+    expect(parse('peas\tpois, petits pois\nbean; haricot, fève')).toEqual([
+      { english: 'peas', french: 'pois, petits pois' },
+      { english: 'bean', french: 'haricot, fève' },
+    ]);
+  });
+
+  it('still splits a plain comma line at the first comma', () => {
+    expect(parse('pea, pois')).toEqual([{ english: 'pea', french: 'pois' }]);
+  });
+
+  it('round-trips any words through the edit box without loss', () => {
+    const words = [
+      { english: 'peas, green', french: 'pois, verts' },
+      { english: 'to run; to jog', french: 'courir; faire du jogging' },
+      { english: 'cat', french: 'chat' },
+    ];
+    expect(parse(wordsToText(words))).toEqual(words);
+  });
+});

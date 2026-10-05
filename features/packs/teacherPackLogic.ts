@@ -32,12 +32,21 @@ export type PackDraft = {
 };
 
 // One word per line; the translation follows a tab (spreadsheet paste), a semicolon or a comma.
+// Only the first separator splits the line, so a translation may itself contain commas
+// ("peas<tab>pois, petits pois"). A tab wins over a semicolon, a semicolon over a comma.
 export const parseWordList = (text: string): Word[] =>
   text
     .split(/\r?\n/)
-    .map((line) => line.split(/\t|;|,/).map((part) => part.trim()))
-    .filter((parts) => parts[0] && parts[1])
-    .map((parts) => ({ english: parts[0], french: parts[1] }));
+    .map((line) => {
+      const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+      const at = line.indexOf(separator);
+      if (at < 0) return null;
+      return { english: line.slice(0, at).trim(), french: line.slice(at + 1).trim() };
+    })
+    .filter((word): word is Word => !!word && !!word.english && !!word.french);
+
+// The reverse, for editing a lesson: tab-separated so nothing in a word is ever misread.
+export const wordsToText = (words: Word[]): string => words.map((word) => `${word.english}\t${word.french}`).join('\n');
 
 // Library lessons hold either a flat word list or groups of words (categories).
 export const countLessonWords = (lesson: { flashcards?: any[] } | null | undefined): number => {

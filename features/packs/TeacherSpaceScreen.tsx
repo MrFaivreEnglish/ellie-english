@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Alert, Platform, Pressable, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -24,6 +24,7 @@ import {
   makeTeacherLessonId,
   parseWordList,
   sameContent,
+  wordsToText,
   toggleLibraryCategory,
   toggleLibraryId,
   type PackDraft,
@@ -63,6 +64,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const [isBusy, setIsBusy] = useState(false);
   const [newName, setNewName] = useState('');
   const [copied, setCopied] = useState<'code' | 'link' | null>(null);
+  const scrollRef = useRef<ScrollView>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -334,7 +336,14 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
       )}
 
       {section === 'library' && <LibraryPicker draft={draft} onChange={updateDraft} accent={accent} />}
-      {section === 'mine' && <OwnLessons draft={draft} onChange={updateDraft} accent={accent} />}
+      {section === 'mine' && (
+        <OwnLessons
+          draft={draft}
+          onChange={updateDraft}
+          accent={accent}
+          onEditStart={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
+        />
+      )}
       {section === 'chapters' && <ChaptersEditor draft={draft} onChange={updateDraft} accent={accent} />}
       {section === 'grammar' && <GrammarTopics draft={draft} onChange={updateDraft} accent={accent} />}
     </View>
@@ -343,7 +352,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {topBar}
-      <ScrollView contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}>
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}>
         <View style={[styles.layout, isWide && styles.layoutWide]}>
           {nav}
           {main}
@@ -837,8 +846,19 @@ function ImageSlot({
   );
 }
 
-function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patch: Partial<Draft>) => void; accent: string }) {
+function OwnLessons({
+  draft,
+  onChange,
+  accent,
+  onEditStart,
+}: {
+  draft: Draft;
+  onChange: (patch: Partial<Draft>) => void;
+  accent: string;
+  onEditStart: () => void;
+}) {
   const { colors } = useTheme();
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [thumbnailUrl, setThumbnailUrl] = useState('');
@@ -846,26 +866,51 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
   const words = useMemo(() => parseWordList(text), [text]);
   const canAdd = title.trim().length > 0 && words.length > 0;
 
-  const add = () => {
-    if (!canAdd) return;
-    onChange({
-      lessons: [
-        ...draft.lessons,
-        {
-          id: makeTeacherLessonId(),
-          title: title.trim(),
-          category: 'Class lessons',
-          flashcards: words,
-          thumbnailUrl,
-          imageUrl,
-          createdAt: new Date().toISOString(),
-        },
-      ],
-    });
+  const clearForm = () => {
+    setEditingId(null);
     setTitle('');
     setText('');
     setThumbnailUrl('');
     setImageUrl('');
+  };
+
+  const startEdit = (lesson: Draft['lessons'][number]) => {
+    setEditingId(lesson.id);
+    setTitle(lesson.title);
+    setText(wordsToText(lesson.flashcards));
+    setThumbnailUrl(lesson.thumbnailUrl ?? '');
+    setImageUrl(lesson.imageUrl ?? '');
+    onEditStart();
+  };
+
+  // Saving an edit keeps the lesson's id and place, so chapters linked to it keep working.
+  const save = () => {
+    if (!canAdd) return;
+    if (editingId) {
+      onChange({
+        lessons: draft.lessons.map((lesson) =>
+          lesson.id === editingId
+            ? { ...lesson, title: title.trim(), flashcards: words, thumbnailUrl, imageUrl }
+            : lesson
+        ),
+      });
+    } else {
+      onChange({
+        lessons: [
+          ...draft.lessons,
+          {
+            id: makeTeacherLessonId(),
+            title: title.trim(),
+            category: 'Class lessons',
+            flashcards: words,
+            thumbnailUrl,
+            imageUrl,
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      });
+    }
+    clearForm();
   };
 
   return (
@@ -875,7 +920,7 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
         subtitle="Create your own vocabulary lessons, with your own pictures. Paste a word list from a spreadsheet: one word per line, with the translation after a tab, a comma or a semicolon."
       />
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>New lesson</Text>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{editingId ? 'Edit lesson' : 'New lesson'}</Text>
         <TextInput
           value={title}
           onChangeText={setTitle}
@@ -920,14 +965,21 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
           />
         </View>
 
-        <Pressable
-          onPress={add}
-          disabled={!canAdd}
-          style={[styles.button, { backgroundColor: accent }, !canAdd && styles.disabled]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.buttonText}>Add to my Ellie</Text>
-        </Pressable>
+        <View style={styles.slotButtons}>
+          <Pressable
+            onPress={save}
+            disabled={!canAdd}
+            style={[styles.button, { backgroundColor: accent }, !canAdd && styles.disabled]}
+            accessibilityRole="button"
+          >
+            <Text style={styles.buttonText}>{editingId ? 'Save changes' : 'Add to my Ellie'}</Text>
+          </Pressable>
+          {!!editingId && (
+            <Pressable onPress={clearForm} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="button">
+              <Text style={[styles.buttonText, { color: colors.text }]}>Cancel</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {draft.lessons.length > 0 && (
@@ -945,7 +997,18 @@ function OwnLessons({ draft, onChange, accent }: { draft: Draft; onChange: (patc
               <Text style={[styles.lessonTitle, { color: colors.text, flex: 1 }]}>{lesson.title}</Text>
               <Text style={[styles.label, { color: colors.secondaryText, marginBottom: 0 }]}>{lesson.flashcards.length} words</Text>
               <Pressable
-                onPress={() => onChange({ lessons: draft.lessons.filter((item) => item.id !== lesson.id) })}
+                onPress={() => startEdit(lesson)}
+                style={[styles.smallButton, { borderColor: editingId === lesson.id ? accent : colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel={`Edit ${lesson.title}`}
+              >
+                <Text style={[styles.chipText, { color: colors.text }]}>Edit</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  if (editingId === lesson.id) clearForm();
+                  onChange({ lessons: draft.lessons.filter((item) => item.id !== lesson.id) });
+                }}
                 style={[styles.smallButton, { borderColor: colors.border }]}
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${lesson.title}`}
