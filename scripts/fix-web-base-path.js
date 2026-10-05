@@ -50,8 +50,16 @@ const injectHomeScreenTags = (text) => {
   return text.replace('</head>', `${tags}</head>`);
 };
 
+// Expo puts font files under assets/node_modules/. gh-pages runs `git add`, which skips every
+// folder named node_modules (the branch's .gitignore), so those fonts never reached the live
+// site and the app waited forever for its first font, drawing nothing. The folder is renamed
+// and every reference to it rewritten.
+const VENDOR_FROM = 'assets/node_modules/';
+const VENDOR_TO = 'assets/vendor/';
+
 const rewriteText = (text) => injectHomeScreenTags(
   text
+    .split(VENDOR_FROM).join(VENDOR_TO)
     .replace(/(["'`])\/(_expo|assets)\//g, (_match, quote, folder) => `${quote}${withBasePath(`/${folder}/`)}`)
     .replace(/(["'`])\/favicon\.ico/g, (_match, quote) => `${quote}${withBasePath('/favicon.ico')}`)
 );
@@ -77,6 +85,13 @@ const walk = (entryPath, files = []) => {
 if (!fs.existsSync(distDir)) {
   console.error('dist does not exist. Run expo export before fixing web asset paths.');
   process.exit(1);
+}
+
+const vendorFrom = path.join(distDir, 'assets', 'node_modules');
+const vendorTo = path.join(distDir, 'assets', 'vendor');
+if (fs.existsSync(vendorFrom)) {
+  fs.rmSync(vendorTo, { recursive: true, force: true });
+  fs.renameSync(vendorFrom, vendorTo);
 }
 
 let changedCount = 0;

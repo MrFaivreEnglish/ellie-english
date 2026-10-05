@@ -21,7 +21,7 @@
     "build:studio": "node scripts/studio.js build",
     "build:web": "npx expo export --platform web && node scripts/fix-web-base-path.js",
     "predeploy": "npm run build:web",
-    "deploy": "gh-pages -d dist",
+    "deploy": "gh-pages -d dist --nojekyll",
     "ota": "node scripts/mark-lesson-changes.js && npx eas-cli update --channel preview --environment preview --non-interactive",
     "ota:check": "node scripts/mark-lesson-changes.js --check"
   },
