@@ -25,6 +25,7 @@ const draft = (patch: Partial<PackDraft> = {}): PackDraft => ({
   lessons: [],
   chapters: [],
   hiddenGrammarTopics: [],
+  hiddenGrammarLessons: [],
   ...patch,
 });
 

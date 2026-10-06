@@ -20,14 +20,19 @@ export type PackSettings = {
   welcome: string;
   // Titles of grammar subcategories (for example "Temps du présent") the teacher switched off.
   hiddenGrammarTopics: string[];
+  // Ids of single grammar lessons the teacher switched off inside the topics that stay on.
+  hiddenGrammarLessons: string[];
 };
 
-export const defaultPackSettings = (): PackSettings => ({ welcome: '', hiddenGrammarTopics: [] });
+export const defaultPackSettings = (): PackSettings => ({ welcome: '', hiddenGrammarTopics: [], hiddenGrammarLessons: [] });
 
 const normalizeSettings = (value: any): PackSettings => ({
   welcome: typeof value?.welcome === 'string' ? value.welcome.slice(0, 300) : '',
   hiddenGrammarTopics: Array.isArray(value?.hiddenGrammarTopics)
     ? value.hiddenGrammarTopics.filter((topic: unknown): topic is string => typeof topic === 'string')
+    : [],
+  hiddenGrammarLessons: Array.isArray(value?.hiddenGrammarLessons)
+    ? value.hiddenGrammarLessons.filter((id: unknown): id is string => typeof id === 'string')
     : [],
 });
 

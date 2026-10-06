@@ -74,7 +74,7 @@ describe('pictures travel with the lesson', () => {
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ version: 2, publishedAt: 'x' }) });
     });
     await publishTeacherPack({
-      code: 'A', name: 'n', welcome: '', showCredit: true, creditName: '', libraryIds: [], hiddenGrammarTopics: [], chapters: [],
+      code: 'A', name: 'n', welcome: '', showCredit: true, creditName: '', libraryIds: [], hiddenGrammarTopics: [], hiddenGrammarLessons: [], chapters: [],
       lessons: [{ id: 'pack-1', title: 'Veg', category: 'Class lessons', flashcards: [{ english: 'a', french: 'b' }], thumbnailUrl: 'https://x.y/t.webp', imageUrl: 'https://x.y/i.webp' }],
     });
     expect(calls[0].customVocabularyLessons[0]).toMatchObject({ thumbnailUrl: 'https://x.y/t.webp', imageUrl: 'https://x.y/i.webp' });

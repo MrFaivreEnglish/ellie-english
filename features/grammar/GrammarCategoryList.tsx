@@ -392,9 +392,10 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
   const [search, setSearch] = useState('');
   // Grammar topics a joined class's teacher switched off; empty for default Ellie.
   const [hiddenGrammarTopics, setHiddenGrammarTopics] = useState<string[]>([]);
+  const [hiddenGrammarLessons, setHiddenGrammarLessons] = useState<string[]>([]);
   const grammarCategories = useMemo(
-    () => filterGrammarCategories(allGrammarCategories, hiddenGrammarTopics),
-    [hiddenGrammarTopics]
+    () => filterGrammarCategories(allGrammarCategories, hiddenGrammarTopics, hiddenGrammarLessons),
+    [hiddenGrammarTopics, hiddenGrammarLessons]
   );
   const [grammarProgressCounts, setGrammarProgressCounts] = useState<Record<string, number>>({});
   const [practicedTodayKeys, setPracticedTodayKeys] = useState<Set<string>>(() => new Set());
@@ -444,7 +445,9 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
       }).catch(() => {});
       getActivePackSettings()
         .then((settings) => {
-          if (active) setHiddenGrammarTopics(settings?.hiddenGrammarTopics ?? []);
+          if (!active) return;
+          setHiddenGrammarTopics(settings?.hiddenGrammarTopics ?? []);
+          setHiddenGrammarLessons(settings?.hiddenGrammarLessons ?? []);
         })
         .catch(() => {});
 

@@ -43,7 +43,7 @@ describe('joining a class', () => {
       customChapters: [],
       customVocabularyLessons: [{ id: 'mine' }],
       libraryVocabIds: ['47'],
-      settings: { welcome: 'Welcome 6A', hiddenGrammarTopics: ['Futur'] },
+      settings: { welcome: 'Welcome 6A', hiddenGrammarTopics: ['Futur'], hiddenGrammarLessons: ['43'] },
     },
   };
   const calls: string[] = [];
@@ -124,6 +124,7 @@ describe('joining a class', () => {
       name: 'Class 6A',
       welcome: 'Welcome 6A',
       hiddenGrammarTopics: ['Futur'],
+      hiddenGrammarLessons: ['43'],
     });
     await packStorage.leaveClass();
     expect(await packStorage.getActivePackSettings()).toBeNull();
@@ -133,7 +134,7 @@ describe('joining a class', () => {
     delete (livePayload.payload as any).settings;
     const { packStorage } = loadModules();
     await packStorage.joinClass('FAIV-42');
-    expect(await packStorage.getActivePackSettings()).toEqual({ name: 'Class 6A', welcome: '', hiddenGrammarTopics: [] });
+    expect(await packStorage.getActivePackSettings()).toEqual({ name: 'Class 6A', welcome: '', hiddenGrammarTopics: [], hiddenGrammarLessons: [] });
   });
 
   it('restores the joined class after an app restart', async () => {

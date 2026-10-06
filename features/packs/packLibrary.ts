@@ -9,13 +9,25 @@ export const filterLessonsByLibrary = <T extends WithId>(lessons: T[], libraryId
 
 type GrammarCategoryLike = { subcategories: Array<{ title: string; lessons: any[] }> };
 
-// Hides the grammar subcategories a teacher switched off; a level left empty disappears.
-export const filterGrammarCategories = <T extends GrammarCategoryLike>(levels: T[], hiddenTopics: string[]): T[] => {
-  if (hiddenTopics.length === 0) return levels;
-  const hidden = new Set(hiddenTopics);
+// Hides the grammar topics a teacher switched off, and the single lessons they switched off inside the
+// others. A topic left with no lesson, and a level left with no topic, disappear.
+export const filterGrammarCategories = <T extends GrammarCategoryLike>(
+  levels: T[],
+  hiddenTopics: string[],
+  hiddenLessons: string[] = []
+): T[] => {
+  if (hiddenTopics.length === 0 && hiddenLessons.length === 0) return levels;
+  const topicsOff = new Set(hiddenTopics);
+  const lessonsOff = new Set(hiddenLessons);
   return levels
-    .map((level) => ({ ...level, subcategories: level.subcategories.filter((sub) => !hidden.has(sub.title)) }))
-    .filter((level) => level.subcategories.length > 0);
+    .map((level) => ({
+      ...level,
+      subcategories: level.subcategories
+        .filter((sub) => !topicsOff.has(sub.title))
+        .map((sub) => (lessonsOff.size ? { ...sub, lessons: sub.lessons.filter((lesson) => !lessonsOff.has(String(lesson?.id ?? ''))) } : sub))
+        .filter((sub) => sub.lessons.length > 0),
+    }))
+    .filter((level) => level.subcategories.length > 0) as T[];
 };
 
 export const flattenGrammarLessons = (levels: GrammarCategoryLike[]): any[] =>

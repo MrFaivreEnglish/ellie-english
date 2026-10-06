@@ -842,6 +842,7 @@ export function ChaptersEditor({
   // Grammar lessons from the topics this Ellie shows (grammar is the same for everyone).
   const grammarOptions = useMemo<LinkOption[]>(() => {
     const hidden = new Set(ownerMode ? [] : draft.hiddenGrammarTopics);
+    const hiddenLessons = new Set(ownerMode ? [] : draft.hiddenGrammarLessons);
     const seen = new Set<string>();
     const options: LinkOption[] = [];
     grammarCategories.forEach((levelGroup) =>
@@ -849,14 +850,14 @@ export function ChaptersEditor({
         if (hidden.has(sub.title)) return;
         sub.lessons.forEach((lesson: any) => {
           const id = String(lesson.id ?? '');
-          if (!id || seen.has(id) || lesson.practiceType === 'vocabulary') return;
+          if (!id || seen.has(id) || lesson.practiceType === 'vocabulary' || hiddenLessons.has(id)) return;
           seen.add(id);
           options.push({ id, title: String(lesson.title), hint: sub.title });
         });
       })
     );
     return options;
-  }, [draft.hiddenGrammarTopics, ownerMode]);
+  }, [draft.hiddenGrammarTopics, draft.hiddenGrammarLessons, ownerMode]);
 
   const trimmedUrl = url.trim();
   const urlProblem = trimmedUrl.length > 0 && !isWebUrl(trimmedUrl);
@@ -1159,9 +1160,43 @@ export function OriginalHome({ draft, onGo, accent }: { draft: Draft; onGo: (sec
 
 // ---- Grammar -------------------------------------------------------------------------------
 
+// A topic is on, partly on (some of its lessons are off) or off. Opening a topic with the arrow
+// lets the teacher switch single lessons off; an off topic hides all of its lessons.
 export function GrammarTopics({ draft, onChange, accent }: { draft: Draft; onChange: OnChange; accent: string }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
+  const hiddenLessons = useMemo(() => new Set(draft.hiddenGrammarLessons), [draft.hiddenGrammarLessons]);
+  // Topics that already have lessons switched off start open, so nothing is hidden from the teacher.
+  const [open, setOpen] = useState<Set<string>>(
+    () =>
+      new Set(
+        grammarCategories.flatMap((level) =>
+          level.subcategories
+            .filter((sub) => sub.lessons.some((lesson: any) => draft.hiddenGrammarLessons.includes(String(lesson.id))))
+            .map((sub) => sub.title)
+        )
+      )
+  );
+
+  const toggleOpen = (title: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+
+  // off -> on; on -> off; partly on -> every lesson of the topic back on.
+  const cycleTopic = (sub: { title: string; lessons: any[] }, state: 'on' | 'some' | 'off') => {
+    if (state === 'off') {
+      onChange({ hiddenGrammarTopics: draft.hiddenGrammarTopics.filter((title) => title !== sub.title) });
+    } else if (state === 'some') {
+      const ids = new Set(sub.lessons.map((lesson: any) => String(lesson.id)));
+      onChange({ hiddenGrammarLessons: draft.hiddenGrammarLessons.filter((id) => !ids.has(id)) });
+    } else {
+      onChange({ hiddenGrammarTopics: [...draft.hiddenGrammarTopics, sub.title] });
+    }
+  };
 
   return (
     <>
@@ -1169,27 +1204,63 @@ export function GrammarTopics({ draft, onChange, accent }: { draft: Draft; onCha
       {grammarCategories.map((level) => (
         <View key={level.group} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{level.title}</Text>
-          <View style={styles.lessonGrid}>
-            {level.subcategories.map((sub) => {
-              const checked = !draft.hiddenGrammarTopics.includes(sub.title);
-              return (
-                <Pressable
-                  key={sub.title}
-                  onPress={() => onChange({ hiddenGrammarTopics: toggleLibraryId(draft.hiddenGrammarTopics, sub.title) })}
-                  style={[styles.lessonRow, { borderColor: checked ? accent : colors.border, backgroundColor: checked ? colors.primarySoft : colors.surface }]}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked }}
-                  accessibilityLabel={sub.title}
-                >
-                  <MaterialIcons name={checked ? 'check-box' : 'check-box-outline-blank'} size={24} color={checked ? accent : colors.secondaryText} />
-                  <View style={styles.lessonText}>
-                    <Text style={[styles.lessonTitle, { color: colors.text }]}>{sub.title}</Text>
-                    <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{sub.lessons.map((lesson: any) => lesson.title).join(', ')}</Text>
+          {level.subcategories.map((sub) => {
+            const topicOn = !draft.hiddenGrammarTopics.includes(sub.title);
+            const total = sub.lessons.length;
+            const hiddenCount = sub.lessons.filter((lesson: any) => hiddenLessons.has(String(lesson.id))).length;
+            const state: 'on' | 'some' | 'off' = !topicOn ? 'off' : hiddenCount === 0 ? 'on' : 'some';
+            const isOpen = open.has(sub.title);
+            return (
+              <View key={sub.title} style={[styles.topicBlock, { borderColor: state === 'off' ? colors.border : accent, backgroundColor: state === 'off' ? colors.surface : colors.card }]}>
+                <View style={styles.topicHeader}>
+                  <Pressable
+                    onPress={() => cycleTopic(sub, state)}
+                    style={styles.topicCheck}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: state === 'on' ? true : state === 'some' ? 'mixed' : false }}
+                    accessibilityLabel={sub.title}
+                  >
+                    <MaterialIcons
+                      name={state === 'on' ? 'check-box' : state === 'some' ? 'indeterminate-check-box' : 'check-box-outline-blank'}
+                      size={26}
+                      color={state === 'off' ? colors.secondaryText : accent}
+                    />
+                  </Pressable>
+                  <Pressable onPress={() => toggleOpen(sub.title)} style={styles.topicTitleButton} accessibilityRole="button" accessibilityState={{ expanded: isOpen }}>
+                    <View style={styles.lessonText}>
+                      <Text style={[styles.lessonTitle, { color: colors.text }]}>{sub.title}</Text>
+                      <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>
+                        {state === 'off' ? t('topicOff') : t('topicLessonsOn', { count: total - hiddenCount, total })}
+                      </Text>
+                    </View>
+                    <MaterialIcons name={isOpen ? 'expand-less' : 'expand-more'} size={24} color={colors.secondaryText} />
+                  </Pressable>
+                </View>
+                {isOpen && (
+                  <View style={styles.topicLessons}>
+                    {sub.lessons.map((lesson: any) => {
+                      const id = String(lesson.id);
+                      const lessonOn = !hiddenLessons.has(id);
+                      return (
+                        <Pressable
+                          key={id}
+                          onPress={() => onChange({ hiddenGrammarLessons: toggleLibraryId(draft.hiddenGrammarLessons, id) })}
+                          disabled={state === 'off'}
+                          style={[styles.topicLessonRow, state === 'off' && styles.disabled]}
+                          accessibilityRole="checkbox"
+                          accessibilityState={{ checked: lessonOn && state !== 'off', disabled: state === 'off' }}
+                          accessibilityLabel={String(lesson.title)}
+                        >
+                          <MaterialIcons name={lessonOn ? 'check-box' : 'check-box-outline-blank'} size={22} color={lessonOn ? accent : colors.secondaryText} />
+                          <Text style={[styles.lessonDesc, { color: colors.text, marginTop: 0, flex: 1, fontSize: 14 }]}>{lesson.title}</Text>
+                        </Pressable>
+                      );
+                    })}
                   </View>
-                </Pressable>
-              );
-            })}
-          </View>
+                )}
+              </View>
+            );
+          })}
         </View>
       ))}
     </>

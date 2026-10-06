@@ -58,6 +58,7 @@ const emptyDraft: Draft = {
   lessons: [],
   chapters: [],
   hiddenGrammarTopics: [],
+  hiddenGrammarLessons: [],
 };
 
 const toDraft = (pack: TeacherPack): Draft => ({
@@ -69,6 +70,7 @@ const toDraft = (pack: TeacherPack): Draft => ({
   lessons: pack.lessons,
   chapters: pack.chapters,
   hiddenGrammarTopics: pack.hiddenGrammarTopics,
+  hiddenGrammarLessons: pack.hiddenGrammarLessons,
 });
 
 // The original Ellie only has lessons and chapters: everything else is built into the app.
@@ -468,7 +470,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const current = (isOriginal ? liveDraft : draft) as Draft;
   const activeRestorable = isOriginal ? liveRestorable : restorable;
 
-  const hiddenCount = current.hiddenGrammarTopics.length;
+  const hiddenCount = current.hiddenGrammarTopics.length + current.hiddenGrammarLessons.length;
   const navItems: { id: Section; label: string; hint: string }[] = isOriginal
     ? [
         { id: 'home', label: t('navOriginal'), hint: t('navOriginalHint') },

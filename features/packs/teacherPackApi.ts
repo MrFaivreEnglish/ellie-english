@@ -126,6 +126,9 @@ const toTeacherPack = (raw: any): TeacherPack => ({
   hiddenGrammarTopics: Array.isArray(raw?.payload?.settings?.hiddenGrammarTopics)
     ? raw.payload.settings.hiddenGrammarTopics.filter((topic: unknown): topic is string => typeof topic === 'string')
     : [],
+  hiddenGrammarLessons: Array.isArray(raw?.payload?.settings?.hiddenGrammarLessons)
+    ? raw.payload.settings.hiddenGrammarLessons.filter((id: unknown): id is string => typeof id === 'string')
+    : [],
 });
 
 export const fetchTeacherSpace = async (): Promise<TeacherSpace> => {
@@ -218,6 +221,7 @@ export const publishTeacherPack = async (
       showCredit: pack.showCredit,
       creditName: pack.creditName,
       hiddenGrammarTopics: pack.hiddenGrammarTopics,
+      hiddenGrammarLessons: pack.hiddenGrammarLessons,
       customChapters: pack.chapters,
       libraryVocabIds: pack.libraryIds,
       customVocabularyLessons: pack.lessons.map(serializeLesson),

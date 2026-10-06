@@ -56,8 +56,10 @@ export default function SearchScreen() {
       .catch(() => {});
     getActivePackSettings()
       .then((settings) => {
-        if (active && settings?.hiddenGrammarTopics.length) {
-          setGrammarLessons(flattenGrammarLessons(filterGrammarCategories(grammarCategories, settings.hiddenGrammarTopics)));
+        if (active && (settings?.hiddenGrammarTopics.length || settings?.hiddenGrammarLessons.length)) {
+          setGrammarLessons(
+            flattenGrammarLessons(filterGrammarCategories(grammarCategories, settings.hiddenGrammarTopics, settings.hiddenGrammarLessons))
+          );
         }
       })
       .catch(() => {});

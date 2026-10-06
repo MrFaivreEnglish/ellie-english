@@ -49,6 +49,7 @@ const draft = (patch: Partial<PackDraft> = {}): PackDraft => ({
   lessons: [],
   chapters: [],
   hiddenGrammarTopics: [],
+  hiddenGrammarLessons: [],
   ...patch,
 });
 
@@ -640,5 +641,80 @@ describe('credit badge on a teacher’s own lessons', () => {
     const { sameContent: same } = require('../features/packs/teacherPackLogic');
     expect(same(draft(), draft({ showCredit: false }))).toBe(false);
     expect(same(draft(), draft({ creditName: 'Mrs M' }))).toBe(false);
+  });
+});
+
+describe('switching single grammar lessons off', () => {
+  const { filterGrammarCategories: filterGrammar, flattenGrammarLessons: flattenGrammar } = require('../features/packs/packLibrary');
+  const levels = [
+    { group: 'a', subcategories: [
+      { title: 'Futur', lessons: [{ id: '1', title: 'Will' }, { id: '2', title: 'Going to' }] },
+      { title: 'Modaux', lessons: [{ id: '3', title: 'Can' }] },
+    ] },
+    { group: 'b', subcategories: [{ title: 'Conditions', lessons: [{ id: '4', title: 'If 1' }, { id: '5', title: 'If 2' }] }] },
+  ];
+
+  it('shows everything when nothing is off (the original Ellie)', () => {
+    expect(filterGrammar(levels, [], [])).toBe(levels);
+    expect(filterGrammar(levels, [])).toBe(levels);
+  });
+
+  it('removes one lesson and keeps the rest of its topic', () => {
+    const visible = filterGrammar(levels, [], ['2']);
+    expect(flattenGrammar(visible).map((lesson: any) => lesson.title)).toEqual(['Will', 'Can', 'If 1', 'If 2']);
+    expect(visible[0].subcategories[0].lessons).toHaveLength(1);
+  });
+
+  it('drops a topic whose lessons are all off, and a level left empty', () => {
+    const visible = filterGrammar(levels, [], ['4', '5']);
+    expect(visible.map((level: any) => level.group)).toEqual(['a']);
+  });
+
+  it('combines a whole topic off with single lessons off elsewhere', () => {
+    const visible = filterGrammar(levels, ['Modaux'], ['1']);
+    expect(flattenGrammar(visible).map((lesson: any) => lesson.title)).toEqual(['Going to', 'If 1', 'If 2']);
+  });
+
+  it('does not change the lists it was given', () => {
+    filterGrammar(levels, ['Modaux'], ['1']);
+    expect(levels[0].subcategories[0].lessons).toHaveLength(2);
+  });
+
+  it('matches the real grammar registry: every lesson has an id, so each can be switched off', () => {
+    const { grammarCategories } = require('../content/lessons/grammarRegistry');
+    const lessons = grammarCategories.flatMap((level: any) => level.subcategories.flatMap((sub: any) => sub.lessons));
+    expect(lessons.length).toBeGreaterThan(30);
+    expect(lessons.filter((lesson: any) => !lesson.id)).toEqual([]);
+    const firstLesson = lessons[0];
+    const visible = filterGrammar(grammarCategories, [], [String(firstLesson.id)]);
+    const stillThere = flattenGrammar(visible).filter((lesson: any) => String(lesson.id) === String(firstLesson.id));
+    expect(stillThere).toEqual([]);
+  });
+
+  it('is sent with the pack and read back (older packs read as nothing off)', async () => {
+    const sent: any[] = [];
+    (globalThis as any).fetch = jest.fn((_url: string, init: any) => {
+      sent.push(init?.body ? JSON.parse(init.body) : null);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ isTeacher: true, packs: [
+          { code: 'A', name: 'n', version: 1, publishedAt: '', payload: {} },
+          { code: 'B', name: 'm', version: 1, publishedAt: '', payload: { settings: { hiddenGrammarLessons: ['43', 7] } } },
+        ] }),
+      });
+    });
+    const { fetchTeacherSpace: fetchSpace, publishTeacherPack: publish } = require('../features/packs/teacherPackApi');
+    const space = await fetchSpace();
+    expect(space.packs[0].hiddenGrammarLessons).toEqual([]);
+    expect(space.packs[1].hiddenGrammarLessons).toEqual(['43']);
+    await publish({ ...draft({ hiddenGrammarLessons: ['43', '44'] }), code: 'A' });
+    expect(sent[sent.length - 1].hiddenGrammarLessons).toEqual(['43', '44']);
+  });
+
+  it('counts a changed list as an unpublished change', () => {
+    const { sameContent: same } = require('../features/packs/teacherPackLogic');
+    expect(same(draft(), draft({ hiddenGrammarLessons: ['43'] }))).toBe(false);
+    expect(same(draft({ hiddenGrammarLessons: ['1', '2'] }), draft({ hiddenGrammarLessons: ['2', '1'] }))).toBe(true);
   });
 });

@@ -17,6 +17,7 @@ const MAX_LIBRARY_IDS = 500;
 const MAX_CUSTOM_LESSONS = 200;
 const MAX_CHAPTERS = 300;
 const MAX_HIDDEN_TOPICS = 100;
+const MAX_HIDDEN_GRAMMAR_LESSONS = 400;
 // No 0/O/1/I so a code read off a board cannot be mistyped.
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CODE_DIGITS = '23456789';
@@ -478,11 +479,13 @@ Deno.serve(async (request) => {
     const rawLessons = Array.isArray(body?.customVocabularyLessons) ? body.customVocabularyLessons : [];
     const rawChapters = Array.isArray(body?.customChapters) ? body.customChapters : [];
     const rawTopics = Array.isArray(body?.hiddenGrammarTopics) ? body.hiddenGrammarTopics : [];
+    const rawHiddenLessons = Array.isArray(body?.hiddenGrammarLessons) ? body.hiddenGrammarLessons : [];
     if (
       rawIds.length > MAX_LIBRARY_IDS ||
       rawLessons.length > MAX_CUSTOM_LESSONS ||
       rawChapters.length > MAX_CHAPTERS ||
-      rawTopics.length > MAX_HIDDEN_TOPICS
+      rawTopics.length > MAX_HIDDEN_TOPICS ||
+      rawHiddenLessons.length > MAX_HIDDEN_GRAMMAR_LESSONS
     ) {
       return jsonResponse({ error: 'The class content is too large.' }, 400);
     }
@@ -505,6 +508,8 @@ Deno.serve(async (request) => {
     }
     const hiddenGrammarTopics = [...new Set(rawTopics.map((topic: unknown) => asTrimmedString(topic)).filter(Boolean))]
       .filter((topic) => (topic as string).length <= 80);
+    const hiddenGrammarLessons = [...new Set(rawHiddenLessons.map((id: unknown) => asTrimmedString(id)).filter(Boolean))]
+      .filter((id) => (id as string).length <= 64);
     // The badge on the pictures of the teacher's own lessons: their chosen name (or their Ellie's name),
     // or none at all. It is stamped onto each lesson so the app needs no extra lookup.
     const showCredit = body?.showCredit !== false;
@@ -516,6 +521,7 @@ Deno.serve(async (request) => {
     const settings = {
       welcome: asTrimmedString(body?.welcome).slice(0, 300),
       hiddenGrammarTopics,
+      hiddenGrammarLessons,
       showCredit,
       creditName,
     };

@@ -41,6 +41,8 @@ export type PackDraft = {
   lessons: TeacherLesson[];
   chapters: TeacherChapter[];
   hiddenGrammarTopics: string[];
+  // Single grammar lessons switched off inside topics that stay on (by lesson id).
+  hiddenGrammarLessons: string[];
 };
 
 // One word per line; the translation follows a tab (spreadsheet paste), a semicolon or a comma.
@@ -186,5 +188,6 @@ export const sameContent = (a: PackDraft, b: PackDraft) =>
   a.creditName === b.creditName &&
   JSON.stringify(sorted(a.libraryIds)) === JSON.stringify(sorted(b.libraryIds)) &&
   JSON.stringify(sorted(a.hiddenGrammarTopics)) === JSON.stringify(sorted(b.hiddenGrammarTopics)) &&
+  JSON.stringify(sorted(a.hiddenGrammarLessons)) === JSON.stringify(sorted(b.hiddenGrammarLessons)) &&
   JSON.stringify(a.lessons) === JSON.stringify(b.lessons) &&
   JSON.stringify(a.chapters) === JSON.stringify(b.chapters);

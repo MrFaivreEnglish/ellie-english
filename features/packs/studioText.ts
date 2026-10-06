@@ -72,8 +72,8 @@ const en = {
   navChaptersHint_other: '{count} added',
   navGrammar: 'Grammar',
   navGrammarAll: 'All topics on',
-  navGrammarHidden_one: '{count} topic hidden',
-  navGrammarHidden_other: '{count} topics hidden',
+  navGrammarHidden_one: '{count} hidden',
+  navGrammarHidden_other: '{count} hidden',
   navTeachers: 'Teachers',
   navTeachersHint: 'Manage access',
 
@@ -197,7 +197,9 @@ const en = {
 
   // Grammar
   grammarTitle: 'Grammar your students see',
-  grammarIntro: 'Every topic is on by default. Untick the topics you have not taught yet; students will not see them in Grammar or in search.',
+  grammarIntro: 'Every topic and lesson is on by default. Untick a whole topic you have not taught yet, or open it with the arrow to switch single lessons off. Students will not see what is off, in Grammar or in search.',
+  topicOff: 'Off',
+  topicLessonsOn: '{count} of {total} lessons on',
 
   // Publishing
   pubDirty: 'You have changes students cannot see yet.',
@@ -344,8 +346,8 @@ const fr: Record<keyof typeof en, string> = {
   navChaptersHint_other: '{count} ajoutés',
   navGrammar: 'Grammaire',
   navGrammarAll: 'Tous les thèmes affichés',
-  navGrammarHidden_one: '{count} thème masqué',
-  navGrammarHidden_other: '{count} thèmes masqués',
+  navGrammarHidden_one: '{count} masqué',
+  navGrammarHidden_other: '{count} masqués',
   navTeachers: 'Enseignants',
   navTeachersHint: 'Gérer les accès',
 
@@ -463,7 +465,9 @@ const fr: Record<keyof typeof en, string> = {
   groupNamePlaceholder: 'Nouveau nom du groupe',
 
   grammarTitle: 'Grammaire visible par vos élèves',
-  grammarIntro: 'Tous les thèmes sont activés par défaut. Décochez ceux que vous n’avez pas encore étudiés : vos élèves ne les verront ni dans Grammaire ni dans la recherche.',
+  grammarIntro: 'Tous les thèmes et toutes les leçons sont activés par défaut. Décochez un thème entier que vous n’avez pas encore étudié, ou ouvrez-le avec la flèche pour désactiver des leçons une par une. Vos élèves ne verront pas ce qui est désactivé, ni dans Grammaire ni dans la recherche.',
+  topicOff: 'Désactivé',
+  topicLessonsOn: '{count} leçons activées sur {total}',
 
   pubDirty: 'Vous avez des modifications que vos élèves ne voient pas encore.',
   pubDone: 'Publié. Vos élèves ont la dernière version.',
