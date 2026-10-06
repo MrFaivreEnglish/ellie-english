@@ -20,6 +20,7 @@ const loadWith = (builtInTeacherCode: string) => {
       supabaseUrl: 'https://example.supabase.co',
       supabaseAnonKey: 'anon-key',
       builtInTeacherCode,
+      teacherFeaturesEnabled: true,
       studentAppUrl: 'https://example.github.io/ellie/',
     }));
     packStorage = require('../features/packs/packStorage');

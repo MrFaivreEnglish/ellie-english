@@ -1,4 +1,5 @@
 jest.mock('../lib/config', () => ({
+  teacherFeaturesEnabled: true,
   supabaseUrl: 'https://example.supabase.co',
   supabaseAnonKey: 'anon-key',
 }));

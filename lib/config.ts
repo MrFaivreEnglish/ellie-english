@@ -17,6 +17,7 @@ type AppExtraConfig = {
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   teacherCode?: string;
+  teacherFeatures?: string;
   studentAppUrl?: string;
 };
 
@@ -46,5 +47,12 @@ export const builtInTeacherCode = (
 export const studentAppUrl = (
   process.env.EXPO_PUBLIC_STUDENT_APP_URL ??
   appExtra.studentAppUrl ??
-  'https://ellie-english.netlify.app/'
+  'https://mrfaivreenglish.github.io/ellie-english/'
 ).trim();
+
+// Teacher features (joining a teacher's Ellie by link or code, the teacher's welcome card) are still a
+// test. They are OFF unless the build says EXPO_PUBLIC_TEACHER_FEATURES=on (see npm run build:web:test),
+// or is a teacher's own build with a built-in code. With them off the app is the original Ellie.
+export const teacherFeaturesEnabled =
+  builtInTeacherCode.length > 0 ||
+  String(process.env.EXPO_PUBLIC_TEACHER_FEATURES ?? appExtra.teacherFeatures ?? '').trim().toLowerCase() === 'on';

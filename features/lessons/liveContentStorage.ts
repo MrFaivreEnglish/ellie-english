@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
+import { supabaseAnonKey, supabaseUrl, teacherFeaturesEnabled } from '../../lib/config';
 
 const LIVE_CONTENT_CACHE_KEY = 'LIVE_ADMIN_CONTENT_CACHE_V1';
 const ACTIVE_PACK_CODE_KEY = '@ellie_active_pack_code_v1';
@@ -78,6 +78,8 @@ let activePackCode: string | null | undefined;
 export const normalizePackCode = (value: string) => value.trim().toUpperCase();
 
 export const getActivePackCode = async (): Promise<string | null> => {
+  // Teacher features off: a code left over from a test is ignored, so the app stays the original Ellie.
+  if (!teacherFeaturesEnabled) return null;
   if (activePackCode !== undefined) return activePackCode;
   try {
     const raw = await AsyncStorage.getItem(ACTIVE_PACK_CODE_KEY);

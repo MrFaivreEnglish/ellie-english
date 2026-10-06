@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('../lib/config', () => ({
+  teacherFeaturesEnabled: true,
   supabaseUrl: 'https://example.supabase.co',
   supabaseAnonKey: 'anon-key',
 }));
@@ -203,5 +204,72 @@ describe('teacher name stays current', () => {
     name = 'Mrs Martin';
     await modules.live.getLiveContentSnapshot({ forceRefresh: true });
     expect((await modules.packStorage.getActivePack()).name).toBe('Mrs Martin');
+  });
+});
+
+describe('teacher features switched off (the original Ellie)', () => {
+  const loadWithoutFeatures = () => {
+    let modules!: { packStorage: any; live: any };
+    jest.isolateModules(() => {
+      jest.doMock('../lib/config', () => ({
+        teacherFeaturesEnabled: false,
+        builtInTeacherCode: '',
+        supabaseUrl: 'https://example.supabase.co',
+        supabaseAnonKey: 'anon-key',
+        studentAppUrl: 'https://example.github.io/ellie/',
+      }));
+      modules = {
+        packStorage: require('../features/packs/packStorage'),
+        live: require('../features/lessons/liveContentStorage'),
+      };
+    });
+    jest.dontMock('../lib/config');
+    return modules;
+  };
+
+  const store: Record<string, string> = {};
+  beforeEach(() => {
+    for (const key of Object.keys(store)) delete store[key];
+    jest.mocked(AsyncStorage.getItem).mockImplementation((key: string) => Promise.resolve(store[key] ?? null));
+    jest.mocked(AsyncStorage.setItem).mockImplementation((key: string, value: string) => {
+      store[key] = value;
+      return Promise.resolve();
+    });
+    jest.mocked(AsyncStorage.removeItem).mockImplementation((key: string) => {
+      delete store[key];
+      return Promise.resolve();
+    });
+  });
+
+  it('ignores a teacher code left over from a test, so every lesson shows', async () => {
+    store['@ellie_active_pack_code_v1'] = 'SNYN-77';
+    const { packStorage, live } = loadWithoutFeatures();
+    expect(await live.getActivePackCode()).toBeNull();
+    expect(await packStorage.getActivePack()).toBeNull();
+    expect(await packStorage.getActiveLibraryVocabIds()).toBeNull();
+    expect(await packStorage.getActivePackSettings()).toBeNull();
+  });
+
+  it('does not react to a ?teacher= link', async () => {
+    (globalThis as any).window = { location: { search: '?teacher=SNYN-77' } };
+    const fetchSpy = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(null) }));
+    (globalThis as any).fetch = fetchSpy;
+    try {
+      const { packStorage } = loadWithoutFeatures();
+      await packStorage.applyEntryTeacherCode();
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(store['@ellie_active_pack_code_v1']).toBeUndefined();
+    } finally {
+      delete (globalThis as any).window;
+    }
+  });
+
+  it('counts nothing', async () => {
+    store['@ellie_active_pack_code_v1'] = 'SNYN-77';
+    const fetchSpy = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(null) }));
+    (globalThis as any).fetch = fetchSpy;
+    const { packStorage } = loadWithoutFeatures();
+    await packStorage.recordPackOpenOncePerDay(new Date('2026-10-06T10:00:00Z'));
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

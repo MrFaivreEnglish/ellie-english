@@ -3,6 +3,7 @@ import path from 'path';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('../lib/config', () => ({
+  teacherFeaturesEnabled: true,
   supabaseUrl: 'https://example.supabase.co',
   supabaseAnonKey: 'anon-key',
   builtInTeacherCode: '',

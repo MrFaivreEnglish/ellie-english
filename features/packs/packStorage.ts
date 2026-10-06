@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { builtInTeacherCode, supabaseAnonKey, supabaseUrl } from '../../lib/config';
+import { builtInTeacherCode, supabaseAnonKey, supabaseUrl, teacherFeaturesEnabled } from '../../lib/config';
 import {
   ACTIVE_PACK_NAME_KEY,
   fetchPackByCode,
@@ -137,6 +137,9 @@ export const recordPackOpenOncePerDay = async (now = new Date()): Promise<void> 
 };
 
 const applyEntryCode = async (): Promise<void> => {
+  // Teacher features off: a ?teacher= link does nothing.
+  if (!teacherFeaturesEnabled) return;
+
   if (isTeacherCodeLocked()) {
     if ((await getActivePackCode()) !== builtInTeacherCode) {
       await setActivePackCode(builtInTeacherCode);

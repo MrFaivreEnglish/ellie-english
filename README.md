@@ -56,6 +56,14 @@ npm run deploy
 
 Exports the Expo web build, rewrites generated asset paths so the app works from GitHub Pages subpaths, and pushes `dist/` to the `gh-pages` branch via [`gh-pages`](https://github.com/tschaub/gh-pages).
 
+**The GitHub copy is the test site for teacher features.** Teacher links, teacher codes and Studio are still a test, so a normal build (`npm run build:web`, `npm run ota`, the GitLab pages job) is the original Ellie with all of that switched off. To publish the test site with teacher features on, use:
+
+```bash
+npm run deploy:test
+```
+
+(`npm run build:web:test` builds the same thing into `dist/` without publishing.) The switch is `EXPO_PUBLIC_TEACHER_FEATURES=on`.
+
 If you need an absolute base path instead of relative paths, set it before exporting:
 
 ```powershell

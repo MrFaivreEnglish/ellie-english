@@ -20,6 +20,8 @@
     "studio": "node scripts/studio.js start",
     "build:studio": "node scripts/studio.js build",
     "build:web": "npx expo export --platform web --clear && node scripts/fix-web-base-path.js",
+    "build:web:test": "node scripts/web-test.js build",
+    "deploy:test": "node scripts/web-test.js deploy",
     "predeploy": "npm run build:web",
     "deploy": "gh-pages -d dist --nojekyll",
     "ota": "node scripts/mark-lesson-changes.js && npx eas-cli update --channel preview --environment preview --non-interactive --clear-cache",

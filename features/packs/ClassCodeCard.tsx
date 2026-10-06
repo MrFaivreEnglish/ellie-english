@@ -5,6 +5,7 @@ import Text from '../shared/ThemedText';
 import { useTheme } from '../settings/ThemeContext';
 import { bilingual } from '../shared/bilingual';
 import { getButtonStyle, getButtonTextColor, getPixelSurfaceStyle } from '../shared/uiPrimitives';
+import { teacherFeaturesEnabled } from '../../lib/config';
 import { getActivePack, isTeacherCodeLocked, joinClass, leaveClass, type ActivePack } from './packStorage';
 
 const FONT_FAMILY = Platform.select({
@@ -72,8 +73,8 @@ export default function ClassCodeCard() {
     );
   }, []);
 
-  // A teacher's own build of Ellie is tied to that teacher; there is nothing to enter or leave.
-  if (isTeacherCodeLocked()) return null;
+  // Nothing to show while teacher features are off, and a teacher's own build is tied to that teacher.
+  if (!teacherFeaturesEnabled || isTeacherCodeLocked()) return null;
 
   const primaryButtonStyle = getButtonStyle(colors, isDarkMode, 'primary');
   const primaryButtonTextColor = getButtonTextColor(colors, isDarkMode, 'primary');
