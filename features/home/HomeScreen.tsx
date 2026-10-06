@@ -37,6 +37,7 @@ import {
 import { getXP } from '../progress/xpStorage';
 import { getLevelBadgeLabel, getXPLevel, isMasterLevel } from '../progress/xpLevels';
 import { getLastLesson, type LastLessonEntry } from '../progress/lastLessonStorage';
+import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
 import { checkAndMarkFirstVisit } from './firstVisitStorage';
 import FirstVisitModal from './FirstVisitModal';
 import { grammarLessons } from '../../content/lessons/grammarRegistry';
@@ -92,11 +93,14 @@ const normalizeLessonTitle = (title: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
-const findLastLessonTarget = (entry: LastLessonEntry | null) => {
+// customLessons are the vocabulary lessons added on top of the built-in ones (from Studio or a teacher's
+// Ellie). They have to be searched too, or "Continue" could never find the lesson a student was on.
+const findLastLessonTarget = (entry: LastLessonEntry | null, customLessons: any[] = []) => {
   if (!entry) return null;
 
-  const primaryLessons = entry.type === 'grammar' ? grammarLessons : vocabularyLessons;
-  const fallbackLessons = entry.type === 'grammar' ? vocabularyLessons : grammarLessons;
+  const allVocabularyLessons = [...customLessons, ...vocabularyLessons];
+  const primaryLessons = entry.type === 'grammar' ? grammarLessons : allVocabularyLessons;
+  const fallbackLessons = entry.type === 'grammar' ? allVocabularyLessons : grammarLessons;
   const wantedTitle = normalizeLessonTitle(entry.title);
   const wantedId = entry.lessonId ? String(entry.lessonId) : '';
   const findMatch = (lessons: any[]) => lessons.find((item: any) => (
@@ -149,6 +153,7 @@ export default function HomeScreen() {
       : 10;
   const [localXP, setLocalXP] = React.useState(0);
   const [lastLesson, setLastLesson] = React.useState<LastLessonEntry | null>(null);
+  const [customVocabularyLessons, setCustomVocabularyLessons] = React.useState<any[]>([]);
   const [showTutorial, setShowTutorial] = React.useState(false);
   const isNavigatingFromMenuRef = React.useRef(false);
   const homeMenuCardColors = isShinyElliePresentationMode ? SHINY_HOME_MENU_CARD_COLORS : HOME_TILE_COLORS;
@@ -219,7 +224,10 @@ export default function HomeScreen() {
     [unlockedAccountAvatarColorId]
   );
   const accountPillAccent = accountAvatarColorPreset.accentColor;
-  const continueLessonTarget = React.useMemo(() => findLastLessonTarget(lastLesson), [lastLesson]);
+  const continueLessonTarget = React.useMemo(
+    () => findLastLessonTarget(lastLesson, customVocabularyLessons),
+    [lastLesson, customVocabularyLessons]
+  );
   // The highest milestone reached and not yet dismissed. Shown once, then never again.
   const reachedMilestone = React.useMemo(() => getMilestoneProgress(learntWordTotal).reached, [learntWordTotal]);
   const pendingMilestone =
@@ -261,6 +269,9 @@ export default function HomeScreen() {
       getLastLesson().then((entry) => {
         if (!active) return;
         setLastLesson(entry);
+      }).catch(() => {});
+      getCustomVocabularyLessons().then((lessons) => {
+        if (active) setCustomVocabularyLessons(lessons);
       }).catch(() => {});
       getDismissedMilestone().then((value) => {
         if (!active) return;
