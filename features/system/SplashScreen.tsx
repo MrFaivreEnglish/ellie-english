@@ -8,6 +8,7 @@ import { getAndroidBottomBarButtonStyle, getAndroidBottomBarColor } from '../sha
 import { getSplashBackground, getSplashCopy } from '../shared/homeMenuColors';
 import { freshFontFamily } from '../shared/freshDirection';
 import Text from '../shared/ThemedText';
+import { useTeacherName } from '../packs/useTeacherName';
 import { getDesktopTypographyScale, isDesktopWebWidth } from '../shared/responsiveLayout';
 
 export default function SplashScreen() {
@@ -36,6 +37,8 @@ export default function SplashScreen() {
         : Math.min(64, Math.max(42, (width - 48) / 4.4))
   );
 
+  // Joined a teacher? Their name sits next to the Ellie credit, which never changes.
+  const teacherName = useTeacherName();
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const appChromeRef = useRef<{
     navigationBarColor: string;
@@ -188,6 +191,21 @@ export default function SplashScreen() {
         >
           {splashCopy.subtitle}
         </Text>
+
+        {!!teacherName && (
+          <View style={styles.teacherPill}>
+            <Text
+              style={[styles.teacherPillText, isScaledLayout && { fontSize: Math.round(26 * desktopScale) }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.6}
+              allowFontScaling={false}
+              accessibilityLabel={`with ${teacherName}`}
+            >
+              with {teacherName}
+            </Text>
+          </View>
+        )}
       </Animated.View>
 
       <Animated.View style={[styles.creditRow, { opacity: fadeAnim }]}>
@@ -278,6 +296,23 @@ const styles = StyleSheet.create({
     fontSize: 28,
     lineHeight: 36,
     marginTop: 12,
+  },
+  teacherPill: {
+    marginTop: 22,
+    maxWidth: '88%',
+    alignSelf: 'center',
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderColor: 'rgba(255,255,255,0.55)',
+    borderWidth: 1.5,
+    borderRadius: 999,
+    paddingVertical: 8,
+    paddingHorizontal: 20,
+  },
+  teacherPillText: {
+    fontWeight: freshFontFamily.extrabold,
+    fontSize: 22,
+    color: 'white',
+    textAlign: 'center',
   },
   creditRow: {
     position: 'absolute',

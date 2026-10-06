@@ -19,6 +19,7 @@ import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import { useAccount } from '../account/AccountContext';
 import { getAdminContentAccess } from '../lessons/adminContentSync';
 import ClassCodeCard from '../packs/ClassCodeCard';
+import TeacherCreditLine from '../packs/TeacherCreditLine';
 
 const SETTINGS_FONT_FAMILY = Platform.select({
   ios: 'System',
@@ -581,6 +582,7 @@ export default function SettingsScreen() {
           - {copy.creditsImages}{"\n"}
           - {copy.creditsBuiltWith}
         </Text>
+        <TeacherCreditLine style={[styles.creditsText, { color: colors.secondaryText }]} />
         <Pressable
           onPress={handleAdminVersionPress}
           hitSlop={12}
