@@ -106,4 +106,21 @@ for (const filePath of walk(distDir)) {
   }
 }
 
+// Last line of defence: the student site must never be the Studio app, and the other way round.
+// (A shared build cache once made "npm run build:web" produce Studio.) The marker is Studio's sign-in
+// sentence; it only exists in the Studio build.
+const STUDIO_MARKER = 'Sign in to build your own version of Ellie';
+const isStudioBuild = path.basename(distDir) === 'dist-studio';
+const bundleDir = path.join(distDir, '_expo', 'static', 'js', 'web');
+const bundles = fs.existsSync(bundleDir) ? fs.readdirSync(bundleDir).filter((name) => name.endsWith('.js')) : [];
+const hasStudio = bundles.some((name) => fs.readFileSync(path.join(bundleDir, name), 'utf8').includes(STUDIO_MARKER));
+if (hasStudio !== isStudioBuild) {
+  console.error(
+    isStudioBuild
+      ? 'This build is NOT Ellie Studio. Do not upload it. Run: npm run build:studio'
+      : 'This build is Ellie Studio, not the student app. Do not upload it. Run: npm run build:web'
+  );
+  process.exit(1);
+}
+
 console.log(`Web asset paths fixed for base path ${JSON.stringify(basePath)} (${changedCount} files changed).`);
