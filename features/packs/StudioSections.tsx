@@ -435,7 +435,6 @@ export function OwnLessons({
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [importNote, setImportNote] = useState<{ text: string; error: boolean } | null>(null);
-  const [showMore, setShowMore] = useState(false);
   const words = useMemo(() => parseWordList(text), [text]);
   const canAdd = title.trim().length > 0 && words.length > 0;
 
@@ -454,7 +453,6 @@ export function OwnLessons({
     setThumbnailUrl('');
     setImageUrl('');
     setImportNote(null);
-    setShowMore(false);
   };
 
   const startEdit = (lesson: Draft['lessons'][number]) => {
@@ -466,8 +464,6 @@ export function OwnLessons({
     setThumbnailUrl(lesson.thumbnailUrl ?? '');
     setImageUrl(lesson.imageUrl ?? '');
     setImportNote(null);
-    // Open the extras when the lesson already has some, so nothing is hidden from the teacher.
-    setShowMore(!!(lesson.description || lesson.thumbnailUrl || lesson.imageUrl));
     onEditStart();
   };
 
@@ -554,9 +550,31 @@ export function OwnLessons({
               style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
               accessibilityLabel={t('categoryLabel')}
             />
+            <View style={styles.chipRow}>
+              {categoryChoices.map((name) => (
+                <Pressable
+                  key={name}
+                  onPress={() => setCategory(name)}
+                  style={[styles.chip, { borderColor: category === name ? accent : colors.border, backgroundColor: category === name ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: category === name }}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{name}</Text>
+                </Pressable>
+              ))}
+            </View>
             <Text style={[styles.body, { color: colors.secondaryText }]}>{t('categoryHelp')}</Text>
           </>
         )}
+        <TextInput
+          value={description}
+          onChangeText={setDescription}
+          placeholder={t('descriptionPlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          maxLength={300}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('descriptionLabel')}
+        />
         <TextInput
           value={text}
           onChangeText={setText}
@@ -579,64 +597,27 @@ export function OwnLessons({
         </View>
         {!!importNote && <Text style={[styles.label, { color: importNote.error ? tones.error : colors.text }]}>{importNote.text}</Text>}
 
-        <Pressable
-          onPress={() => setShowMore(!showMore)}
-          style={styles.moreToggle}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: showMore }}
-        >
-          <MaterialIcons name={showMore ? 'expand-less' : 'expand-more'} size={22} color={colors.secondaryText} />
-          <Text style={[styles.chipText, { color: colors.text }]}>{showMore ? t('fewerOptions') : t('moreOptions')}</Text>
-        </Pressable>
-
-        {showMore && (
-          <>
-            {ownerMode && (
-              <View style={styles.chipRow}>
-                {categoryChoices.map((name) => (
-                  <Pressable
-                    key={name}
-                    onPress={() => setCategory(name)}
-                    style={[styles.chip, { borderColor: category === name ? accent : colors.border, backgroundColor: category === name ? colors.primarySoft : colors.surface }]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: category === name }}
-                  >
-                    <Text style={[styles.chipText, { color: colors.text }]}>{name}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-            <TextInput
-              value={description}
-              onChangeText={setDescription}
-              placeholder={t('descriptionPlaceholder')}
-              placeholderTextColor={colors.secondaryText}
-              maxLength={300}
-              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-              accessibilityLabel={t('descriptionLabel')}
+          <View style={styles.slotRow}>
+            <ImageSlot
+              label={t('cardPicture')}
+              hint={t('cardPictureHint')}
+              url={thumbnailUrl}
+              maxSide={THUMBNAIL_MAX_SIDE}
+              frameStyle={styles.slotThumb}
+              onChange={setThumbnailUrl}
+              accent={accent}
             />
-            <View style={styles.slotRow}>
-              <ImageSlot
-                label={t('cardPicture')}
-                hint={t('cardPictureHint')}
-                url={thumbnailUrl}
-                maxSide={THUMBNAIL_MAX_SIDE}
-                frameStyle={styles.slotThumb}
-                onChange={setThumbnailUrl}
-                accent={accent}
-              />
-              <ImageSlot
-                label={t('lessonImage')}
-                hint={t('lessonImageHint')}
-                url={imageUrl}
-                maxSide={LESSON_IMAGE_MAX_SIDE}
-                frameStyle={styles.slotSheet}
-                onChange={setImageUrl}
-                accent={accent}
-              />
-            </View>
-          </>
-        )}
+            <ImageSlot
+              label={t('lessonImage')}
+              hint={t('lessonImageHint')}
+              url={imageUrl}
+              maxSide={LESSON_IMAGE_MAX_SIDE}
+              frameStyle={styles.slotSheet}
+              onChange={setImageUrl}
+              accent={accent}
+            />
+          </View>
+
 
         <View style={styles.buttonRow}>
           <Pressable

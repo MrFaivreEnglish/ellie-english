@@ -168,8 +168,6 @@ const en = {
   lessonsAdded: 'Lessons you added',
   duplicate: 'Duplicate',
   copySuffix: '(copy)',
-  moreOptions: 'More options',
-  fewerOptions: 'Fewer options',
 
   // Chapters
   chaptersTitle: 'Chapters',
@@ -438,8 +436,6 @@ const fr: Record<keyof typeof en, string> = {
   lessonsAdded: 'Leçons que vous avez ajoutées',
   duplicate: 'Dupliquer',
   copySuffix: '(copie)',
-  moreOptions: 'Plus d’options',
-  fewerOptions: 'Moins d’options',
 
   chaptersTitle: 'Chapitres',
   chaptersSubtitle: 'Les chapitres apparaissent dans l’onglet Leçons de vos élèves, regroupés par niveau. Chaque chapitre a un bouton vers votre Digipad ou votre fiche, et des boutons vers les leçons de vocabulaire et de grammaire de l’application à réviser avec.',
