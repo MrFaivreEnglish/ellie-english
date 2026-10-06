@@ -157,6 +157,18 @@ export const setTeacherSuspended = async (userId: string, suspended: boolean): P
   }));
 };
 
+// Students have hidden technical emails, so a normal "forgot password" email cannot reach them:
+// the owner sets a new password and tells the student.
+export const resetStudentPassword = async (username: string, newPassword: string): Promise<string> => {
+  const token = await getToken();
+  const payload = await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'admin-reset-password', username, newPassword }),
+  }));
+  return typeof payload.username === 'string' ? payload.username : username;
+};
+
 export const deleteTeacher = async (userId: string): Promise<void> => {
   const token = await getToken();
   await readJson(await fetch(ENDPOINT(), {

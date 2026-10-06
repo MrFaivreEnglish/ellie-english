@@ -127,6 +127,10 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
   };
 };
 
+// Same rule the app uses when it turns a username into its hidden email.
+const normalizeUsername = (value: string) =>
+  value.trim().toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9._-]/g, '');
+
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
 // The student app lists custom lessons newest-updated first and then reverses them, so lesson i
@@ -348,6 +352,23 @@ Deno.serve(async (request) => {
         lessonCount: lessons.length,
         chapterCount: chapters.length,
       });
+    }
+
+    if (body.action === 'admin-reset-password') {
+      const username = normalizeUsername(typeof body?.username === 'string' ? body.username : '');
+      const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+      if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
+        return jsonResponse({ error: 'Username must be 3 to 32 letters, numbers, dots, dashes, or underscores.' }, 400);
+      }
+      if (newPassword.length < 6 || newPassword.length > 72) {
+        return jsonResponse({ error: 'New password must be 6 to 72 characters.' }, 400);
+      }
+      const { data: profile, error: profileError } = await db.from(PROFILES_TABLE).select('id,username').eq('username', username).maybeSingle();
+      if (profileError) return jsonResponse({ error: 'Could not find the student.' }, 500);
+      if (!profile?.id) return jsonResponse({ error: 'Student not found.' }, 404);
+      const { error: resetError } = await db.auth.admin.updateUserById(profile.id, { password: newPassword });
+      if (resetError) return jsonResponse({ error: resetError.message || 'Could not reset the password.' }, 400);
+      return jsonResponse({ ok: true, username: profile.username ?? username });
     }
 
     const targetId = asTrimmedString(body?.userId);

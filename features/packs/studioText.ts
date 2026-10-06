@@ -256,6 +256,12 @@ const en = {
   adminConfirmSuspend: 'Pause this teacher? Their students will stop seeing their Ellie until you restore access.',
   adminConfirmDelete: "Delete this teacher and their Ellie for good? Their students' links will stop working. This cannot be undone.",
   adminYou: 'You',
+  resetTitle: "Reset a student's password",
+  resetHelp: 'Students sign up with a username only, so there is no email to send a reset link to. Type the username and choose a new password, then tell the student.',
+  resetUsername: "Student's username",
+  resetPassword: 'New password (6 to 72 characters)',
+  resetButton: 'Change the password',
+  resetDone: 'Password changed for {username}. Tell the student their new password.',
 };
 
 const fr: Record<keyof typeof en, string> = {
@@ -496,6 +502,12 @@ const fr: Record<keyof typeof en, string> = {
   adminConfirmSuspend: 'Suspendre cet enseignant ? Ses élèves ne verront plus son Ellie tant que vous n’aurez pas rétabli l’accès.',
   adminConfirmDelete: 'Supprimer définitivement cet enseignant et son Ellie ? Les liens de ses élèves cesseront de fonctionner. Cette action est irréversible.',
   adminYou: 'Vous',
+  resetTitle: 'Réinitialiser le mot de passe d’un élève',
+  resetHelp: 'Les élèves s’inscrivent avec un nom d’utilisateur seulement : il n’y a pas d’e-mail où envoyer un lien. Saisissez le nom d’utilisateur et choisissez un nouveau mot de passe, puis communiquez-le à l’élève.',
+  resetUsername: 'Nom d’utilisateur de l’élève',
+  resetPassword: 'Nouveau mot de passe (6 à 72 caractères)',
+  resetButton: 'Changer le mot de passe',
+  resetDone: 'Mot de passe changé pour {username}. Communiquez-le à l’élève.',
 };
 
 export type StudioLanguage = 'en' | 'fr';
