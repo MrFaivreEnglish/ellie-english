@@ -202,10 +202,19 @@ Deno.serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const [{ data: teacher, error: teacherError }, { data: admin }] = await Promise.all([
+  const [teacherLookup, { data: admin }] = await Promise.all([
     db.from(TEACHERS_TABLE).select('user_id,suspended').eq('user_id', userId).maybeSingle(),
     db.from(ADMIN_TABLE).select('user_id').eq('user_id', userId).maybeSingle(),
   ]);
+  let teacher: { user_id: string; suspended?: boolean } | null = teacherLookup.data;
+  let teacherError = teacherLookup.error;
+  // The "suspended" column comes from a newer migration. If it has not been applied yet, nobody is
+  // paused and teachers still get in, instead of everyone being locked out.
+  if (teacherError && (teacherError.code === '42703' || /suspended/i.test(teacherError.message ?? ''))) {
+    const retry = await db.from(TEACHERS_TABLE).select('user_id').eq('user_id', userId).maybeSingle();
+    teacher = retry.data;
+    teacherError = retry.error;
+  }
   if (teacherError) return jsonResponse({ error: 'Teacher access is not configured yet.' }, 500);
   const isAdmin = !!admin;
   // A paused teacher is locked out; the owner (admin) is never paused.
