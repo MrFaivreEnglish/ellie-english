@@ -118,7 +118,6 @@ const en = {
   // Preview phone
   previewHeading: 'What students see',
   previewHome: 'Home',
-  yourNameFallback: 'Your name',
   vocabularyHeading: 'Vocabulary',
   grammarHeading: 'Grammar',
   pickToSee: 'Pick lessons to see them here.',
@@ -389,7 +388,6 @@ const fr: Record<keyof typeof en, string> = {
 
   previewHeading: 'Ce que voient les élèves',
   previewHome: 'Accueil',
-  yourNameFallback: 'Votre nom',
   vocabularyHeading: 'Vocabulaire',
   grammarHeading: 'Grammaire',
   pickToSee: 'Choisissez des leçons pour les voir ici.',

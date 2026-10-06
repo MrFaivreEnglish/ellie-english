@@ -5,8 +5,8 @@ import Text from '../shared/ThemedText';
 import { useTheme } from '../settings/ThemeContext';
 import { getActivePackSettings, type ActivePackSettings } from './packStorage';
 
-// Shows the joined teacher's name and welcome message. Renders nothing for default Ellie, or
-// when the teacher set neither.
+// Shows the joined teacher's welcome message. Renders nothing for default Ellie, or when the teacher
+// left the message empty. (Their name is on the splash screen and in Settings, not here.)
 export default function ClassWelcomeCard() {
   const { colors } = useTheme();
   const [settings, setSettings] = useState<ActivePackSettings | null>(null);
@@ -25,18 +25,16 @@ export default function ClassWelcomeCard() {
     }, [])
   );
 
-  if (!settings || (!settings.name.trim() && !settings.welcome.trim())) return null;
+  if (!settings || !settings.welcome.trim()) return null;
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      {!!settings.name.trim() && <Text style={[styles.name, { color: colors.text }]}>{settings.name}</Text>}
-      {!!settings.welcome.trim() && <Text style={[styles.message, { color: colors.text }]}>{settings.welcome}</Text>}
+      <Text style={[styles.message, { color: colors.text }]}>{settings.welcome}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: 16, marginBottom: 12, borderRadius: 14, borderWidth: 1.5, padding: 14 },
-  name: { fontSize: 18, fontWeight: '800', marginBottom: 4 },
   message: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
 });
