@@ -5,6 +5,7 @@ export type TeacherLesson = {
   title: string;
   category: string;
   flashcards: Word[];
+  description?: string;
   // Both optional: a lesson works with words alone.
   thumbnailUrl?: string;
   imageUrl?: string;
@@ -16,8 +17,12 @@ export type TeacherChapter = {
   categoryTitle: string;
   title: string;
   url: string;
-  // Optional vocabulary lesson (library or the teacher's own) opened from the chapter.
-  appLink?: { target: 'vocabulary'; lessonTitle: string; lessonId: string };
+  // Optional lesson opened from the chapter: a vocabulary lesson (library or own). Chapters of
+  // the original Ellie may also open a grammar lesson, which Studio keeps as it is.
+  appLink?: { target: 'vocabulary' | 'grammar'; lessonTitle: string; lessonId?: string };
+  // Kept from the original Ellie so editing a chapter never changes its level's look.
+  categoryIcon?: string;
+  categoryColor?: string;
   // Place within its level (1, 2, 3...), so students see chapters in the teacher's order.
   position?: number;
   createdAt?: string;
@@ -88,8 +93,22 @@ export const moveItem = <T,>(items: T[], index: number, delta: -1 | 1): T[] => {
   return next;
 };
 
-// Moves a chapter among the chapters of the same level only, then renumbers every level.
-export const moveChapter = (chapters: TeacherChapter[], chapterId: string, delta: -1 | 1): TeacherChapter[] => {
+// In the original Ellie a chapter's position is its place among the built-in chapters of its
+// level (1 to 499 = "put it here"). Chapters added by Studio use 0 or 500 and up: "at the end,
+// in this order". Those are the only ones Studio renumbers.
+export const APPENDED_BASE = 500;
+export type NumberingMode = 'fixed' | 'append';
+
+export const isPinnedChapter = (chapter: TeacherChapter) =>
+  typeof chapter.position === 'number' && chapter.position >= 1 && chapter.position < APPENDED_BASE;
+
+// Moves a chapter among the chapters of the same level only, then renumbers.
+export const moveChapter = (
+  chapters: TeacherChapter[],
+  chapterId: string,
+  delta: -1 | 1,
+  mode: NumberingMode = 'fixed'
+): TeacherChapter[] => {
   const index = chapters.findIndex((chapter) => chapter.id === chapterId);
   if (index < 0) return chapters;
   const level = chapters[index].categoryTitle;
@@ -98,21 +117,30 @@ export const moveChapter = (chapters: TeacherChapter[], chapterId: string, delta
   if (target < 0 || target >= chapters.length) return chapters;
   const next = [...chapters];
   [next[index], next[target]] = [next[target], next[index]];
-  return renumberChapters(next);
+  return renumberChapters(next, mode);
 };
 
-// position = 1, 2, 3... inside each level, following the order of the list.
-export const renumberChapters = (chapters: TeacherChapter[]): TeacherChapter[] => {
+// 'fixed' (a teacher's Ellie): position = 1, 2, 3... inside each level, following the list.
+// 'append' (the original Ellie): only chapters Studio placed at the end are numbered, 500, 501...;
+// a chapter pinned to a spot among the built-in ones keeps it.
+export const renumberChapters = (chapters: TeacherChapter[], mode: NumberingMode = 'fixed'): TeacherChapter[] => {
   const counters = new Map<string, number>();
   return chapters.map((chapter) => {
-    const position = (counters.get(chapter.categoryTitle) ?? 0) + 1;
-    counters.set(chapter.categoryTitle, position);
+    if (mode === 'append' && isPinnedChapter(chapter)) return chapter;
+    const ordinal = (counters.get(chapter.categoryTitle) ?? 0) + 1;
+    counters.set(chapter.categoryTitle, ordinal);
+    const position = mode === 'append' ? APPENDED_BASE + ordinal - 1 : ordinal;
     return chapter.position === position ? chapter : { ...chapter, position };
   });
 };
 
-export const renameLevel = (chapters: TeacherChapter[], from: string, to: string): TeacherChapter[] =>
-  renumberChapters(chapters.map((chapter) => (chapter.categoryTitle === from ? { ...chapter, categoryTitle: to } : chapter)));
+export const renameLevel = (
+  chapters: TeacherChapter[],
+  from: string,
+  to: string,
+  mode: NumberingMode = 'fixed'
+): TeacherChapter[] =>
+  renumberChapters(chapters.map((chapter) => (chapter.categoryTitle === from ? { ...chapter, categoryTitle: to } : chapter)), mode);
 
 // A copy placed right after the original, with its own id so editing one leaves the other alone.
 export const duplicateLesson = (

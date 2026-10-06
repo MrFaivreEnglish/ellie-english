@@ -57,6 +57,33 @@ export function ThemeToggle() {
   );
 }
 
+export type Workspace = 'original' | 'teacher';
+
+// The owner chooses between editing the original Ellie and their own teacher version.
+export function WorkspaceSwitch({ value, onChange }: { value: Workspace; onChange: (next: Workspace) => void }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const options: Array<{ id: Workspace; label: string }> = [
+    { id: 'original', label: t('workspaceOriginal') },
+    { id: 'teacher', label: t('workspaceTeacher') },
+  ];
+  return (
+    <View style={[styles.langSwitch, { borderColor: colors.border }]}>
+      {options.map((option) => (
+        <Pressable
+          key={option.id}
+          onPress={() => onChange(option.id)}
+          style={[styles.langButton, { backgroundColor: value === option.id ? colors.primary : colors.card }]}
+          accessibilityRole="button"
+          accessibilityState={{ selected: value === option.id }}
+        >
+          <Text style={[styles.chipText, { color: value === option.id ? '#FFFFFF' : colors.text }]}>{option.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export function LanguageSwitch() {
   const { colors } = useTheme();
   const { language, setLanguage } = useStudioText();

@@ -396,3 +396,126 @@ describe('server function', () => {
     expect(result.diagnostics.map((diagnostic: any) => ts.flattenDiagnosticMessageText(diagnostic.messageText, '\n'))).toEqual([]);
   });
 });
+
+describe('chapter numbering in the original Ellie', () => {
+  const {
+    APPENDED_BASE,
+    isPinnedChapter,
+    renumberChapters: renumber,
+    moveChapter: move,
+    renameLevel: rename,
+  } = require('../features/packs/teacherPackLogic');
+
+  const ch = (id: string, level: string, position?: number): TeacherChapter => ({
+    id,
+    categoryTitle: level,
+    title: id,
+    url: 'https://x.y',
+    ...(position === undefined ? {} : { position }),
+  });
+
+  it('puts new chapters at the end of their level, in the order they were added', () => {
+    const result = renumber([ch('a', '6e'), ch('b', '6e'), ch('c', '5e')], 'append');
+    expect(result.map((item: TeacherChapter) => [item.id, item.position])).toEqual([
+      ['a', APPENDED_BASE],
+      ['b', APPENDED_BASE + 1],
+      ['c', APPENDED_BASE],
+    ]);
+  });
+
+  it('never touches a chapter pinned among the built-in ones', () => {
+    const list = [ch('pinned', '6e', 3), ch('a', '6e'), ch('b', '6e')];
+    const result = renumber(list, 'append');
+    expect(result[0]).toBe(list[0]);
+    expect(isPinnedChapter(result[0])).toBe(true);
+    expect(result.slice(1).map((item: TeacherChapter) => item.position)).toEqual([APPENDED_BASE, APPENDED_BASE + 1]);
+  });
+
+  it('moves added chapters among themselves, and renumbers only those', () => {
+    const list = renumber([ch('pinned', '6e', 2), ch('a', '6e'), ch('b', '6e')], 'append');
+    const moved = move(list, 'b', -1, 'append');
+    expect(moved.map((item: TeacherChapter) => item.id)).toEqual(['pinned', 'b', 'a']);
+    expect(moved.map((item: TeacherChapter) => item.position)).toEqual([2, APPENDED_BASE, APPENDED_BASE + 1]);
+  });
+
+  it('keeps a renamed level in the same order', () => {
+    const list = renumber([ch('a', '6e'), ch('b', '6e')], 'append');
+    expect(rename(list, '6e', '6e bis', 'append').map((item: TeacherChapter) => [item.categoryTitle, item.position])).toEqual([
+      ['6e bis', APPENDED_BASE],
+      ['6e bis', APPENDED_BASE + 1],
+    ]);
+  });
+
+  it('keeps a teacher Ellie numbered 1, 2, 3 as before', () => {
+    expect(renumber([ch('a', '6B'), ch('b', '6B')]).map((item: TeacherChapter) => item.position)).toEqual([1, 2]);
+  });
+});
+
+describe('editing the original Ellie', () => {
+  const calls: { url: string; body: any }[] = [];
+  const respond = (body: unknown) => {
+    (globalThis as any).fetch = jest.fn((url: string, init: any) => {
+      calls.push({ url, body: init?.body ? JSON.parse(init.body) : null });
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    });
+  };
+  beforeEach(() => {
+    calls.length = 0;
+  });
+
+  const existing = {
+    version: 7,
+    publishedAt: '2026-09-01T00:00:00Z',
+    customVocabularyLessons: [
+      { id: 'custom-1', title: 'Old lesson', description: 'About food', category: 'Food', imageUrl: 'https://x.y/i.webp', flashcards: [{ english: 'pea', french: 'pois' }], createdAt: '2026-01-01T00:00:00Z' },
+    ],
+    customChapters: [
+      { id: 'c1', categoryTitle: '6e', categoryIcon: '❤️', categoryColor: '#ee9cb0', title: 'Chapter 9', url: '', appLink: { target: 'grammar', lessonTitle: 'Le verbe BE' }, position: 4, createdAt: '2026-01-02T00:00:00Z' },
+    ],
+  };
+
+  it('reads what is already published, even before anything was', async () => {
+    const { fetchLiveContent } = require('../features/packs/teacherPackApi');
+    respond({ version: 0, publishedAt: '', customVocabularyLessons: [], customChapters: [] });
+    expect(await fetchLiveContent()).toEqual({ version: 0, publishedAt: '', lessons: [], chapters: [] });
+    expect(calls[0].body).toEqual({ action: 'admin-live-get' });
+  });
+
+  it('writes existing lessons and chapters back without losing anything', async () => {
+    const { fetchLiveContent, publishLiveContent } = require('../features/packs/teacherPackApi');
+    respond(existing);
+    const content = await fetchLiveContent();
+    expect(content.version).toBe(7);
+    expect(content.lessons[0]).toMatchObject({ id: 'custom-1', description: 'About food', category: 'Food' });
+    expect(content.chapters[0]).toMatchObject({
+      categoryIcon: '❤️',
+      categoryColor: '#ee9cb0',
+      position: 4,
+      appLink: { target: 'grammar', lessonTitle: 'Le verbe BE' },
+    });
+
+    respond({ version: 8, publishedAt: 'now' });
+    const result = await publishLiveContent({ baseVersion: content.version, lessons: content.lessons, chapters: content.chapters });
+    expect(result).toEqual({ version: 8, publishedAt: 'now' });
+    const sent = calls[calls.length - 1].body;
+    expect(sent.action).toBe('admin-live-publish');
+    expect(sent.baseVersion).toBe(7);
+    expect(sent.customVocabularyLessons[0]).toMatchObject({
+      id: 'custom-1',
+      description: 'About food',
+      category: 'Food',
+      imageUrl: 'https://x.y/i.webp',
+      createdAt: '2026-01-01T00:00:00Z',
+    });
+    expect(sent.customChapters[0]).toMatchObject({ categoryIcon: '❤️', categoryColor: '#ee9cb0', position: 4, appLink: { target: 'grammar' } });
+  });
+
+  it('does not flag a chapter that opens a grammar lesson as broken', () => {
+    const warnings = preflightWarnings(
+      draft({ libraryIds: [], lessons: [{ id: 'a', title: 'T', category: 'x', flashcards: [], thumbnailUrl: 'https://x.y/t.webp' }], chapters: [
+        { id: 'c', categoryTitle: '6e', title: 'G', url: '', appLink: { target: 'grammar', lessonTitle: 'Le verbe BE' } },
+      ] })
+    );
+    expect(warnings).toEqual([]);
+  });
+});

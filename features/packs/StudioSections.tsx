@@ -6,11 +6,13 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
+import { lessonCategories } from '../../content/lessons/chapterData';
 import { studentAppUrl } from '../../lib/config';
 import { LESSON_IMAGE_MAX_SIDE, THUMBNAIL_MAX_SIDE, pickFile } from './teacherImages';
 import type { TeacherPack, DailyOpens } from './teacherPackApi';
 import {
   duplicateLesson,
+  isPinnedChapter,
   isWebUrl,
   makeTeacherChapterId,
   makeTeacherLessonId,
@@ -379,17 +381,22 @@ export function OwnLessons({
   onChange,
   accent,
   onEditStart,
+  ownerMode = false,
 }: {
   draft: Draft;
   onChange: OnChange;
   accent: string;
   onEditStart: () => void;
+  // The original Ellie: a lesson also gets a category (its heading in the Vocabulary list).
+  ownerMode?: boolean;
 }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
   const tones = useStudioTones();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
+  const [category, setCategory] = useState('');
+  const [description, setDescription] = useState('');
   const [text, setText] = useState('');
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -397,9 +404,17 @@ export function OwnLessons({
   const words = useMemo(() => parseWordList(text), [text]);
   const canAdd = title.trim().length > 0 && words.length > 0;
 
+  // Headings students already know (the built-in categories), plus any the owner added.
+  const categoryChoices = useMemo(() => {
+    const names = [...vocabularyCategories.map((entry) => entry.title), ...draft.lessons.map((lesson) => lesson.category)];
+    return [...new Set(names.filter(Boolean))];
+  }, [draft.lessons]);
+
   const clearForm = () => {
     setEditingId(null);
     setTitle('');
+    setCategory('');
+    setDescription('');
     setText('');
     setThumbnailUrl('');
     setImageUrl('');
@@ -409,6 +424,8 @@ export function OwnLessons({
   const startEdit = (lesson: Draft['lessons'][number]) => {
     setEditingId(lesson.id);
     setTitle(lesson.title);
+    setCategory(ownerMode ? lesson.category : '');
+    setDescription(lesson.description ?? '');
     setText(wordsToText(lesson.flashcards));
     setThumbnailUrl(lesson.thumbnailUrl ?? '');
     setImageUrl(lesson.imageUrl ?? '');
@@ -422,7 +439,17 @@ export function OwnLessons({
     if (editingId) {
       onChange({
         lessons: draft.lessons.map((lesson) =>
-          lesson.id === editingId ? { ...lesson, title: title.trim(), flashcards: words, thumbnailUrl, imageUrl } : lesson
+          lesson.id === editingId
+            ? {
+                ...lesson,
+                title: title.trim(),
+                description: description.trim(),
+                flashcards: words,
+                thumbnailUrl,
+                imageUrl,
+                ...(ownerMode ? { category: category.trim() || 'Custom' } : {}),
+              }
+            : lesson
         ),
       });
     } else {
@@ -432,7 +459,8 @@ export function OwnLessons({
           {
             id: makeTeacherLessonId(),
             title: title.trim(),
-            category: 'Class lessons',
+            category: ownerMode ? category.trim() || 'Custom' : 'Class lessons',
+            description: description.trim(),
             flashcards: words,
             thumbnailUrl,
             imageUrl,
@@ -475,6 +503,43 @@ export function OwnLessons({
           maxLength={120}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
           accessibilityLabel={t('lessonTitlePlaceholder')}
+        />
+        {ownerMode && (
+          <>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>{t('categoryLabel')}</Text>
+            <TextInput
+              value={category}
+              onChangeText={setCategory}
+              placeholder={t('categoryPlaceholder')}
+              placeholderTextColor={colors.secondaryText}
+              maxLength={60}
+              style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+              accessibilityLabel={t('categoryLabel')}
+            />
+            <View style={styles.chipRow}>
+              {categoryChoices.map((name) => (
+                <Pressable
+                  key={name}
+                  onPress={() => setCategory(name)}
+                  style={[styles.chip, { borderColor: category === name ? accent : colors.border, backgroundColor: category === name ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: category === name }}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{name}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>{t('categoryHelp')}</Text>
+          </>
+        )}
+        <TextInput
+          value={description}
+          onChangeText={setDescription}
+          placeholder={t('descriptionPlaceholder')}
+          placeholderTextColor={colors.secondaryText}
+          maxLength={300}
+          style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+          accessibilityLabel={t('descriptionLabel')}
         />
         <TextInput
           value={text}
@@ -550,7 +615,10 @@ export function OwnLessons({
               </View>
               <View style={styles.lessonText}>
                 <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
-                <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('words', { count: lesson.flashcards.length })}</Text>
+                <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>
+                  {ownerMode ? `${lesson.category} · ` : ''}
+                  {t('words', { count: lesson.flashcards.length })}
+                </Text>
               </View>
               <Pressable
                 onPress={() => onChange({ lessons: moveItem(draft.lessons, index, -1) })}
@@ -607,7 +675,18 @@ export function OwnLessons({
 
 // ---- Chapters ------------------------------------------------------------------------------
 
-export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onChange: OnChange; accent: string }) {
+export function ChaptersEditor({
+  draft,
+  onChange,
+  accent,
+  ownerMode = false,
+}: {
+  draft: Draft;
+  onChange: OnChange;
+  accent: string;
+  // The original Ellie: new chapters go to the end of their level, and any library lesson can be linked.
+  ownerMode?: boolean;
+}) {
   const { colors } = useTheme();
   const { t } = useStudioText();
   const tones = useStudioTones();
@@ -616,15 +695,20 @@ export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onCh
   const [url, setUrl] = useState('');
   const [linkedId, setLinkedId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<{ from: string; value: string } | null>(null);
+  const mode = ownerMode ? 'append' : 'fixed';
 
-  // Lessons a chapter can open: the library lessons this Ellie picked, and the teacher's own.
+  // The levels students already have (6e, 5e...), so a chapter lands in the right one.
+  const existingLevels = useMemo(() => lessonCategories.map((category) => category.title), []);
+
+  // Lessons a chapter can open: the library lessons this Ellie picked (all of them in the original
+  // Ellie), and the teacher's own.
   const linkable = useMemo(() => {
     const library = vocabularyCategories
       .flatMap((category) => category.lessons)
-      .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
+      .filter((lesson: any) => ownerMode || draft.libraryIds.includes(String(lesson.id)))
       .map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title) }));
     return [...library, ...draft.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title }))];
-  }, [draft.libraryIds, draft.lessons]);
+  }, [draft.libraryIds, draft.lessons, ownerMode]);
 
   const trimmedUrl = url.trim();
   const urlProblem = trimmedUrl.length > 0 && !isWebUrl(trimmedUrl);
@@ -634,17 +718,20 @@ export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onCh
   const add = () => {
     if (!canAdd) return;
     onChange({
-      chapters: renumberChapters([
-        ...draft.chapters,
-        {
-          id: makeTeacherChapterId(),
-          categoryTitle: level.trim(),
-          title: title.trim(),
-          url: trimmedUrl,
-          ...(linked ? { appLink: { target: 'vocabulary' as const, lessonTitle: linked.title, lessonId: linked.id } } : {}),
-          createdAt: new Date().toISOString(),
-        },
-      ]),
+      chapters: renumberChapters(
+        [
+          ...draft.chapters,
+          {
+            id: makeTeacherChapterId(),
+            categoryTitle: level.trim(),
+            title: title.trim(),
+            url: trimmedUrl,
+            ...(linked ? { appLink: { target: 'vocabulary' as const, lessonTitle: linked.title, lessonId: linked.id } } : {}),
+            createdAt: new Date().toISOString(),
+          },
+        ],
+        mode
+      ),
     });
     setTitle('');
     setUrl('');
@@ -654,7 +741,7 @@ export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onCh
   const saveRename = () => {
     if (!renaming) return;
     const next = renaming.value.trim();
-    if (next && next !== renaming.from) onChange({ chapters: renameLevel(draft.chapters, renaming.from, next) });
+    if (next && next !== renaming.from) onChange({ chapters: renameLevel(draft.chapters, renaming.from, next, mode) });
     setRenaming(null);
   };
 
@@ -674,6 +761,24 @@ export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onCh
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
           accessibilityLabel={t('levelPlaceholder')}
         />
+        {ownerMode && (
+          <>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>{t('existingLevels')}</Text>
+            <View style={styles.chipRow}>
+              {existingLevels.map((name) => (
+                <Pressable
+                  key={name}
+                  onPress={() => setLevel(name)}
+                  style={[styles.chip, { borderColor: level === name ? accent : colors.border, backgroundColor: level === name ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: level === name }}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{name}</Text>
+                </Pressable>
+              ))}
+            </View>
+          </>
+        )}
         <TextInput
           value={title}
           onChangeText={setTitle}
@@ -762,32 +867,38 @@ export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onCh
                 </>
               )}
             </View>
-            {inLevel.map((chapter, index) => (
+            {inLevel.map((chapter, index) => {
+              // A chapter pinned among the built-in ones has its place already; moving it here would do nothing.
+              const pinned = ownerMode && isPinnedChapter(chapter);
+              const cannotGoUp = pinned || index === 0 || (ownerMode && isPinnedChapter(inLevel[index - 1]));
+              const cannotGoDown = pinned || index === inLevel.length - 1 || (ownerMode && isPinnedChapter(inLevel[index + 1]));
+              return (
               <View key={chapter.id} style={[styles.ownRow, { borderColor: colors.border }]}>
                 <View style={styles.lessonText}>
                   <Text style={[styles.lessonTitle, { color: colors.text }]}>{chapter.title}</Text>
                   {!!chapter.appLink && <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{t('opens', { title: chapter.appLink.lessonTitle })}</Text>}
+                  {pinned && <Text style={[styles.lessonDesc, { color: colors.secondaryText }]}>{t('fixedPlace', { count: chapter.position ?? 0 })}</Text>}
                 </View>
                 <Pressable
-                  onPress={() => onChange({ chapters: moveChapter(draft.chapters, chapter.id, -1) })}
-                  disabled={index === 0}
-                  style={[styles.iconButton, { borderColor: colors.border }, index === 0 && styles.disabled]}
+                  onPress={() => onChange({ chapters: moveChapter(draft.chapters, chapter.id, -1, mode) })}
+                  disabled={cannotGoUp}
+                  style={[styles.iconButton, { borderColor: colors.border }, cannotGoUp && styles.disabled]}
                   accessibilityRole="button"
                   accessibilityLabel={`${t('moveUp')}: ${chapter.title}`}
                 >
                   <MaterialIcons name="arrow-upward" size={20} color={colors.text} />
                 </Pressable>
                 <Pressable
-                  onPress={() => onChange({ chapters: moveChapter(draft.chapters, chapter.id, 1) })}
-                  disabled={index === inLevel.length - 1}
-                  style={[styles.iconButton, { borderColor: colors.border }, index === inLevel.length - 1 && styles.disabled]}
+                  onPress={() => onChange({ chapters: moveChapter(draft.chapters, chapter.id, 1, mode) })}
+                  disabled={cannotGoDown}
+                  style={[styles.iconButton, { borderColor: colors.border }, cannotGoDown && styles.disabled]}
                   accessibilityRole="button"
                   accessibilityLabel={`${t('moveDown')}: ${chapter.title}`}
                 >
                   <MaterialIcons name="arrow-downward" size={20} color={colors.text} />
                 </Pressable>
                 <Pressable
-                  onPress={() => onChange({ chapters: renumberChapters(draft.chapters.filter((item) => item.id !== chapter.id)) })}
+                  onPress={() => onChange({ chapters: renumberChapters(draft.chapters.filter((item) => item.id !== chapter.id), mode) })}
                   style={[styles.smallButton, { borderColor: colors.border }]}
                   accessibilityRole="button"
                   accessibilityLabel={`${t('remove')}: ${chapter.title}`}
@@ -795,10 +906,56 @@ export function ChaptersEditor({ draft, onChange, accent }: { draft: Draft; onCh
                   <Text style={[styles.chipText, { color: colors.text }]}>{t('remove')}</Text>
                 </Pressable>
               </View>
-            ))}
+              );
+            })}
           </View>
         );
       })}
+    </>
+  );
+}
+
+// ---- Original Ellie overview ---------------------------------------------------------------
+
+export function OriginalHome({ draft, onGo, accent }: { draft: Draft; onGo: (section: Section) => void; accent: string }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const cardStyle = { backgroundColor: colors.card, borderColor: colors.border };
+  const nothing = draft.lessons.length + draft.chapters.length === 0;
+  const hows = [t('originalHow1'), t('originalHow2'), t('originalHow3')];
+
+  return (
+    <>
+      <SectionHeader title={t('originalTitle')} subtitle={t('originalSubtitle')} />
+
+      <View style={[styles.card, cardStyle]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('originalAddedTitle')}</Text>
+        <Text style={[styles.linkText, { color: colors.text }]}>
+          {t('originalCounts', { lessons: draft.lessons.length, chapters: draft.chapters.length })}
+        </Text>
+        {nothing && <Text style={[styles.body, { color: colors.secondaryText }]}>{t('originalNothing')}</Text>}
+        <View style={styles.buttonRow}>
+          <Pressable onPress={() => onGo('mine')} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
+            <Text style={styles.buttonText}>{t('navMine')}</Text>
+          </Pressable>
+          <Pressable onPress={() => onGo('chapters')} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="button">
+            <Text style={[styles.buttonText, { color: colors.text }]}>{t('navChapters')}</Text>
+          </Pressable>
+          <Pressable onPress={() => Linking.openURL(studentAppUrl)} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="link">
+            <Text style={[styles.buttonText, { color: colors.text }]}>{t('originalOpen')}</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View style={[styles.card, cardStyle]}>
+        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('originalHowTitle')}</Text>
+        {hows.map((text) => (
+          <View key={text} style={styles.ruleRow}>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>•</Text>
+            <Text style={[styles.body, { color: colors.secondaryText, flex: 1 }]}>{text}</Text>
+          </View>
+        ))}
+      </View>
     </>
   );
 }

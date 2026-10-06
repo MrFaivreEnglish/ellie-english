@@ -25,7 +25,7 @@ export const preflightWarnings = (draft: PackDraft): PreflightWarning[] => {
   // A chapter that opens a lesson the Ellie no longer has would lead nowhere.
   const available = new Set([...draft.libraryIds, ...draft.lessons.map((lesson) => lesson.id)]);
   const broken = draft.chapters
-    .filter((chapter) => chapter.appLink && !available.has(chapter.appLink.lessonId))
+    .filter((chapter) => chapter.appLink?.target === 'vocabulary' && !!chapter.appLink.lessonId && !available.has(chapter.appLink.lessonId))
     .map((chapter) => chapter.title);
   if (broken.length) warnings.push({ kind: 'broken', titles: broken });
 

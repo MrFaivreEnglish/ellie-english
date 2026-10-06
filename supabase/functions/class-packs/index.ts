@@ -7,6 +7,9 @@ const PACKS_TABLE = 'class_packs';
 const TEACHERS_TABLE = 'class_pack_teachers';
 const ADMIN_TABLE = 'admin_content_publishers';
 const DAILY_TABLE = 'class_pack_daily';
+// The original Ellie's content (the row every install without a teacher code reads).
+const LIVE_TABLE = 'published_admin_content';
+const MAX_LIVE_ITEMS = 1000;
 const PROFILES_TABLE = 'student_profiles';
 const STATS_DAYS = 14;
 const MAX_PACKS_PER_TEACHER = 5;
@@ -46,7 +49,7 @@ const pick = (alphabet: string, count: number) => {
 
 const makeCode = () => `${pick(CODE_LETTERS, 4)}-${pick(CODE_DIGITS, 2)}`;
 
-const normalizeVocabLesson = (raw: any, now: string) => {
+const normalizeVocabLesson = (raw: any, now: string, defaultCategory = 'Class lessons') => {
   const id = asTrimmedString(raw?.id);
   const title = asTrimmedString(raw?.title);
   const flashcards = Array.isArray(raw?.flashcards)
@@ -66,7 +69,7 @@ const normalizeVocabLesson = (raw: any, now: string) => {
     description: asTrimmedString(raw?.description).slice(0, 300),
     imageUrl: asHttpsUrl(raw?.imageUrl),
     thumbnailUrl: asHttpsUrl(raw?.thumbnailUrl),
-    category: asTrimmedString(raw?.category) || 'Class lessons',
+    category: asTrimmedString(raw?.category).slice(0, 60) || defaultCategory,
     flashcards,
     isCustom: true,
     createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
@@ -74,23 +77,35 @@ const normalizeVocabLesson = (raw: any, now: string) => {
   };
 };
 
-const normalizeAppLink = (raw: unknown) => {
+const normalizeAppLink = (raw: unknown, allowGrammar = false) => {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as { target?: unknown; lessonTitle?: unknown; lessonId?: unknown };
-  // Teachers link a chapter to a vocabulary lesson (library or their own).
-  if (value.target !== 'vocabulary') return null;
+  // Teachers link a chapter to a vocabulary lesson (library or their own). The owner's original
+  // Ellie also links grammar lessons.
+  const target = value.target === 'vocabulary' || (allowGrammar && value.target === 'grammar') ? value.target : null;
+  if (!target) return null;
   const lessonTitle = asTrimmedString(value.lessonTitle);
   const lessonId = asTrimmedString(value.lessonId);
   if (!lessonTitle && !lessonId) return null;
-  return { target: 'vocabulary', lessonTitle, ...(lessonId ? { lessonId } : {}) };
+  return { target, lessonTitle, ...(lessonId ? { lessonId } : {}) };
 };
 
-const normalizeChapter = (raw: any, now: string) => {
+// A short symbol (usually an emoji) and a hex colour for a level; anything else falls back.
+const asIcon = (value: unknown, fallback: string) => {
+  const icon = asTrimmedString(value);
+  return icon && icon.length <= 8 ? icon : fallback;
+};
+const asColor = (value: unknown, fallback: string) => {
+  const color = asTrimmedString(value);
+  return /^#[0-9a-fA-F]{3,8}$/.test(color) ? color : fallback;
+};
+
+const normalizeChapter = (raw: any, now: string, owner = false) => {
   const id = asTrimmedString(raw?.id);
   const categoryTitle = asTrimmedString(raw?.categoryTitle);
   const title = asTrimmedString(raw?.title);
   const url = asTrimmedString(raw?.url);
-  const appLink = normalizeAppLink(raw?.appLink);
+  const appLink = normalizeAppLink(raw?.appLink, owner);
   if (!id || id.length > 64 || !categoryTitle || categoryTitle.length > 60 || !title || title.length > 120) return null;
   if (!url && !appLink) return null;
   // Sheets open in the browser, so only web links are accepted.
@@ -99,8 +114,8 @@ const normalizeChapter = (raw: any, now: string) => {
   return {
     id,
     categoryTitle,
-    categoryIcon: '📚',
-    categoryColor: '#1671B6',
+    categoryIcon: owner ? asIcon(raw?.categoryIcon, '📚') : '📚',
+    categoryColor: owner ? asColor(raw?.categoryColor, '#1671B6') : '#1671B6',
     title,
     url,
     ...(appLink ? { appLink } : {}),
@@ -113,6 +128,15 @@ const normalizeChapter = (raw: any, now: string) => {
 };
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
+
+// The student app lists custom lessons newest-updated first and then reverses them, so lesson i
+// of n gets an updatedAt (n-1-i) seconds in the past: the order in the list is the order students see.
+const stampLessonOrder = (lessons: any[], now: string) => {
+  const publishTime = Date.parse(now);
+  lessons.forEach((lesson, index) => {
+    lesson.updatedAt = new Date(publishTime - (lessons.length - 1 - index) * 1000).toISOString();
+  });
+};
 
 // The last STATS_DAYS days (UTC), oldest first, with zeros for days nobody opened Ellie.
 const buildDailySeries = (rows: Array<{ day: string; opens: number }>) => {
@@ -265,6 +289,67 @@ Deno.serve(async (request) => {
       });
     }
 
+    // ---- The original Ellie: the content every install without a teacher code reads ----
+    if (body.action === 'admin-live-get') {
+      const { data: live, error: liveError } = await db.from(LIVE_TABLE).select('version,payload,published_at').eq('id', 'live').maybeSingle();
+      if (liveError) return jsonResponse({ error: 'Could not load the original Ellie.' }, 500);
+      const payload: any = live?.payload ?? {};
+      return jsonResponse({
+        version: Number(live?.version ?? 0),
+        publishedAt: live?.published_at ?? '',
+        customVocabularyLessons: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons : [],
+        customChapters: Array.isArray(payload.customChapters) ? payload.customChapters : [],
+      });
+    }
+
+    if (body.action === 'admin-live-publish') {
+      const rawLessons = Array.isArray(body?.customVocabularyLessons) ? body.customVocabularyLessons : [];
+      const rawChapters = Array.isArray(body?.customChapters) ? body.customChapters : [];
+      if (rawLessons.length > MAX_LIVE_ITEMS || rawChapters.length > MAX_LIVE_ITEMS) {
+        return jsonResponse({ error: 'The content is too large.' }, 400);
+      }
+
+      const { data: current, error: currentError } = await db.from(LIVE_TABLE).select('version,payload').eq('id', 'live').maybeSingle();
+      if (currentError) return jsonResponse({ error: 'Could not load the original Ellie.' }, 500);
+      const currentVersion = Number(current?.version ?? 0);
+      if (!Number.isInteger(Number(body?.baseVersion)) || Number(body.baseVersion) !== currentVersion) {
+        return jsonResponse({ error: 'The original Ellie changed since you opened it (maybe from the old admin tools). Reload and try again.' }, 409);
+      }
+
+      const now = new Date().toISOString();
+      const lessons = rawLessons.map((lesson: any) => normalizeVocabLesson(lesson, now, 'Custom')).filter(Boolean);
+      if (lessons.length !== rawLessons.length) {
+        return jsonResponse({ error: 'Some lessons are incomplete. Each needs a title and at least one word.' }, 400);
+      }
+      stampLessonOrder(lessons, now);
+      const chapters = rawChapters.map((chapter: any) => normalizeChapter(chapter, now, true)).filter(Boolean);
+      if (chapters.length !== rawChapters.length) {
+        return jsonResponse({ error: 'Some chapters are incomplete. Each needs a level, a title and a web link or a lesson.' }, 400);
+      }
+
+      // Only lessons and chapters change; links overrides made elsewhere stay as they are.
+      const existing: any = current?.payload ?? {};
+      const payload = {
+        chapterLinkOverrides: Array.isArray(existing.chapterLinkOverrides) ? existing.chapterLinkOverrides : [],
+        customChapters: chapters,
+        customVocabularyLessons: lessons,
+      };
+      const nextVersion = currentVersion + 1;
+      const write = current
+        ? db.from(LIVE_TABLE).update({ version: nextVersion, payload, published_at: now, published_by: userId }).eq('id', 'live').eq('version', currentVersion).select('version,published_at').maybeSingle()
+        : db.from(LIVE_TABLE).insert({ id: 'live', version: nextVersion, payload, published_at: now, published_by: userId }).select('version,published_at').maybeSingle();
+      const { data: published, error: publishError } = await write;
+      if (publishError || !published) {
+        return jsonResponse({ error: 'Someone else published at the same time. Reload and try again.' }, 409);
+      }
+      return jsonResponse({
+        version: Number(published.version),
+        publishedAt: published.published_at,
+        lessonCount: lessons.length,
+        chapterCount: chapters.length,
+      });
+    }
+
     const targetId = asTrimmedString(body?.userId);
     if (!/^[0-9a-f-]{36}$/i.test(targetId)) return jsonResponse({ error: 'Unknown teacher.' }, 400);
     if (targetId === userId) return jsonResponse({ error: 'You cannot do this to your own account.' }, 400);
@@ -360,12 +445,7 @@ Deno.serve(async (request) => {
       return jsonResponse({ error: 'Some of your lessons are incomplete. Each needs a title and at least one word.' }, 400);
     }
 
-    // The student app lists custom lessons newest-updated first and then reverses them, so lesson i
-    // of n gets an updatedAt (n-1-i) seconds in the past: the teacher's order is the order students see.
-    const publishTime = Date.parse(now);
-    customVocabularyLessons.forEach((lesson: any, index: number) => {
-      lesson.updatedAt = new Date(publishTime - (customVocabularyLessons.length - 1 - index) * 1000).toISOString();
-    });
+    stampLessonOrder(customVocabularyLessons, now);
 
     const customChapters = rawChapters.map((chapter: any) => normalizeChapter(chapter, now)).filter(Boolean);
     if (customChapters.length !== rawChapters.length) {

@@ -8,22 +8,35 @@ import { studentAppUrl } from '../../lib/config';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import {
   createTeacherPack,
+  fetchLiveContent,
   fetchTeacherSpace,
+  publishLiveContent,
   publishTeacherPack,
   registerAsTeacher,
   type DailyOpens,
+  type LiveContent,
   type TeacherPack,
 } from './teacherPackApi';
 import { makeTeacherLink, sameContent, type PackDraft } from './teacherPackLogic';
 import { clearDraftSnapshot, loadDraftSnapshot, preflightWarnings, saveDraftSnapshot, type PreflightWarning } from './studioSafety';
 import { useStudioText, type StudioKey } from './studioText';
 import { styles } from './studioStyles';
-import { Banner, LanguageSwitch, LIBRARY_LESSON_COUNT, PhonePreview, ThemeToggle, describeWarning } from './StudioParts';
+import {
+  Banner,
+  LanguageSwitch,
+  LIBRARY_LESSON_COUNT,
+  PhonePreview,
+  ThemeToggle,
+  WorkspaceSwitch,
+  describeWarning,
+  type Workspace,
+} from './StudioParts';
 import {
   ChaptersEditor,
   GrammarTopics,
   HomeSection,
   LibraryPicker,
+  OriginalHome,
   OwnLessons,
   type Section,
 } from './StudioSections';
@@ -33,6 +46,10 @@ type Draft = PackDraft;
 
 const WIDE_BREAKPOINT = 960;
 const RULE_KEYS: StudioKey[] = ['rule1', 'rule2', 'rule3', 'rule4', 'rule5'];
+// The original Ellie's drafts are saved under this key instead of a teacher code.
+const LIVE_DRAFT_KEY = 'LIVE';
+
+const emptyDraft: Draft = { name: '', welcome: '', libraryIds: [], lessons: [], chapters: [], hiddenGrammarTopics: [] };
 
 const toDraft = (pack: TeacherPack): Draft => ({
   name: pack.name,
@@ -43,7 +60,11 @@ const toDraft = (pack: TeacherPack): Draft => ({
   hiddenGrammarTopics: pack.hiddenGrammarTopics,
 });
 
-// A teacher has exactly one Ellie: their own version, with content for all their groups.
+// The original Ellie only has lessons and chapters: everything else is built into the app.
+const liveToDraft = (content: LiveContent): Draft => ({ ...emptyDraft, lessons: content.lessons, chapters: content.chapters });
+
+// A teacher has one Ellie of their own. The owner also edits the original Ellie, the one every
+// student without a teacher code uses.
 export default function TeacherSpaceScreen({ username, onSignOut }: { username?: string; onSignOut: () => void }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -58,16 +79,44 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const [suspended, setSuspended] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [acceptedRules, setAcceptedRules] = useState(false);
+  const [workspace, setWorkspace] = useState<Workspace>('teacher');
+  // A teacher's own Ellie
   const [pack, setPack] = useState<TeacherPack | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState<Draft | null>(null);
   const [stats, setStats] = useState<DailyOpens[]>([]);
   const [restorable, setRestorable] = useState<Draft | null>(null);
+  // The original Ellie (owner only)
+  const [live, setLive] = useState<{ version: number; publishedAt: string } | null>(null);
+  const [liveDraft, setLiveDraft] = useState<Draft | null>(null);
+  const [liveSaved, setLiveSaved] = useState<Draft | null>(null);
+  const [liveRestorable, setLiveRestorable] = useState<Draft | null>(null);
+  const [liveError, setLiveError] = useState('');
+
   const [review, setReview] = useState<PreflightWarning[] | null>(null);
   const [section, setSection] = useState<Section>('home');
   const [isBusy, setIsBusy] = useState(false);
   const [newName, setNewName] = useState('');
   const scrollRef = useRef<ScrollView>(null);
+
+  const loadLive = useCallback(async () => {
+    setLiveError('');
+    try {
+      const content = await fetchLiveContent();
+      setLive({ version: content.version, publishedAt: content.publishedAt });
+      setLiveDraft(liveToDraft(content));
+      setLiveSaved(liveToDraft(content));
+      setLiveRestorable(null);
+      const snapshot = await loadDraftSnapshot(LIVE_DRAFT_KEY);
+      if (snapshot && snapshot.baseVersion === content.version && !sameContent(snapshot.draft, liveToDraft(content))) {
+        setLiveRestorable(snapshot.draft);
+      } else if (snapshot) {
+        void clearDraftSnapshot(LIVE_DRAFT_KEY);
+      }
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : t('liveLoadError'));
+    }
+  }, [t]);
 
   const load = useCallback(async () => {
     setIsLoading(true);
@@ -78,6 +127,11 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
       setIsAdmin(space.isAdmin);
       setSuspended(space.suspended);
       setNeedsRegistration(!space.isTeacher && !space.suspended);
+      if (space.isAdmin) {
+        // The owner mainly adds to the original Ellie, so that is where Studio opens.
+        setWorkspace('original');
+        await loadLive();
+      }
       if (!space.isTeacher) return;
       const mine = space.packs[0] ?? null;
       setPack(mine);
@@ -100,7 +154,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     } finally {
       setIsLoading(false);
     }
-  }, [t]);
+  }, [t, loadLive]);
 
   useEffect(() => {
     void load();
@@ -108,18 +162,23 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isDirty = !!draft && !!saved && !sameContent(draft, saved);
+  const isOriginal = isAdmin && workspace === 'original';
+  const teacherDirty = !!draft && !!saved && !sameContent(draft, saved);
+  const liveDirty = !!liveDraft && !!liveSaved && !sameContent(liveDraft, liveSaved);
+  const anyDirty = teacherDirty || liveDirty;
+  const activeDirty = isOriginal ? liveDirty : teacherDirty;
+  const activeDraft = isOriginal ? liveDraft : draft;
 
   // Closing the tab with unpublished changes asks first.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !isDirty || typeof window === 'undefined') return;
+    if (Platform.OS !== 'web' || !anyDirty || typeof window === 'undefined') return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [isDirty]);
+  }, [anyDirty]);
 
   // Unpublished changes are kept in this browser while the teacher works.
   useEffect(() => {
@@ -128,7 +187,20 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     return () => clearTimeout(timer);
   }, [pack, draft, saved, restorable]);
 
+  useEffect(() => {
+    if (!live || !liveDraft || !liveSaved || liveRestorable || sameContent(liveDraft, liveSaved)) return;
+    const timer = setTimeout(() => void saveDraftSnapshot(LIVE_DRAFT_KEY, live.version, liveDraft), 500);
+    return () => clearTimeout(timer);
+  }, [live, liveDraft, liveSaved, liveRestorable]);
+
   const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
+
+  const switchWorkspace = (next: Workspace) => {
+    setWorkspace(next);
+    setSection('home');
+    setReview(null);
+    setNotice('');
+  };
 
   const handleRegister = async () => {
     setIsBusy(true);
@@ -160,7 +232,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     }
   };
 
-  const publishNow = async () => {
+  const publishTeacher = async () => {
     if (!pack || !draft) return;
     setIsBusy(true);
     setNotice('');
@@ -178,28 +250,54 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     }
   };
 
+  const publishOriginal = async () => {
+    if (!live || !liveDraft) return;
+    setIsBusy(true);
+    setNotice('');
+    setReview(null);
+    try {
+      const result = await publishLiveContent({ baseVersion: live.version, lessons: liveDraft.lessons, chapters: liveDraft.chapters });
+      setLive({ version: result.version, publishedAt: result.publishedAt });
+      setLiveSaved({ ...liveDraft });
+      void clearDraftSnapshot(LIVE_DRAFT_KEY);
+    } catch (error) {
+      setNotice(`${t('couldNotPublish')}: ${error instanceof Error ? error.message : t('somethingWrong')}`);
+      scrollToTop();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  // Publishing the original Ellie reaches every student at once, so it is confirmed.
+  const confirmOriginal = () => confirmDestructive(t('liveConfirmTitle'), t('liveConfirmBody'), publishOriginal);
+  const publishNow = () => (isOriginal ? confirmOriginal() : void publishTeacher());
+
   // Gentle checks first; the teacher can always publish anyway.
   const requestPublish = () => {
-    if (!draft) return;
-    const warnings = preflightWarnings(draft);
+    if (!activeDraft) return;
+    // The original Ellie has every library lesson and an owner-chosen name, so only pictures are checked.
+    const warnings = preflightWarnings(activeDraft).filter((warning) => !isOriginal || warning.kind === 'noPicture');
     if (warnings.length > 0) {
       setReview(warnings);
       scrollToTop();
       return;
     }
-    void publishNow();
+    publishNow();
   };
 
   const signOut = () => {
-    if (isDirty) confirmDestructive(t('signOut'), t('signOutUnsaved'), onSignOut);
+    if (anyDirty) confirmDestructive(t('signOut'), t('signOutUnsaved'), onSignOut);
     else onSignOut();
   };
 
-  const updateDraft = (patch: Partial<Draft>) => setDraft((current) => (current ? { ...current, ...patch } : current));
+  const updateActive = (patch: Partial<Draft>) => {
+    if (isOriginal) setLiveDraft((current) => (current ? { ...current, ...patch } : current));
+    else setDraft((current) => (current ? { ...current, ...patch } : current));
+  };
 
   const accent = colors.primary;
   const cardStyle = { backgroundColor: colors.card, borderColor: colors.border };
-  const seeAsStudent = () => pack && Linking.openURL(makeTeacherLink(studentAppUrl, pack.code));
+  const seeAsStudent = () => Linking.openURL(isOriginal || !pack ? studentAppUrl : makeTeacherLink(studentAppUrl, pack.code));
 
   const topBar = (
     <View style={[styles.topBar, { backgroundColor: colors.card, borderColor: colors.border, paddingTop: insets.top + 10 }]}>
@@ -207,18 +305,21 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         <View style={styles.brandRow}>
           <Text style={[styles.brand, { color: accent }]}>Ellie</Text>
           <Text style={[styles.brandSub, { color: colors.secondaryText }]}>{t('studio')}</Text>
+          {isAdmin && <WorkspaceSwitch value={isOriginal ? 'original' : 'teacher'} onChange={switchWorkspace} />}
         </View>
         <View style={styles.brandRow}>
-          {pack && (
+          {!isOriginal && pack && (
             <>
               <Text style={[styles.topName, { color: colors.text }]}>{draft?.name.trim() || pack.name}</Text>
               <View style={[styles.codePill, { backgroundColor: colors.surface }]}>
                 <Text style={[styles.codePillText, { color: colors.text }]}>{pack.code}</Text>
               </View>
-              <Pressable onPress={seeAsStudent} style={[styles.smallButton, { borderColor: colors.border }]} accessibilityRole="link">
-                <Text style={[styles.chipText, { color: colors.text }]}>{t('seeAsStudent')}</Text>
-              </Pressable>
             </>
+          )}
+          {(isOriginal || pack) && (
+            <Pressable onPress={seeAsStudent} style={[styles.smallButton, { borderColor: colors.border }]} accessibilityRole="link">
+              <Text style={[styles.chipText, { color: colors.text }]}>{isOriginal ? t('originalOpen') : t('seeAsStudent')}</Text>
+            </Pressable>
           )}
           <LanguageSwitch />
           <ThemeToggle />
@@ -307,7 +408,22 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     );
   }
 
-  if (!pack || !draft) {
+  // The owner's original Ellie could not be loaded: say so, with a way to retry.
+  if (isOriginal && (!live || !liveDraft)) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        {topBar}
+        <View style={[styles.card, cardStyle, styles.errorCard]}>
+          <Banner kind="error" text={liveError || t('liveLoadError')} />
+          <Pressable onPress={loadLive} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
+            <Text style={styles.buttonText}>{t('tryAgain')}</Text>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  if (!isOriginal && (!pack || !draft)) {
     return (
       <View style={[styles.root, { backgroundColor: colors.background }]}>
         {topBar}
@@ -337,15 +453,26 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     );
   }
 
-  const hiddenCount = draft.hiddenGrammarTopics.length;
-  const navItems: { id: Section; label: string; hint: string }[] = [
-    { id: 'home', label: t('navHome'), hint: t('navHomeHint') },
-    { id: 'library', label: t('navLibrary'), hint: t('navLibraryHint', { count: draft.libraryIds.length, total: LIBRARY_LESSON_COUNT }) },
-    { id: 'mine', label: t('navMine'), hint: draft.lessons.length ? t('navMineHint', { count: draft.lessons.length }) : t('navMineEmpty') },
-    { id: 'chapters', label: t('navChapters'), hint: draft.chapters.length ? t('navChaptersHint', { count: draft.chapters.length }) : t('navChaptersEmpty') },
-    { id: 'grammar', label: t('navGrammar'), hint: hiddenCount ? t('navGrammarHidden', { count: hiddenCount }) : t('navGrammarAll') },
-    ...(isAdmin ? [{ id: 'teachers' as Section, label: t('navTeachers'), hint: t('navTeachersHint') }] : []),
-  ];
+  // From here on there is something to edit: the original Ellie, or the teacher's own.
+  const current = (isOriginal ? liveDraft : draft) as Draft;
+  const activeRestorable = isOriginal ? liveRestorable : restorable;
+
+  const hiddenCount = current.hiddenGrammarTopics.length;
+  const navItems: { id: Section; label: string; hint: string }[] = isOriginal
+    ? [
+        { id: 'home', label: t('navOriginal'), hint: t('navOriginalHint') },
+        { id: 'mine', label: t('navMine'), hint: current.lessons.length ? t('navMineHint', { count: current.lessons.length }) : t('navMineEmpty') },
+        { id: 'chapters', label: t('navChapters'), hint: current.chapters.length ? t('navChaptersHint', { count: current.chapters.length }) : t('navChaptersEmpty') },
+        { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint') },
+      ]
+    : [
+        { id: 'home', label: t('navHome'), hint: t('navHomeHint') },
+        { id: 'library', label: t('navLibrary'), hint: t('navLibraryHint', { count: current.libraryIds.length, total: LIBRARY_LESSON_COUNT }) },
+        { id: 'mine', label: t('navMine'), hint: current.lessons.length ? t('navMineHint', { count: current.lessons.length }) : t('navMineEmpty') },
+        { id: 'chapters', label: t('navChapters'), hint: current.chapters.length ? t('navChaptersHint', { count: current.chapters.length }) : t('navChaptersEmpty') },
+        { id: 'grammar', label: t('navGrammar'), hint: hiddenCount ? t('navGrammarHidden', { count: hiddenCount }) : t('navGrammarAll') },
+        ...(isAdmin ? [{ id: 'teachers' as Section, label: t('navTeachers'), hint: t('navTeachersHint') }] : []),
+      ];
 
   const nav = (
     <View style={[styles.nav, isWide && styles.navWide]}>
@@ -367,31 +494,38 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     </View>
   );
 
+  const restoreDraft = () => {
+    if (!activeRestorable) return;
+    if (isOriginal) {
+      setLiveDraft(activeRestorable);
+      setLiveRestorable(null);
+    } else {
+      setDraft(activeRestorable);
+      setRestorable(null);
+    }
+  };
+
+  const discardDraft = () => {
+    if (isOriginal) {
+      setLiveRestorable(null);
+      void clearDraftSnapshot(LIVE_DRAFT_KEY);
+    } else {
+      setRestorable(null);
+      if (pack) void clearDraftSnapshot(pack.code);
+    }
+  };
+
   const main = (
     <View style={styles.main}>
       {noticeBanner}
 
-      {restorable && (
+      {activeRestorable && (
         <Banner kind="info" text={t('draftFound')}>
           <View style={styles.buttonRow}>
-            <Pressable
-              onPress={() => {
-                setDraft(restorable);
-                setRestorable(null);
-              }}
-              style={[styles.smallButton, { borderColor: accent, backgroundColor: colors.card }]}
-              accessibilityRole="button"
-            >
+            <Pressable onPress={restoreDraft} style={[styles.smallButton, { borderColor: accent, backgroundColor: colors.card }]} accessibilityRole="button">
               <Text style={[styles.chipText, { color: colors.text }]}>{t('restore')}</Text>
             </Pressable>
-            <Pressable
-              onPress={() => {
-                setRestorable(null);
-                void clearDraftSnapshot(pack.code);
-              }}
-              style={[styles.smallButton, { borderColor: colors.border, backgroundColor: colors.card }]}
-              accessibilityRole="button"
-            >
+            <Pressable onPress={discardDraft} style={[styles.smallButton, { borderColor: colors.border, backgroundColor: colors.card }]} accessibilityRole="button">
               <Text style={[styles.chipText, { color: colors.text }]}>{t('discard')}</Text>
             </Pressable>
           </View>
@@ -408,7 +542,14 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
             </View>
           ))}
           <View style={styles.buttonRow}>
-            <Pressable onPress={() => void publishNow()} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
+            <Pressable
+              onPress={() => {
+                setReview(null);
+                publishNow();
+              }}
+              style={[styles.button, { backgroundColor: accent }]}
+              accessibilityRole="button"
+            >
               <Text style={styles.buttonText}>{t('publishAnyway')}</Text>
             </Pressable>
             <Pressable onPress={() => setReview(null)} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="button">
@@ -418,16 +559,41 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         </View>
       )}
 
-      {section === 'home' && (
-        <HomeSection pack={pack} draft={draft} isDirty={isDirty} onChange={updateDraft} onGo={setSection} accent={accent} stats={stats} />
+      {isOriginal ? (
+        <>
+          {section === 'home' && <OriginalHome draft={current} onGo={setSection} accent={accent} />}
+          {section === 'mine' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
+          {section === 'chapters' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'teachers' && <AdminTeachers />}
+        </>
+      ) : (
+        pack && (
+          <>
+            {section === 'home' && (
+              <HomeSection pack={pack} draft={current} isDirty={teacherDirty} onChange={updateActive} onGo={setSection} accent={accent} stats={stats} />
+            )}
+            {section === 'library' && <LibraryPicker draft={current} onChange={updateActive} accent={accent} />}
+            {section === 'mine' && <OwnLessons draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
+            {section === 'chapters' && <ChaptersEditor draft={current} onChange={updateActive} accent={accent} />}
+            {section === 'grammar' && <GrammarTopics draft={current} onChange={updateActive} accent={accent} />}
+            {section === 'teachers' && isAdmin && <AdminTeachers />}
+          </>
+        )
       )}
-      {section === 'library' && <LibraryPicker draft={draft} onChange={updateDraft} accent={accent} />}
-      {section === 'mine' && <OwnLessons draft={draft} onChange={updateDraft} accent={accent} onEditStart={scrollToTop} />}
-      {section === 'chapters' && <ChaptersEditor draft={draft} onChange={updateDraft} accent={accent} />}
-      {section === 'grammar' && <GrammarTopics draft={draft} onChange={updateDraft} accent={accent} />}
-      {section === 'teachers' && isAdmin && <AdminTeachers />}
     </View>
   );
+
+  const barText = isOriginal
+    ? activeDirty
+      ? t('pubDirty')
+      : live && live.version > 0
+        ? t('liveDone')
+        : t('liveEmpty')
+    : activeDirty
+      ? t('pubDirty')
+      : pack && pack.version > 1
+        ? t('pubDone')
+        : t('pubEmpty');
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
@@ -436,18 +602,16 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         <View style={[styles.layout, isWide && styles.layoutWide]}>
           {nav}
           {main}
-          <PhonePreview draft={draft} accent={accent} />
+          {!isOriginal && <PhonePreview draft={current} accent={accent} />}
         </View>
       </ScrollView>
 
       <View style={[styles.publishBar, { backgroundColor: colors.card, borderColor: colors.border, paddingBottom: insets.bottom + 12 }]}>
-        <Text style={[styles.publishText, { color: colors.text }]}>
-          {isDirty ? t('pubDirty') : pack.version > 1 ? t('pubDone') : t('pubEmpty')}
-        </Text>
+        <Text style={[styles.publishText, { color: colors.text }]}>{barText}</Text>
         <Pressable
           onPress={requestPublish}
-          disabled={isBusy || !isDirty}
-          style={[styles.button, styles.publishButton, { backgroundColor: accent }, (isBusy || !isDirty) && styles.disabled]}
+          disabled={isBusy || !activeDirty}
+          style={[styles.button, styles.publishButton, { backgroundColor: accent }, (isBusy || !activeDirty) && styles.disabled]}
           accessibilityRole="button"
         >
           <Text style={styles.buttonText}>{isBusy ? t('publishing') : t('publish')}</Text>

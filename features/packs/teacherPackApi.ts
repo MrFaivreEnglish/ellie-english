@@ -60,6 +60,52 @@ const readJson = async (response: Response) => {
   return payload;
 };
 
+const parseLesson = (lesson: any): TeacherLesson => ({
+  id: String(lesson.id),
+  title: String(lesson.title ?? ''),
+  category: typeof lesson.category === 'string' ? lesson.category : 'Class lessons',
+  flashcards: Array.isArray(lesson.flashcards) ? lesson.flashcards : [],
+  description: typeof lesson.description === 'string' ? lesson.description : '',
+  thumbnailUrl: typeof lesson.thumbnailUrl === 'string' ? lesson.thumbnailUrl : '',
+  imageUrl: typeof lesson.imageUrl === 'string' ? lesson.imageUrl : '',
+  createdAt: typeof lesson.createdAt === 'string' ? lesson.createdAt : undefined,
+});
+
+const parseChapter = (chapter: any): TeacherChapter => {
+  const link = chapter?.appLink;
+  const hasLink = (link?.target === 'vocabulary' || link?.target === 'grammar') && (link.lessonId || link.lessonTitle);
+  return {
+    id: String(chapter.id),
+    categoryTitle: String(chapter.categoryTitle ?? ''),
+    title: String(chapter.title ?? ''),
+    url: String(chapter.url ?? ''),
+    ...(typeof chapter.categoryIcon === 'string' && chapter.categoryIcon ? { categoryIcon: chapter.categoryIcon } : {}),
+    ...(typeof chapter.categoryColor === 'string' && chapter.categoryColor ? { categoryColor: chapter.categoryColor } : {}),
+    ...(Number(chapter.position) > 0 ? { position: Number(chapter.position) } : {}),
+    ...(hasLink
+      ? {
+          appLink: {
+            target: link.target as 'vocabulary' | 'grammar',
+            lessonTitle: String(link.lessonTitle ?? ''),
+            ...(link.lessonId ? { lessonId: String(link.lessonId) } : {}),
+          },
+        }
+      : {}),
+    createdAt: typeof chapter.createdAt === 'string' ? chapter.createdAt : undefined,
+  };
+};
+
+const serializeLesson = (lesson: TeacherLesson) => ({
+  id: lesson.id,
+  title: lesson.title,
+  category: lesson.category,
+  description: lesson.description ?? '',
+  flashcards: lesson.flashcards,
+  thumbnailUrl: lesson.thumbnailUrl ?? '',
+  imageUrl: lesson.imageUrl ?? '',
+  createdAt: lesson.createdAt,
+});
+
 const toTeacherPack = (raw: any): TeacherPack => ({
   code: String(raw?.code ?? ''),
   name: String(raw?.name ?? ''),
@@ -68,30 +114,8 @@ const toTeacherPack = (raw: any): TeacherPack => ({
   libraryIds: Array.isArray(raw?.payload?.libraryVocabIds)
     ? raw.payload.libraryVocabIds.filter((id: unknown): id is string => typeof id === 'string')
     : [],
-  lessons: Array.isArray(raw?.payload?.customVocabularyLessons)
-    ? raw.payload.customVocabularyLessons.map((lesson: any): TeacherLesson => ({
-        id: String(lesson.id),
-        title: String(lesson.title ?? ''),
-        category: typeof lesson.category === 'string' ? lesson.category : 'Class lessons',
-        flashcards: Array.isArray(lesson.flashcards) ? lesson.flashcards : [],
-        thumbnailUrl: typeof lesson.thumbnailUrl === 'string' ? lesson.thumbnailUrl : '',
-        imageUrl: typeof lesson.imageUrl === 'string' ? lesson.imageUrl : '',
-        createdAt: typeof lesson.createdAt === 'string' ? lesson.createdAt : undefined,
-      }))
-    : [],
-  chapters: Array.isArray(raw?.payload?.customChapters)
-    ? raw.payload.customChapters.map((chapter: any): TeacherChapter => ({
-        id: String(chapter.id),
-        categoryTitle: String(chapter.categoryTitle ?? ''),
-        title: String(chapter.title ?? ''),
-        url: String(chapter.url ?? ''),
-        ...(Number(chapter.position) > 0 ? { position: Number(chapter.position) } : {}),
-        ...(chapter.appLink?.lessonId
-          ? { appLink: { target: 'vocabulary' as const, lessonTitle: String(chapter.appLink.lessonTitle ?? ''), lessonId: String(chapter.appLink.lessonId) } }
-          : {}),
-        createdAt: typeof chapter.createdAt === 'string' ? chapter.createdAt : undefined,
-      }))
-    : [],
+  lessons: Array.isArray(raw?.payload?.customVocabularyLessons) ? raw.payload.customVocabularyLessons.map(parseLesson) : [],
+  chapters: Array.isArray(raw?.payload?.customChapters) ? raw.payload.customChapters.map(parseChapter) : [],
   welcome: typeof raw?.payload?.settings?.welcome === 'string' ? raw.payload.settings.welcome : '',
   hiddenGrammarTopics: Array.isArray(raw?.payload?.settings?.hiddenGrammarTopics)
     ? raw.payload.settings.hiddenGrammarTopics.filter((topic: unknown): topic is string => typeof topic === 'string')
@@ -176,15 +200,50 @@ export const publishTeacherPack = async (
       hiddenGrammarTopics: pack.hiddenGrammarTopics,
       customChapters: pack.chapters,
       libraryVocabIds: pack.libraryIds,
-      customVocabularyLessons: pack.lessons.map((lesson) => ({
-        id: lesson.id,
-        title: lesson.title,
-        category: lesson.category,
-        flashcards: lesson.flashcards,
-        thumbnailUrl: lesson.thumbnailUrl ?? '',
-        imageUrl: lesson.imageUrl ?? '',
-        createdAt: lesson.createdAt,
-      })),
+      customVocabularyLessons: pack.lessons.map(serializeLesson),
+    }),
+  }));
+  return { version: Number(payload.version), publishedAt: String(payload.publishedAt ?? '') };
+};
+
+// ---- The original Ellie (owner only) -------------------------------------------------------
+
+// The lessons and chapters added on top of the lessons built into the app. version 0 = nothing
+// has been published yet.
+export type LiveContent = {
+  version: number;
+  publishedAt: string;
+  lessons: TeacherLesson[];
+  chapters: TeacherChapter[];
+};
+
+export const fetchLiveContent = async (): Promise<LiveContent> => {
+  const token = await getToken();
+  const payload = await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'admin-live-get' }),
+  }));
+  return {
+    version: Number(payload.version) || 0,
+    publishedAt: typeof payload.publishedAt === 'string' ? payload.publishedAt : '',
+    lessons: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons.map(parseLesson) : [],
+    chapters: Array.isArray(payload.customChapters) ? payload.customChapters.map(parseChapter) : [],
+  };
+};
+
+export const publishLiveContent = async (
+  content: { baseVersion: number; lessons: TeacherLesson[]; chapters: TeacherChapter[] }
+): Promise<{ version: number; publishedAt: string }> => {
+  const token = await getToken();
+  const payload = await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({
+      action: 'admin-live-publish',
+      baseVersion: content.baseVersion,
+      customVocabularyLessons: content.lessons.map(serializeLesson),
+      customChapters: content.chapters,
     }),
   }));
   return { version: Number(payload.version), publishedAt: String(payload.publishedAt ?? '') };
