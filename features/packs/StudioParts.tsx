@@ -447,7 +447,6 @@ export function PhonePreview({ draft, accent }: { draft: PackDraft; accent: stri
 
               {(name || welcome) && (
                 <View style={[previewStyles.teacherCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <Text style={[previewStyles.teacherLabel, { color: colors.secondaryText }]}>Your teacher</Text>
                   <Text style={[previewStyles.teacherName, { color: colors.text }]}>{name || t('yourNameFallback')}</Text>
                   {!!welcome && <Text style={[previewStyles.teacherWelcome, { color: colors.text }]}>{welcome}</Text>}
                 </View>
@@ -533,7 +532,6 @@ const previewStyles = StyleSheet.create({
   welcome: { fontSize: 22, fontWeight: '900' },
   avatar: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   teacherCard: { borderWidth: 1.5, borderRadius: 14, padding: 10 },
-  teacherLabel: { fontSize: 10, fontWeight: '700', marginBottom: 1 },
   teacherName: { fontSize: 15, fontWeight: '800' },
   teacherWelcome: { fontSize: 12, lineHeight: 16, fontWeight: '600', marginTop: 3 },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

@@ -43,9 +43,9 @@ describe('Studio phone preview', () => {
   });
 
   it('shows the Home screen like the real Ellie, with the teacher card', () => {
-    const { getByText, getAllByText } = renderPreview(draft());
+    const { getByText, getAllByText, queryByText } = renderPreview(draft());
     expect(getByText('Welcome! 😊')).toBeTruthy();
-    expect(getByText('Your teacher')).toBeTruthy();
+    expect(queryByText('Your teacher')).toBeNull();
     expect(getByText('Mr Dupont')).toBeTruthy();
     expect(getByText('Revise a little every day!')).toBeTruthy();
     ['Grammar', 'Vocabulary', 'Chapters', 'Settings'].forEach((tile) => expect(getAllByText(tile).length).toBeGreaterThan(0));
@@ -54,7 +54,7 @@ describe('Studio phone preview', () => {
 
   it('leaves the teacher card out when there is no name and no message', () => {
     const { queryByText } = renderPreview(draft({ name: '  ', welcome: '' }));
-    expect(queryByText('Your teacher')).toBeNull();
+    expect(queryByText('Mr Dupont')).toBeNull();
   });
 
   it('lists the chosen and added lessons with their word counts on the Vocabulary screen', () => {

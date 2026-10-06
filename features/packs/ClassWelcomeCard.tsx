@@ -29,7 +29,6 @@ export default function ClassWelcomeCard() {
 
   return (
     <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.label, { color: colors.secondaryText }]}>Your teacher</Text>
       {!!settings.name.trim() && <Text style={[styles.name, { color: colors.text }]}>{settings.name}</Text>}
       {!!settings.welcome.trim() && <Text style={[styles.message, { color: colors.text }]}>{settings.welcome}</Text>}
     </View>
@@ -38,7 +37,6 @@ export default function ClassWelcomeCard() {
 
 const styles = StyleSheet.create({
   card: { marginHorizontal: 16, marginBottom: 12, borderRadius: 14, borderWidth: 1.5, padding: 14 },
-  label: { fontSize: 12, fontWeight: '700', marginBottom: 2 },
   name: { fontSize: 18, fontWeight: '800', marginBottom: 4 },
   message: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
 });

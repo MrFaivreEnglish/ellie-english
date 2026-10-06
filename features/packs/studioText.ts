@@ -116,7 +116,6 @@ const en = {
   statsNote: 'Counts how many times Ellie was opened each day on a device. No student is identified.',
 
   // Preview phone
-  yourTeacher: 'Your teacher',
   previewHeading: 'What students see',
   previewHome: 'Home',
   yourNameFallback: 'Your name',
@@ -388,7 +387,6 @@ const fr: Record<keyof typeof en, string> = {
   statsNone: 'Aucune ouverture pour l’instant. Elles apparaîtront ici dès que vos élèves utiliseront votre lien.',
   statsNote: 'Compte combien de fois Ellie est ouverte chaque jour sur un appareil. Aucun élève n’est identifié.',
 
-  yourTeacher: 'Votre enseignant',
   previewHeading: 'Ce que voient les élèves',
   previewHome: 'Accueil',
   yourNameFallback: 'Votre nom',
