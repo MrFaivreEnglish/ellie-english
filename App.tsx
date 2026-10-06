@@ -28,7 +28,8 @@ import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
 import SearchScreen from "./features/home/SearchScreen";
 import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
-import { applyEntryTeacherCode } from "./features/packs/packStorage";
+import { applyEntryTeacherCode, isTeacherLinkBlocked } from "./features/packs/packStorage";
+import UnavailableLinkScreen from "./features/packs/UnavailableLinkScreen";
 import { Asset } from 'expo-asset';
 import { applyAppChrome, applyImmersiveMode, bindImmersiveOnForeground } from './lib/immersive';
 import { primeSoundEffects } from './features/shared/soundEffects';
@@ -952,6 +953,9 @@ export default function App() {
       .catch(() => {})
       .finally(() => setEntryCodeApplied(true));
   }, []);
+
+  // A teacher link on a site where teacher features are off leads nowhere.
+  if (isTeacherLinkBlocked()) return <UnavailableLinkScreen />;
 
   if (!pixelFontLoaded || !entryCodeApplied) return null;
 

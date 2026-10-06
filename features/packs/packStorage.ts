@@ -96,6 +96,20 @@ const ENTRY_JOIN_TIMEOUT_MS = 4000;
 // A build with a baked-in code cannot leave it: the whole app is that teacher's Ellie.
 export const isTeacherCodeLocked = () => builtInTeacherCode.length > 0;
 
+// True when the web address carries a teacher parameter, whatever its value.
+export const urlHasTeacherParam = (): boolean => {
+  try {
+    const search = (globalThis as any).window?.location?.search;
+    return typeof search === 'string' && new URLSearchParams(search).has('teacher');
+  } catch {
+    return false;
+  }
+};
+
+// While teacher features are off, an address like …/?teacher=CODE must lead nowhere: the app shows a
+// plain "link not available" page instead of opening as if nothing had been asked.
+export const isTeacherLinkBlocked = (): boolean => !teacherFeaturesEnabled && urlHasTeacherParam();
+
 // A teacher's link (…/?teacher=CODE) on the web.
 export const readTeacherCodeFromUrl = (): string | null => {
   try {

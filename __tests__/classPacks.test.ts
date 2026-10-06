@@ -273,3 +273,49 @@ describe('teacher features switched off (the original Ellie)', () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
+
+describe('a teacher link on a site with teacher features off', () => {
+  const load = (enabled: boolean) => {
+    let storage!: any;
+    jest.isolateModules(() => {
+      jest.doMock('../lib/config', () => ({
+        teacherFeaturesEnabled: enabled,
+        builtInTeacherCode: '',
+        supabaseUrl: 'https://example.supabase.co',
+        supabaseAnonKey: 'anon-key',
+        studentAppUrl: 'https://example.github.io/ellie/',
+      }));
+      storage = require('../features/packs/packStorage');
+    });
+    jest.dontMock('../lib/config');
+    return storage;
+  };
+  const setSearch = (search: string | null) => {
+    if (search === null) delete (globalThis as any).window;
+    else (globalThis as any).window = { location: { search } };
+  };
+  afterEach(() => setSearch(null));
+
+  it('is blocked, whatever the code looks like', () => {
+    const storage = load(false);
+    ['?teacher=SNYN-77', '?teacher=', '?teacher', '?x=1&teacher=abc'].forEach((search) => {
+      setSearch(search);
+      expect(storage.isTeacherLinkBlocked()).toBe(true);
+    });
+  });
+
+  it('lets a normal address through', () => {
+    const storage = load(false);
+    ['', '?x=1', '?teachers=1'].forEach((search) => {
+      setSearch(search);
+      expect(storage.isTeacherLinkBlocked()).toBe(false);
+    });
+    setSearch(null);
+    expect(storage.isTeacherLinkBlocked()).toBe(false);
+  });
+
+  it('is never blocked on the test site, where teacher features are on', () => {
+    setSearch('?teacher=SNYN-77');
+    expect(load(true).isTeacherLinkBlocked()).toBe(false);
+  });
+});
