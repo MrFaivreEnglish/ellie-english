@@ -40,7 +40,9 @@ import { getLastLesson, type LastLessonEntry } from '../progress/lastLessonStora
 import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
 import { checkAndMarkFirstVisit } from './firstVisitStorage';
 import FirstVisitModal from './FirstVisitModal';
-import { grammarLessons } from '../../content/lessons/grammarRegistry';
+import { grammarCategories, grammarLessons } from '../../content/lessons/grammarRegistry';
+import { filterGrammarCategories, flattenGrammarLessons } from '../packs/packLibrary';
+import { getActiveLibraryVocabIds, getActivePackSettings } from '../packs/packStorage';
 import { vocabularyLessons } from '../../content/lessons/vocabularyRegistry';
 import { DESIGN_ACCENTS } from '../shared/uiPrimitives';
 import { freshSmallPillShadow } from '../shared/freshDirection';
@@ -164,9 +166,12 @@ export default function HomeScreen() {
   const [dismissedMilestone, setDismissedMilestone] = React.useState<number | null>(null);
   const [milestoneWords, setMilestoneWords] = React.useState<Word[]>([]);
   const seenLessonHighlights = useSeenLessonHighlights();
+  // A teacher's Ellie shows only some lessons: a tile's badge counts those only. null = all (original Ellie).
+  const [visibleVocabularyIds, setVisibleVocabularyIds] = React.useState<ReadonlySet<string> | null>(null);
+  const [visibleGrammarIds, setVisibleGrammarIds] = React.useState<ReadonlySet<string> | null>(null);
   const tileHighlights: Record<string, LessonHighlightKind | undefined> = {
-    Grammar: getSectionHighlightKind('grammar', seenLessonHighlights),
-    Vocabulary: getSectionHighlightKind('vocabulary', seenLessonHighlights),
+    Grammar: getSectionHighlightKind('grammar', seenLessonHighlights, Date.now(), visibleGrammarIds),
+    Vocabulary: getSectionHighlightKind('vocabulary', seenLessonHighlights, Date.now(), visibleVocabularyIds),
   };
   const localizedCategories = React.useMemo(() => [
     {
@@ -272,6 +277,22 @@ export default function HomeScreen() {
       }).catch(() => {});
       getCustomVocabularyLessons().then((lessons) => {
         if (active) setCustomVocabularyLessons(lessons);
+      }).catch(() => {});
+      getActiveLibraryVocabIds().then((ids) => {
+        if (active) setVisibleVocabularyIds(ids ? new Set(ids) : null);
+      }).catch(() => {});
+      getActivePackSettings().then((settings) => {
+        if (!active) return;
+        const nothingHidden = !settings || (settings.hiddenGrammarTopics.length === 0 && settings.hiddenGrammarLessons.length === 0);
+        setVisibleGrammarIds(
+          nothingHidden
+            ? null
+            : new Set(
+                flattenGrammarLessons(
+                  filterGrammarCategories(grammarCategories, settings!.hiddenGrammarTopics, settings!.hiddenGrammarLessons)
+                ).map((lesson: any) => String(lesson.id))
+              )
+        );
       }).catch(() => {});
       getDismissedMilestone().then((value) => {
         if (!active) return;

@@ -17,7 +17,12 @@ type SeenHighlights = Record<string, string>;
 const STORAGE_KEY = 'lessonHighlightsSeen:v1';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-let seen: SeenHighlights = {};
+// Until the stored list of seen lessons has been read, no badge is shown: showing them first and
+// taking them away a moment later made the badges flash on every launch.
+const NOT_LOADED: SeenHighlights = Object.freeze({});
+let seen: SeenHighlights = NOT_LOADED;
+// Lessons opened before the stored list finished loading; merged in when it does.
+let seenBeforeLoad: SeenHighlights = {};
 let loadStarted = false;
 const listeners = new Set<() => void>();
 
@@ -29,13 +34,17 @@ const ensureLoaded = () => {
   AsyncStorage.getItem(STORAGE_KEY)
     .then((raw) => {
       const parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === 'object') {
-        // Anything marked seen before the load finished wins over the stored copy.
-        seen = { ...parsed, ...seen };
-        emit();
-      }
+      return parsed && typeof parsed === 'object' ? (parsed as SeenHighlights) : {};
     })
-    .catch(() => {});
+    .catch(() => ({} as SeenHighlights))
+    .then((stored) => {
+      const hadNewMarks = Object.keys(seenBeforeLoad).length > 0;
+      // Anything marked seen before the load finished wins over the stored copy.
+      seen = { ...stored, ...seenBeforeLoad };
+      seenBeforeLoad = {};
+      emit();
+      if (hadNewMarks) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(seen)).catch(() => {});
+    });
 };
 
 const subscribe = (listener: () => void) => {
@@ -52,6 +61,16 @@ const isActive = (since: string, now: number) => {
 };
 
 const kindFor = (
+  section: LessonHighlightSection,
+  id: string,
+  seenMap: SeenHighlights,
+  now: number
+): LessonHighlightKind | undefined => {
+  if (seenMap === NOT_LOADED) return undefined;
+  return computeKind(section, id, seenMap, now);
+};
+
+const computeKind = (
   section: LessonHighlightSection,
   id: string,
   seenMap: SeenHighlights,
@@ -78,20 +97,35 @@ export const getLessonHighlightKind = (
 };
 
 // The badge a whole section (a tab, a home tile) should show: "new" beats "updated".
+// visibleIds: the lessons this Ellie shows (a teacher's version has only some of them). A tile must not
+// say "New" because of a lesson the student cannot open. null = every lesson (the original Ellie).
 export const getSectionHighlightKind = (
   section: LessonHighlightSection,
   seenMap: SeenHighlights = seen,
-  now = Date.now()
+  now = Date.now(),
+  visibleIds: ReadonlySet<string> | null = null
 ): LessonHighlightKind | undefined => {
-  const kinds = Object.keys(lessonHighlights[section] ?? {}).map((id) => kindFor(section, id, seenMap, now));
+  const kinds = Object.keys(lessonHighlights[section] ?? {})
+    .filter((id) => !visibleIds || visibleIds.has(id))
+    .map((id) => kindFor(section, id, seenMap, now));
   return kinds.includes('new') ? 'new' : kinds.includes('updated') ? 'updated' : undefined;
 };
 
 export const markLessonHighlightSeen = (section: LessonHighlightSection, lesson: HighlightableLesson) => {
   ensureLoaded();
-  if (!getLessonHighlightKind(section, lesson)) return;
+  if (!lesson || lesson.isCustom || lesson.id == null) return;
+  const key = `${section}:${String(lesson.id)}`;
+  const today = new Date().toISOString().slice(0, 10);
 
-  seen = { ...seen, [`${section}:${String(lesson!.id)}`]: new Date().toISOString().slice(0, 10) };
+  if (seen === NOT_LOADED) {
+    // The stored list is still loading: keep the mark, it is merged and saved when the load ends.
+    if (!computeKind(section, String(lesson.id), seenBeforeLoad, Date.now())) return;
+    seenBeforeLoad = { ...seenBeforeLoad, [key]: today };
+    return;
+  }
+
+  if (!computeKind(section, String(lesson.id), seen, Date.now())) return;
+  seen = { ...seen, [key]: today };
   emit();
   AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(seen)).catch(() => {
     // Not critical: the badge just shows again next launch.

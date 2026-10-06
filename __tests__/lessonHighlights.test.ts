@@ -49,11 +49,22 @@ describe('lesson highlights', () => {
     expect(getSectionHighlightKind('grammar', { 'grammar:1': '2026-09-02' }, since + DAY)).toBeUndefined();
   });
 
-  it('marks a lesson seen for that section only', () => {
+  it('marks a lesson seen for that section only', async () => {
     jest.useFakeTimers().setSystemTime(since + DAY);
     markLessonHighlightSeen('vocabulary', { id: '1' });
+    // The stored list of seen lessons loads first; badges and marks are applied once it has.
+    for (let i = 0; i < 6; i += 1) await Promise.resolve();
     expect(getLessonHighlightKind('vocabulary', { id: '1' })).toBeUndefined();
     expect(getLessonHighlightKind('grammar', { id: '1' })).toBe('updated');
     jest.useRealTimers();
+  });
+
+  it('only counts the lessons this Ellie shows when badging a section', () => {
+    // Vocabulary lesson 1 is "new", lesson 2 is "updated"; a teacher's Ellie that has only lesson 2:
+    expect(getSectionHighlightKind('vocabulary', {}, since + DAY, new Set(['2']))).toBe('updated');
+    // ...and one that has neither shows no badge on the tile.
+    expect(getSectionHighlightKind('vocabulary', {}, since + DAY, new Set(['99']))).toBeUndefined();
+    // null means every lesson (the original Ellie).
+    expect(getSectionHighlightKind('vocabulary', {}, since + DAY, null)).toBe('new');
   });
 });
