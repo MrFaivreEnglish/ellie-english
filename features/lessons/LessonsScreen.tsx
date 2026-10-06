@@ -640,6 +640,7 @@ export default function LessonsScreen() {
                         <Text style={[styles.chapterCardTitle, { color: colors.text }]} numberOfLines={2}>
                           {chapter.title}
                         </Text>
+                        {(!!primaryAppLink || !!chapterUrl.trim()) && (
                         <TouchableOpacity
                           style={[
                             styles.openChapterPill,
@@ -655,6 +656,7 @@ export default function LessonsScreen() {
                             {primaryAppLink ? 'Open chapter' : 'Open chapter ↗'}
                           </Text>
                         </TouchableOpacity>
+                        )}
                       </View>
 
                       <View style={[styles.chapterDivider, { backgroundColor: colors.border }]} />

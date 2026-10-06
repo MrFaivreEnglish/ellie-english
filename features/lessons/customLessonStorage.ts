@@ -20,6 +20,8 @@ export type CustomVocabularyLesson = {
   imageUrl?: string;
   // Small picture for the lesson card; imageUrl is the lesson image shown inside the lesson.
   thumbnailUrl?: string;
+  // The name on the credit badge of the lesson's picture (a teacher's name). Empty = no badge.
+  creditName?: string;
   category?: string;
   flashcards: Word[];
   isCustom: true;
@@ -49,6 +51,7 @@ const normalizeLesson = (value: any): CustomVocabularyLesson | null => {
     description: typeof value.description === 'string' ? value.description : '',
     imageUrl: typeof value.imageUrl === 'string' ? value.imageUrl : '',
     thumbnailUrl: typeof value.thumbnailUrl === 'string' ? value.thumbnailUrl : '',
+    ...(typeof value.creditName === 'string' ? { creditName: value.creditName } : {}),
     category: typeof value.category === 'string' ? value.category : 'Custom',
     flashcards,
     isCustom: true,

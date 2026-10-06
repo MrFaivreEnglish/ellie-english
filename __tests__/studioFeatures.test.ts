@@ -42,6 +42,8 @@ import {
 const draft = (patch: Partial<PackDraft> = {}): PackDraft => ({
   name: 'Mr Dupont',
   welcome: '',
+  showCredit: true,
+  creditName: '',
   libraryIds: ['47'],
   lessons: [],
   chapters: [],
@@ -107,7 +109,7 @@ describe('checks before publishing', () => {
   it('notices a chapter that opens a lesson the Ellie no longer has', () => {
     const opens = (lessonId: string): TeacherChapter => ({
       ...chapter('c1', '6B', 'Unit 1'),
-      appLink: { target: 'vocabulary', lessonTitle: 'L', lessonId },
+      appLinks: [{ target: 'vocabulary', lessonTitle: 'L', lessonId }],
     });
     expect(preflightWarnings(draft({ chapters: [opens('999')] }))).toEqual([{ kind: 'broken', titles: ['Unit 1'] }]);
     expect(preflightWarnings(draft({ chapters: [opens('47')] }))).toEqual([]);
@@ -491,7 +493,8 @@ describe('editing the original Ellie', () => {
       categoryIcon: '❤️',
       categoryColor: '#ee9cb0',
       position: 4,
-      appLink: { target: 'grammar', lessonTitle: 'Le verbe BE' },
+      // The older single link is read as a list of one.
+      appLinks: [{ target: 'grammar', lessonTitle: 'Le verbe BE' }],
     });
 
     respond({ version: 8, publishedAt: 'now' });
@@ -507,15 +510,134 @@ describe('editing the original Ellie', () => {
       imageUrl: 'https://x.y/i.webp',
       createdAt: '2026-01-01T00:00:00Z',
     });
-    expect(sent.customChapters[0]).toMatchObject({ categoryIcon: '❤️', categoryColor: '#ee9cb0', position: 4, appLink: { target: 'grammar' } });
+    expect(sent.customChapters[0]).toMatchObject({ categoryIcon: '❤️', categoryColor: '#ee9cb0', position: 4, appLinks: [{ target: 'grammar' }] });
+    expect(sent.customChapters[0].appLink).toBeUndefined();
   });
 
   it('does not flag a chapter that opens a grammar lesson as broken', () => {
     const warnings = preflightWarnings(
       draft({ libraryIds: [], lessons: [{ id: 'a', title: 'T', category: 'x', flashcards: [], thumbnailUrl: 'https://x.y/t.webp' }], chapters: [
-        { id: 'c', categoryTitle: '6e', title: 'G', url: '', appLink: { target: 'grammar', lessonTitle: 'Le verbe BE' } },
+        { id: 'c', categoryTitle: '6e', title: 'G', url: '', appLinks: [{ target: 'grammar', lessonTitle: 'Le verbe BE' }] },
       ] })
     );
     expect(warnings).toEqual([]);
+  });
+});
+
+describe('chapters with several linked lessons', () => {
+  const calls: any[] = [];
+  const respond = (body: unknown) => {
+    (globalThis as any).fetch = jest.fn((_url: string, init: any) => {
+      calls.push(init?.body ? JSON.parse(init.body) : null);
+      return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(body) });
+    });
+  };
+
+  it('reads a list of linked lessons, and an older single link as a list of one', async () => {
+    const { fetchTeacherSpace: fetchSpace } = require('../features/packs/teacherPackApi');
+    respond({
+      isTeacher: true,
+      packs: [{
+        code: 'A', name: 'n', version: 2, publishedAt: 'x',
+        payload: {
+          customChapters: [
+            { id: 'c1', categoryTitle: '6B', title: 'New', url: 'https://x.y', appLinks: [
+              { target: 'vocabulary', lessonTitle: 'Colours', lessonId: '47' },
+              { target: 'grammar', lessonTitle: 'Le verbe BE', lessonId: '43' },
+              { target: 'nonsense', lessonTitle: 'x' },
+            ] },
+            { id: 'c2', categoryTitle: '6B', title: 'Old', url: '', appLink: { target: 'vocabulary', lessonTitle: 'Colours', lessonId: '47' } },
+          ],
+        },
+      }],
+    });
+    const space = await fetchSpace();
+    expect(space.packs[0].chapters[0].appLinks).toEqual([
+      { target: 'vocabulary', lessonTitle: 'Colours', lessonId: '47' },
+      { target: 'grammar', lessonTitle: 'Le verbe BE', lessonId: '43' },
+    ]);
+    expect(space.packs[0].chapters[1].appLinks).toEqual([{ target: 'vocabulary', lessonTitle: 'Colours', lessonId: '47' }]);
+    expect(space.packs[0].chapters[1]).not.toHaveProperty('appLink');
+  });
+
+  it('shows the lesson links of a chapter on the student chapter card, next to its web page', () => {
+    const { mergeCustomChapters } = require('../features/lessons/chapterContent');
+    const { normalizeCustomChapter } = require('../features/lessons/customChapterStorage');
+    const chapter = normalizeCustomChapter({
+      id: 'c1', categoryTitle: '6B', title: 'Unit 1', url: 'https://digipad.app/p/1',
+      appLinks: [
+        { target: 'vocabulary', lessonTitle: 'Colours', lessonId: '47' },
+        { target: 'grammar', lessonTitle: 'Le verbe BE', lessonId: '43' },
+        { target: 'vocabulary', lessonTitle: 'Colours', lessonId: '47' },
+      ],
+    });
+    expect(chapter.appLinks).toHaveLength(2);
+    const [category] = mergeCustomChapters([], [chapter]);
+    const lesson = category.lessons[0];
+    expect(lesson.url).toBe('https://digipad.app/p/1');
+    expect(lesson.liveAppLink).toBeUndefined();
+    expect(lesson.appLinks).toEqual([
+      { label: 'Colours', target: 'vocabulary', lessonTitle: 'Colours', lessonId: '47' },
+      { label: 'Le verbe BE', target: 'grammar', lessonTitle: 'Le verbe BE', lessonId: '43' },
+    ]);
+  });
+
+  it('still understands chapters saved with a single link', () => {
+    const { mergeCustomChapters } = require('../features/lessons/chapterContent');
+    const { normalizeCustomChapter } = require('../features/lessons/customChapterStorage');
+    const chapter = normalizeCustomChapter({
+      id: 'c1', categoryTitle: '6e', title: 'Old', url: '', appLink: { target: 'grammar', lessonTitle: 'Le verbe BE' },
+    });
+    const [category] = mergeCustomChapters([], [chapter]);
+    expect(category.lessons[0].liveAppLink).toMatchObject({ target: 'grammar', lessonTitle: 'Le verbe BE' });
+    expect(category.lessons[0].appLinks).toBeUndefined();
+  });
+
+  it('drops a chapter with neither a web page nor a lesson', () => {
+    const { normalizeCustomChapter } = require('../features/lessons/customChapterStorage');
+    expect(normalizeCustomChapter({ id: 'c', categoryTitle: '6B', title: 'Empty', url: '' })).toBeNull();
+    expect(normalizeCustomChapter({ id: 'c', categoryTitle: '6B', title: 'Only lessons', url: '', appLinks: [{ target: 'grammar', lessonTitle: 'x' }] })).not.toBeNull();
+  });
+});
+
+describe('credit badge on a teacher’s own lessons', () => {
+  const { getLessonCredit } = require('../features/vocabulary/lessonCredit');
+
+  it('keeps Mr Faivre’s badge on lessons that carry no credit', () => {
+    expect(getLessonCredit({ title: 'Colours' })).toEqual({ show: true, label: undefined });
+    expect(getLessonCredit(null)).toEqual({ show: true, label: undefined });
+  });
+
+  it('shows the teacher’s name on the teacher’s lessons', () => {
+    expect(getLessonCredit({ creditName: ' Mrs Martin ' })).toEqual({ show: true, label: 'Mrs Martin' });
+  });
+
+  it('hides the badge when the teacher turned it off', () => {
+    expect(getLessonCredit({ creditName: '' })).toEqual({ show: false, label: undefined });
+    expect(getLessonCredit({ creditName: '   ' })).toEqual({ show: false, label: undefined });
+  });
+
+  it('is sent with the pack and read back, on by default for older packs', async () => {
+    const calls: any[] = [];
+    (globalThis as any).fetch = jest.fn((_url: string, init: any) => {
+      calls.push(init?.body ? JSON.parse(init.body) : null);
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ isTeacher: true, packs: [{ code: 'A', name: 'n', version: 1, publishedAt: '', payload: {} }, { code: 'B', name: 'm', version: 1, publishedAt: '', payload: { settings: { showCredit: false, creditName: 'Mrs M' } } }] }),
+      });
+    });
+    const { fetchTeacherSpace: fetchSpace, publishTeacherPack: publish } = require('../features/packs/teacherPackApi');
+    const space = await fetchSpace();
+    expect(space.packs[0]).toMatchObject({ showCredit: true, creditName: '' });
+    expect(space.packs[1]).toMatchObject({ showCredit: false, creditName: 'Mrs M' });
+    await publish({ ...draft({ showCredit: false, creditName: 'Mrs M' }), code: 'A' });
+    expect(calls[calls.length - 1]).toMatchObject({ showCredit: false, creditName: 'Mrs M' });
+  });
+
+  it('counts a changed credit as an unpublished change', () => {
+    const { sameContent: same } = require('../features/packs/teacherPackLogic');
+    expect(same(draft(), draft({ showCredit: false }))).toBe(false);
+    expect(same(draft(), draft({ creditName: 'Mrs M' }))).toBe(false);
   });
 });

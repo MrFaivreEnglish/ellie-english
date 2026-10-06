@@ -9,13 +9,15 @@ type Props = NativeStackScreenProps<RootStackParamList, 'FullImageModal'>;
 
 export default function FullImageScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { source, uri } = route.params || {};
+  const { source, uri, creditLabel, showCredit } = route.params || {};
 
   const content = (
     <View style={styles.container}>
       <PinchZoomImage
         source={source}
         uri={uri}
+        {...(creditLabel ? { creditLabel } : {})}
+        {...(showCredit === false ? { showCredit: false } : {})}
         onClose={() => navigation.goBack()}
         speedPreset="fast"
         doubleTapZoom={2.5}

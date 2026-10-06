@@ -17,9 +17,10 @@ export type TeacherChapter = {
   categoryTitle: string;
   title: string;
   url: string;
-  // Optional lesson opened from the chapter: a vocabulary lesson (library or own). Chapters of
-  // the original Ellie may also open a grammar lesson, which Studio keeps as it is.
-  appLink?: { target: 'vocabulary' | 'grammar'; lessonTitle: string; lessonId?: string };
+  // The lessons from the app to revise with the chapter: vocabulary (library or own) and grammar.
+  // They fill the Vocabulary and Grammar columns of the chapter card; the url above is the web
+  // page (for example a Digipad) the chapter's main button opens.
+  appLinks?: Array<{ target: 'vocabulary' | 'grammar'; lessonTitle: string; lessonId?: string }>;
   // Kept from the original Ellie so editing a chapter never changes its level's look.
   categoryIcon?: string;
   categoryColor?: string;
@@ -32,6 +33,10 @@ export type TeacherChapter = {
 export type PackDraft = {
   name: string;
   welcome: string;
+  // The badge on the pictures of the teacher's own lessons: on by default, with this name
+  // (empty = the teacher's own name). Mr Faivre's library lessons keep his badge.
+  showCredit: boolean;
+  creditName: string;
   libraryIds: string[];
   lessons: TeacherLesson[];
   chapters: TeacherChapter[];
@@ -177,6 +182,8 @@ const sorted = (values: string[]) => [...values].sort();
 export const sameContent = (a: PackDraft, b: PackDraft) =>
   a.name === b.name &&
   a.welcome === b.welcome &&
+  a.showCredit === b.showCredit &&
+  a.creditName === b.creditName &&
   JSON.stringify(sorted(a.libraryIds)) === JSON.stringify(sorted(b.libraryIds)) &&
   JSON.stringify(sorted(a.hiddenGrammarTopics)) === JSON.stringify(sorted(b.hiddenGrammarTopics)) &&
   JSON.stringify(a.lessons) === JSON.stringify(b.lessons) &&

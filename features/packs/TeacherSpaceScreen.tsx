@@ -49,11 +49,22 @@ const RULE_KEYS: StudioKey[] = ['rule1', 'rule2', 'rule3', 'rule4', 'rule5'];
 // The original Ellie's drafts are saved under this key instead of a teacher code.
 const LIVE_DRAFT_KEY = 'LIVE';
 
-const emptyDraft: Draft = { name: '', welcome: '', libraryIds: [], lessons: [], chapters: [], hiddenGrammarTopics: [] };
+const emptyDraft: Draft = {
+  name: '',
+  welcome: '',
+  showCredit: true,
+  creditName: '',
+  libraryIds: [],
+  lessons: [],
+  chapters: [],
+  hiddenGrammarTopics: [],
+};
 
 const toDraft = (pack: TeacherPack): Draft => ({
   name: pack.name,
   welcome: pack.welcome,
+  showCredit: pack.showCredit,
+  creditName: pack.creditName,
   libraryIds: pack.libraryIds,
   lessons: pack.lessons,
   chapters: pack.chapters,

@@ -10,7 +10,7 @@ export type RootStackParamList = {
   Account: { openAvatarPicker?: boolean } | undefined;
   MyWords: undefined;
   Search: undefined;
-  FullImageModal: { source?: ImageSourcePropType; uri?: string };
+  FullImageModal: { source?: ImageSourcePropType; uri?: string; creditLabel?: string; showCredit?: boolean };
   MainTabs: NavigatorScreenParams<TabParamList> | undefined;
   AdminLessonPreview: undefined;
 };

@@ -12,11 +12,40 @@ export type CustomChapter = {
   categoryColor: string;
   title: string;
   url: string;
+  // The single link the first version of the admin tools wrote; kept for old content.
   appLink?: ChapterAppLinkTarget;
+  // Vocabulary and grammar lessons from the app to revise with the chapter (shown in the
+  // Vocabulary and Grammar columns of the chapter card, like the built-in chapters).
+  appLinks?: ChapterAppLinkTarget[];
   position: number;
   isCustom: true;
   createdAt: string;
   updatedAt: string;
+};
+
+const MAX_CHAPTER_APP_LINKS = 12;
+
+const parseAppLink = (raw: any): ChapterAppLinkTarget | null => {
+  const target = raw?.target === 'grammar' || raw?.target === 'vocabulary' ? raw.target : null;
+  const lessonTitle = String(raw?.lessonTitle ?? '').trim();
+  const lessonId = String(raw?.lessonId ?? '').trim();
+  if (!target || (!lessonId && !lessonTitle)) return null;
+  return { target, lessonTitle, ...(lessonId ? { lessonId } : {}) };
+};
+
+const parseAppLinks = (raw: any): ChapterAppLinkTarget[] => {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const links: ChapterAppLinkTarget[] = [];
+  raw.forEach((item) => {
+    const link = parseAppLink(item);
+    if (!link) return;
+    const key = `${link.target}:${link.lessonId ?? link.lessonTitle.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    links.push(link);
+  });
+  return links.slice(0, MAX_CHAPTER_APP_LINKS);
 };
 
 export const normalizeCustomChapter = (value: any): CustomChapter | null => {
@@ -26,21 +55,10 @@ export const normalizeCustomChapter = (value: any): CustomChapter | null => {
   const categoryTitle = String(value.categoryTitle ?? '').trim();
   const title = String(value.title ?? '').trim();
   const url = String(value.url ?? '').trim();
-  const rawAppLink = value.appLink;
-  const appLinkTarget = rawAppLink?.target === 'grammar' || rawAppLink?.target === 'vocabulary'
-    ? rawAppLink.target
-    : null;
-  const appLinkLessonTitle = String(rawAppLink?.lessonTitle ?? '').trim();
-  const appLinkLessonId = String(rawAppLink?.lessonId ?? '').trim();
-  const appLink = appLinkTarget && (appLinkLessonId || appLinkLessonTitle)
-    ? {
-        target: appLinkTarget,
-        lessonTitle: appLinkLessonTitle,
-        ...(appLinkLessonId ? { lessonId: appLinkLessonId } : {}),
-      }
-    : undefined;
+  const appLink = parseAppLink(value.appLink) ?? undefined;
+  const appLinks = parseAppLinks(value.appLinks);
 
-  if (!id || !categoryTitle || !title || (!url && !appLink)) return null;
+  if (!id || !categoryTitle || !title || (!url && !appLink && appLinks.length === 0)) return null;
 
   const now = new Date().toISOString();
   const position = Number(value.position);
@@ -53,6 +71,7 @@ export const normalizeCustomChapter = (value: any): CustomChapter | null => {
     title,
     url,
     ...(appLink ? { appLink } : {}),
+    ...(appLinks.length ? { appLinks } : {}),
     position: Number.isFinite(position) ? Math.max(0, Math.floor(position)) : 0,
     isCustom: true,
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : now,

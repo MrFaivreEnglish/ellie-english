@@ -26,6 +26,8 @@ import type { PackDraft } from '../features/packs/teacherPackLogic';
 const draft = (patch: Partial<PackDraft> = {}): PackDraft => ({
   name: 'A',
   welcome: '',
+  showCredit: true,
+  creditName: '',
   libraryIds: [],
   lessons: [],
   chapters: [],
@@ -149,7 +151,7 @@ describe('teacher pack api', () => {
       ...draft({
         name: '6B', welcome: 'Hello 6B', libraryIds: ['47'], hiddenGrammarTopics: ['Futur'],
         lessons: [{ id: 'pack-1', title: 'Veg', category: 'Class lessons', flashcards: [{ english: 'pea', french: 'pois' }] }],
-        chapters: [{ id: 'chapter-1', categoryTitle: '6B', title: 'Unit 1', url: 'https://x.y', appLink: { target: 'vocabulary', lessonTitle: 'Veg', lessonId: 'pack-1' } }],
+        chapters: [{ id: 'chapter-1', categoryTitle: '6B', title: 'Unit 1', url: 'https://x.y', appLinks: [{ target: 'vocabulary', lessonTitle: 'Veg', lessonId: 'pack-1' }, { target: 'grammar', lessonTitle: 'Le verbe BE', lessonId: '43' }] }],
       }),
       code: 'ABCD-23',
     });
@@ -157,7 +159,7 @@ describe('teacher pack api', () => {
     expect(body).toMatchObject({ action: 'publish', code: 'ABCD-23', name: '6B', libraryVocabIds: ['47'] });
     expect(body.customVocabularyLessons[0].flashcards).toEqual([{ english: 'pea', french: 'pois' }]);
     expect(body).toMatchObject({ welcome: 'Hello 6B', hiddenGrammarTopics: ['Futur'] });
-    expect(body.customChapters[0]).toMatchObject({ id: 'chapter-1', appLink: { lessonId: 'pack-1' } });
+    expect(body.customChapters[0]).toMatchObject({ id: 'chapter-1', appLinks: [{ lessonId: 'pack-1' }, { target: 'grammar', lessonId: '43' }] });
     expect(result).toEqual({ version: 2, publishedAt: 'now' });
   });
 

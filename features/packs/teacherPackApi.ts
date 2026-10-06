@@ -71,9 +71,20 @@ const parseLesson = (lesson: any): TeacherLesson => ({
   createdAt: typeof lesson.createdAt === 'string' ? lesson.createdAt : undefined,
 });
 
+const parseLink = (link: any) =>
+  (link?.target === 'vocabulary' || link?.target === 'grammar') && (link.lessonId || link.lessonTitle)
+    ? {
+        target: link.target as 'vocabulary' | 'grammar',
+        lessonTitle: String(link.lessonTitle ?? ''),
+        ...(link.lessonId ? { lessonId: String(link.lessonId) } : {}),
+      }
+    : null;
+
 const parseChapter = (chapter: any): TeacherChapter => {
-  const link = chapter?.appLink;
-  const hasLink = (link?.target === 'vocabulary' || link?.target === 'grammar') && (link.lessonId || link.lessonTitle);
+  // Content from before chapters had several links has one: it becomes a list of one.
+  const parsed = Array.isArray(chapter?.appLinks) ? chapter.appLinks.map(parseLink).filter(Boolean) : [];
+  const single = parseLink(chapter?.appLink);
+  const appLinks = parsed.length ? parsed : single ? [single] : [];
   return {
     id: String(chapter.id),
     categoryTitle: String(chapter.categoryTitle ?? ''),
@@ -82,15 +93,7 @@ const parseChapter = (chapter: any): TeacherChapter => {
     ...(typeof chapter.categoryIcon === 'string' && chapter.categoryIcon ? { categoryIcon: chapter.categoryIcon } : {}),
     ...(typeof chapter.categoryColor === 'string' && chapter.categoryColor ? { categoryColor: chapter.categoryColor } : {}),
     ...(Number(chapter.position) > 0 ? { position: Number(chapter.position) } : {}),
-    ...(hasLink
-      ? {
-          appLink: {
-            target: link.target as 'vocabulary' | 'grammar',
-            lessonTitle: String(link.lessonTitle ?? ''),
-            ...(link.lessonId ? { lessonId: String(link.lessonId) } : {}),
-          },
-        }
-      : {}),
+    ...(appLinks.length ? { appLinks } : {}),
     createdAt: typeof chapter.createdAt === 'string' ? chapter.createdAt : undefined,
   };
 };
@@ -117,6 +120,9 @@ const toTeacherPack = (raw: any): TeacherPack => ({
   lessons: Array.isArray(raw?.payload?.customVocabularyLessons) ? raw.payload.customVocabularyLessons.map(parseLesson) : [],
   chapters: Array.isArray(raw?.payload?.customChapters) ? raw.payload.customChapters.map(parseChapter) : [],
   welcome: typeof raw?.payload?.settings?.welcome === 'string' ? raw.payload.settings.welcome : '',
+  // Packs published before the credit option existed show the teacher's name, as the new default does.
+  showCredit: raw?.payload?.settings?.showCredit !== false,
+  creditName: typeof raw?.payload?.settings?.creditName === 'string' ? raw.payload.settings.creditName : '',
   hiddenGrammarTopics: Array.isArray(raw?.payload?.settings?.hiddenGrammarTopics)
     ? raw.payload.settings.hiddenGrammarTopics.filter((topic: unknown): topic is string => typeof topic === 'string')
     : [],
@@ -209,6 +215,8 @@ export const publishTeacherPack = async (
       code: pack.code,
       name: pack.name,
       welcome: pack.welcome,
+      showCredit: pack.showCredit,
+      creditName: pack.creditName,
       hiddenGrammarTopics: pack.hiddenGrammarTopics,
       customChapters: pack.chapters,
       libraryVocabIds: pack.libraryIds,

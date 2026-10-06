@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 export const styles = StyleSheet.create({
   root: { flex: 1 },
@@ -91,12 +91,14 @@ export const styles = StyleSheet.create({
   categoryTitle: { fontSize: 20, fontWeight: '800' },
   countPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   countPillText: { fontSize: 12, fontWeight: '800' },
-  lessonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
-  lessonCard: { flexGrow: 1, flexBasis: 200, minWidth: 180, maxWidth: 300, borderRadius: 16, overflow: 'hidden' },
-  lessonThumb: { height: 130, alignItems: 'center', justifyContent: 'center' },
-  lessonBadge: { position: 'absolute', top: 10, right: 10, width: 28, height: 28, borderRadius: 14, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  lessonBody: { padding: 12, gap: 3 },
-  lessonMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 },
+  lessonGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  // Compact cards: a small picture, the title, the word count. The description is in the preview.
+  lessonCard: { flexGrow: 1, flexBasis: 150, minWidth: 140, maxWidth: 200, borderRadius: 12, overflow: 'hidden' },
+  lessonThumb: { height: 80, alignItems: 'center', justifyContent: 'center' },
+  lessonBadge: { position: 'absolute', top: 6, right: 6, width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  lessonBody: { paddingHorizontal: 10, paddingTop: 8, paddingBottom: 4, gap: 2 },
+  lessonMetaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  moreToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, alignSelf: 'flex-start' },
   lessonMeta: { fontSize: 12, fontWeight: '700' },
   lessonRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderWidth: 1.5, borderRadius: 12, padding: 12, flexGrow: 1, flexBasis: 260, minHeight: 44 },
   lessonText: { flex: 1 },
@@ -117,6 +119,9 @@ export const styles = StyleSheet.create({
   slotSheet: { height: 190 },
   ownRow: { flexDirection: 'row', alignItems: 'center', gap: 8, borderTopWidth: 1, paddingTop: 10, flexWrap: 'wrap' },
   ownThumb: { width: 44, height: 44, borderRadius: 10, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  pickerRow: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 10, paddingHorizontal: 10, minHeight: 40 },
+  miniChip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  miniChipText: { fontSize: 11, fontWeight: '700' },
   groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
 
   // Publish bar
@@ -125,7 +130,15 @@ export const styles = StyleSheet.create({
   publishButton: { minHeight: 48 },
 
   // Phone preview
-  preview: { alignItems: 'center', gap: 10, width: '100%', maxWidth: 320, alignSelf: 'center' },
+  // Stays in view while the page scrolls (web).
+  preview: {
+    alignItems: 'center',
+    gap: 10,
+    width: '100%',
+    maxWidth: 320,
+    alignSelf: 'center',
+    ...(Platform.OS === 'web' ? ({ position: 'sticky', top: 16 } as object) : {}),
+  },
   phone: { width: 290, minHeight: 520, borderWidth: 8, borderColor: '#1B2430', borderRadius: 34, overflow: 'hidden' },
   phoneHeader: { paddingHorizontal: 18, paddingTop: 20, paddingBottom: 14 },
   phoneBrand: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },

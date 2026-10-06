@@ -263,24 +263,21 @@ export function LessonCard({
           {source ? (
             <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
-            <MaterialIcons name="style" size={40} color={colors.secondaryText} />
+            <MaterialIcons name="style" size={28} color={colors.secondaryText} />
           )}
           <View style={[styles.lessonBadge, { backgroundColor: checked ? accent : 'rgba(255,255,255,0.94)', borderColor: checked ? accent : '#9AA3B0' }]}>
             {checked && <MaterialIcons name="check" size={18} color="#FFFFFF" />}
           </View>
         </View>
         <View style={styles.lessonBody}>
-          <Text numberOfLines={1} style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
-          {!!lesson.description && (
-            <Text numberOfLines={2} style={[styles.lessonDesc, { color: colors.secondaryText }]}>{lesson.description}</Text>
-          )}
+          <Text numberOfLines={1} style={[styles.lessonTitle, { color: colors.text, fontSize: 14 }]}>{lesson.title}</Text>
         </View>
       </Pressable>
       <View style={[styles.lessonBody, styles.lessonMetaRow, { paddingTop: 0 }]}>
         <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('words', { count: words })}</Text>
         <Pressable
           onPress={onPreview}
-          style={[styles.smallButton, { borderColor: colors.border, minHeight: 34 }]}
+          style={[styles.smallButton, { borderColor: colors.border, minHeight: 30, paddingHorizontal: 8 }]}
           accessibilityRole="button"
           accessibilityLabel={`${t('preview')}: ${lesson.title}`}
         >
@@ -350,52 +347,215 @@ export function LessonPreviewModal({
   );
 }
 
-type PreviewLesson = { title: string; thumb?: any };
+type PreviewScreen = 'home' | 'vocab' | 'chapters';
+type PreviewLesson = { title: string; thumb?: any; words: number; description: string };
 
-// What a student sees after joining: the teacher's name and welcome message, then their lessons.
+// The colours of the real Ellie's four home tiles.
+const TILES = [
+  { key: 'grammar', label: 'Grammar', hint: 'Sharpen your grammar skills', color: '#4BA3F2', icon: 'edit' },
+  { key: 'vocab', label: 'Vocabulary', hint: 'Build your word bank', color: '#35C9B1', icon: 'style' },
+  { key: 'chapters', label: 'Chapters', hint: 'Everything from class', color: '#A894E8', icon: 'menu-book' },
+  { key: 'settings', label: 'Settings', hint: 'Make Ellie yours', color: '#9BA9B8', icon: 'settings' },
+] as const;
+
+const TABS = [
+  { key: 'grammar', label: 'Grammar', icon: 'edit' },
+  { key: 'vocab', label: 'Vocab', icon: 'style' },
+  { key: 'chapters', label: 'Chapters', icon: 'menu-book' },
+  { key: 'settings', label: 'Settings', icon: 'settings' },
+] as const;
+
+// What a student sees after joining, drawn like the real app: the Home tiles, the Vocabulary list
+// and the Chapters list. The labels are the student app's own (English), not Studio's.
 export function PhonePreview({ draft, accent }: { draft: PackDraft; accent: string }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
   const tones = useStudioTones();
-  const picked = useMemo<PreviewLesson[]>(() => {
+  const [screen, setScreen] = useState<PreviewScreen>('home');
+
+  const lessons = useMemo<PreviewLesson[]>(() => {
     const library = vocabularyCategories
       .flatMap((category) => category.lessons)
       .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
-      .map((lesson: any) => ({ title: String(lesson.title), thumb: getLessonThumbnailSource(lesson) }));
-    return [...library, ...draft.lessons.map((lesson) => ({ title: lesson.title, thumb: getLessonThumbnailSource(lesson) }))];
+      .map((lesson: any) => ({
+        title: String(lesson.title),
+        thumb: getLessonThumbnailSource(lesson),
+        words: countLessonWords(lesson),
+        description: String(lesson.description ?? ''),
+      }));
+    const own = draft.lessons.map((lesson) => ({
+      title: lesson.title,
+      thumb: getLessonThumbnailSource(lesson),
+      words: lesson.flashcards.length,
+      description: lesson.description ?? '',
+    }));
+    return [...library, ...own];
   }, [draft.libraryIds, draft.lessons]);
-  const shown = picked.slice(0, 5);
-  const grammarOn = GRAMMAR_TOPIC_COUNT - draft.hiddenGrammarTopics.length;
+
+  const levels = useMemo(() => {
+    const groups = new Map<string, { title: string; color: string; icon: string; count: number }>();
+    draft.chapters.forEach((chapter) => {
+      const group = groups.get(chapter.categoryTitle) ?? {
+        title: chapter.categoryTitle,
+        color: chapter.categoryColor || '#1671B6',
+        icon: chapter.categoryIcon || '📚',
+        count: 0,
+      };
+      group.count += 1;
+      groups.set(chapter.categoryTitle, group);
+    });
+    return [...groups.values()];
+  }, [draft.chapters]);
+
+  const name = draft.name.trim();
+  const welcome = draft.welcome.trim();
+  const tabs: Array<{ id: PreviewScreen; label: string }> = [
+    { id: 'home', label: t('previewHome') },
+    { id: 'vocab', label: t('vocabularyHeading') },
+    { id: 'chapters', label: t('navChapters') },
+  ];
+  const activeTab = screen === 'vocab' ? 'vocab' : screen === 'chapters' ? 'chapters' : '';
 
   return (
     <View style={styles.preview}>
       <Text style={[styles.label, { color: colors.secondaryText, alignSelf: 'flex-start' }]}>{t('previewHeading')}</Text>
-      <View style={[styles.phone, { backgroundColor: colors.card, borderColor: tones.phoneFrame }]}>
-        <View style={[styles.phoneHeader, { backgroundColor: accent }]}>
-          <Text style={styles.phoneBrand}>{t('yourTeacher')}</Text>
-          <Text style={styles.phoneName}>{draft.name.trim() || t('yourNameFallback')}</Text>
-          {!!draft.welcome.trim() && <Text style={styles.phoneWelcome}>{draft.welcome}</Text>}
-        </View>
-        <Text style={[styles.phoneSection, { color: colors.secondaryText }]}>{t('vocabularyHeading')}</Text>
-        <View style={styles.phoneList}>
-          {shown.map((lesson, index) => (
-            <View key={`${lesson.title}-${index}`} style={[styles.phoneItem, { borderColor: colors.border }]}>
-              <View style={[styles.phoneThumb, { backgroundColor: colors.surface }]}>
-                {lesson.thumb ? <Image source={lesson.thumb} style={StyleSheet.absoluteFill} contentFit="cover" /> : <MaterialIcons name="style" size={16} color={colors.secondaryText} />}
+      <View style={styles.segment}>
+        {tabs.map((tab) => (
+          <Pressable
+            key={tab.id}
+            testID={`preview-tab-${tab.id}`}
+            onPress={() => setScreen(tab.id)}
+            style={[previewStyles.tab, { borderColor: screen === tab.id ? accent : colors.border, backgroundColor: screen === tab.id ? colors.primarySoft : colors.card }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: screen === tab.id }}
+          >
+            <Text style={[styles.chipText, { color: colors.text, fontSize: 13 }]}>{tab.label}</Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={[previewStyles.phone, { backgroundColor: colors.background, borderColor: tones.phoneFrame }]}>
+        <View style={previewStyles.screen}>
+          {screen === 'home' && (
+            <>
+              <View style={previewStyles.homeHeader}>
+                <Text style={[previewStyles.welcome, { color: colors.text }]}>Welcome! 😊</Text>
+                <View style={[previewStyles.avatar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <MaterialIcons name="thumb-up" size={20} color={accent} />
+                </View>
               </View>
-              <Text numberOfLines={1} style={[styles.phoneItemText, { color: colors.text }]}>{lesson.title}</Text>
+
+              {(name || welcome) && (
+                <View style={[previewStyles.teacherCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text style={[previewStyles.teacherLabel, { color: colors.secondaryText }]}>Your teacher</Text>
+                  <Text style={[previewStyles.teacherName, { color: colors.text }]}>{name || t('yourNameFallback')}</Text>
+                  {!!welcome && <Text style={[previewStyles.teacherWelcome, { color: colors.text }]}>{welcome}</Text>}
+                </View>
+              )}
+
+              <View style={previewStyles.tiles}>
+                {TILES.map((tile) => (
+                  <View key={tile.key} style={[previewStyles.tile, { backgroundColor: tile.color }]}>
+                    <MaterialIcons name={tile.icon} size={26} color="#FFFFFF" />
+                    <Text style={previewStyles.tileLabel}>{tile.label}</Text>
+                    <Text style={previewStyles.tileHint}>{tile.hint}</Text>
+                  </View>
+                ))}
+              </View>
+            </>
+          )}
+
+          {screen === 'vocab' && (
+            <>
+              <Text style={[previewStyles.title, { color: colors.text }]}>Vocabulary</Text>
+              <View style={[previewStyles.search, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <MaterialIcons name="search" size={16} color={colors.secondaryText} />
+                <Text style={[previewStyles.searchText, { color: colors.secondaryText }]}>Search lessons...</Text>
+              </View>
+              {lessons.slice(0, 4).map((lesson, index) => (
+                <View key={`${lesson.title}-${index}`} style={[previewStyles.lessonCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <View style={[previewStyles.lessonThumb, { backgroundColor: colors.surface }]}>
+                    {lesson.thumb ? (
+                      <Image source={lesson.thumb} style={StyleSheet.absoluteFill} contentFit="cover" />
+                    ) : (
+                      <MaterialIcons name="style" size={22} color={colors.secondaryText} />
+                    )}
+                  </View>
+                  <View style={previewStyles.lessonInfo}>
+                    <Text numberOfLines={1} style={[previewStyles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
+                    <Text style={[previewStyles.lessonWords, { color: colors.text }]}>{t('words', { count: lesson.words })}</Text>
+                    {!!lesson.description && (
+                      <Text numberOfLines={1} style={[previewStyles.lessonDesc, { color: colors.secondaryText }]}>{lesson.description}</Text>
+                    )}
+                  </View>
+                </View>
+              ))}
+              {lessons.length === 0 && <Text style={[previewStyles.empty, { color: colors.secondaryText }]}>{t('pickToSee')}</Text>}
+              {lessons.length > 4 && <Text style={[previewStyles.empty, { color: colors.secondaryText }]}>{t('moreLessons', { count: lessons.length - 4 })}</Text>}
+            </>
+          )}
+
+          {screen === 'chapters' && (
+            <>
+              <Text style={[previewStyles.title, { color: colors.text }]}>Chapters & Links</Text>
+              {levels.map((level) => (
+                <View key={level.title} style={[previewStyles.levelCard, { backgroundColor: level.color }]}>
+                  <Text style={previewStyles.levelIcon}>{level.icon}</Text>
+                  <Text numberOfLines={1} style={previewStyles.levelTitle}>{level.title}</Text>
+                  <View style={previewStyles.levelPill}>
+                    <Text style={previewStyles.levelPillText}>{level.count} {level.count === 1 ? 'chapter' : 'chapters'}</Text>
+                  </View>
+                </View>
+              ))}
+              {levels.length === 0 && <Text style={[previewStyles.empty, { color: colors.secondaryText }]}>{t('navChaptersEmpty')}</Text>}
+            </>
+          )}
+        </View>
+
+        <View style={[previewStyles.tabBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          {TABS.map((tab) => (
+            <View key={tab.key} style={previewStyles.tabItem}>
+              <MaterialIcons name={tab.icon} size={18} color={activeTab === tab.key ? colors.text : colors.secondaryText} />
+              <Text style={[previewStyles.tabLabel, { color: activeTab === tab.key ? colors.text : colors.secondaryText }]}>{tab.label}</Text>
             </View>
           ))}
-          {picked.length === 0 && <Text style={[styles.phoneEmpty, { color: colors.secondaryText }]}>{t('pickToSee')}</Text>}
-          {picked.length > 5 && <Text style={[styles.phoneEmpty, { color: colors.secondaryText, textAlign: 'left' }]}>{t('moreLessons', { count: picked.length - 5 })}</Text>}
-        </View>
-        <Text style={[styles.phoneSection, { color: colors.secondaryText }]}>{t('grammarHeading')}</Text>
-        <View style={styles.phoneList}>
-          <View style={[styles.phoneItem, { borderColor: colors.border }]}>
-            <Text style={[styles.phoneItemText, { color: colors.text }]}>{t('grammarTopics', { count: grammarOn, total: GRAMMAR_TOPIC_COUNT })}</Text>
-          </View>
         </View>
       </View>
     </View>
   );
 }
+
+const previewStyles = StyleSheet.create({
+  tab: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
+  phone: { width: 290, height: 580, borderWidth: 8, borderRadius: 34, overflow: 'hidden' },
+  screen: { flex: 1, paddingHorizontal: 12, paddingTop: 16, gap: 8, overflow: 'hidden' },
+  homeHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  welcome: { fontSize: 22, fontWeight: '900' },
+  avatar: { width: 38, height: 38, borderRadius: 19, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  teacherCard: { borderWidth: 1.5, borderRadius: 14, padding: 10 },
+  teacherLabel: { fontSize: 10, fontWeight: '700', marginBottom: 1 },
+  teacherName: { fontSize: 15, fontWeight: '800' },
+  teacherWelcome: { fontSize: 12, lineHeight: 16, fontWeight: '600', marginTop: 3 },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  tile: { width: '48%', flexGrow: 1, minHeight: 92, borderRadius: 16, padding: 10, alignItems: 'center', justifyContent: 'center', gap: 2 },
+  tileLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '900' },
+  tileHint: { color: '#FFFFFF', fontSize: 9, textAlign: 'center', opacity: 0.95 },
+  title: { fontSize: 20, fontWeight: '900' },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 10, minHeight: 34 },
+  searchText: { fontSize: 12 },
+  lessonCard: { flexDirection: 'row', gap: 10, borderWidth: 1.5, borderRadius: 14, padding: 8, alignItems: 'center' },
+  lessonThumb: { width: 52, height: 52, borderRadius: 12, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  lessonInfo: { flex: 1, minWidth: 0 },
+  lessonTitle: { fontSize: 14, fontWeight: '800' },
+  lessonWords: { fontSize: 11, fontWeight: '800', marginTop: 1 },
+  lessonDesc: { fontSize: 11, marginTop: 1 },
+  levelCard: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, borderWidth: 2, borderColor: '#FFFFFF', paddingHorizontal: 12, minHeight: 50 },
+  levelIcon: { fontSize: 18 },
+  levelTitle: { flex: 1, color: '#1B2430', fontSize: 15, fontWeight: '900' },
+  levelPill: { backgroundColor: 'rgba(255,255,255,0.45)', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  levelPillText: { color: '#1B2430', fontSize: 10, fontWeight: '800' },
+  empty: { fontSize: 12, textAlign: 'center', paddingVertical: 12 },
+  tabBar: { flexDirection: 'row', borderTopWidth: 1, paddingVertical: 6 },
+  tabItem: { flex: 1, alignItems: 'center', gap: 1 },
+  tabLabel: { fontSize: 9, fontWeight: '700' },
+});

@@ -77,6 +77,23 @@ const normalizeVocabLesson = (raw: any, now: string, defaultCategory = 'Class le
   };
 };
 
+// A chapter links up to MAX_APP_LINKS lessons from the app: vocabulary and grammar, no repeats.
+const MAX_APP_LINKS = 12;
+const normalizeAppLinks = (raw: unknown) => {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set<string>();
+  const links: Array<{ target: string; lessonTitle: string; lessonId?: string }> = [];
+  for (const item of raw) {
+    const link = normalizeAppLink(item, true);
+    if (!link) continue;
+    const key = `${link.target}:${link.lessonId ?? link.lessonTitle.toLowerCase()}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    links.push(link);
+  }
+  return links.slice(0, MAX_APP_LINKS);
+};
+
 const normalizeAppLink = (raw: unknown, allowGrammar = false) => {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as { target?: unknown; lessonTitle?: unknown; lessonId?: unknown };
@@ -105,9 +122,12 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
   const categoryTitle = asTrimmedString(raw?.categoryTitle);
   const title = asTrimmedString(raw?.title);
   const url = asTrimmedString(raw?.url);
-  const appLink = normalizeAppLink(raw?.appLink, owner);
+  const appLinks = normalizeAppLinks(raw?.appLinks);
+  // The first version of Studio sent a single link; it is still understood.
+  const legacyLink = normalizeAppLink(raw?.appLink, true);
+  if (legacyLink && appLinks.length === 0) appLinks.push(legacyLink);
   if (!id || id.length > 64 || !categoryTitle || categoryTitle.length > 60 || !title || title.length > 120) return null;
-  if (!url && !appLink) return null;
+  if (!url && appLinks.length === 0) return null;
   // Sheets open in the browser, so only web links are accepted.
   if (url && !/^https?:\/\//i.test(url)) return null;
 
@@ -118,7 +138,9 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
     categoryColor: owner ? asColor(raw?.categoryColor, '#1671B6') : '#1671B6',
     title,
     url,
-    ...(appLink ? { appLink } : {}),
+    ...(appLinks.length ? { appLinks } : {}),
+    // Apps from before several links existed only read one link, and only when there is no web page.
+    ...(!url && appLinks.length ? { appLink: appLinks[0] } : {}),
     // 1, 2, 3... inside its level: the order the teacher chose.
     position: Number.isInteger(Number(raw?.position)) ? Math.min(Math.max(Number(raw.position), 0), 999) : 0,
     isCustom: true,
@@ -474,7 +496,20 @@ Deno.serve(async (request) => {
     }
     const hiddenGrammarTopics = [...new Set(rawTopics.map((topic: unknown) => asTrimmedString(topic)).filter(Boolean))]
       .filter((topic) => (topic as string).length <= 80);
-    const settings = { welcome: asTrimmedString(body?.welcome).slice(0, 300), hiddenGrammarTopics };
+    // The badge on the pictures of the teacher's own lessons: their chosen name (or their Ellie's name),
+    // or none at all. It is stamped onto each lesson so the app needs no extra lookup.
+    const showCredit = body?.showCredit !== false;
+    const creditName = asTrimmedString(body?.creditName).slice(0, 60);
+    const effectiveCredit = showCredit ? creditName || name : '';
+    customVocabularyLessons.forEach((lesson: any) => {
+      lesson.creditName = effectiveCredit;
+    });
+    const settings = {
+      welcome: asTrimmedString(body?.welcome).slice(0, 300),
+      hiddenGrammarTopics,
+      showCredit,
+      creditName,
+    };
 
     const nextVersion = Number(pack.version) + 1;
     const { data: published, error: publishError } = await db

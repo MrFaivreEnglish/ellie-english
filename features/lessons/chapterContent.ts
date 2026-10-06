@@ -8,7 +8,18 @@ const toChapterLesson = (chapter: CustomChapter): ChapterLesson => ({
   title: chapter.title,
   url: chapter.url,
   isCustom: true,
-  ...(chapter.appLink
+  // Several linked lessons fill the Vocabulary and Grammar columns of the chapter card. The older
+  // single link opens its lesson from the chapter's main button instead.
+  ...(chapter.appLinks?.length
+    ? {
+        appLinks: chapter.appLinks.map((link) => ({
+          label: link.lessonTitle || chapter.title,
+          target: link.target,
+          lessonTitle: link.lessonTitle,
+          ...(link.lessonId ? { lessonId: link.lessonId } : {}),
+        })),
+      }
+    : chapter.appLink
     ? {
         liveAppLink: {
           label: chapter.title,

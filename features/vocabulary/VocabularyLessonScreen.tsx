@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Platform, View, StyleSheet, TouchableOpacity, ScrollView, Modal, Keyboard } from 'react-native';
 import ImageWithCredit from '../shared/ImageWithCredit';
+import { getLessonCredit } from './lessonCredit';
 import LessonHeaderRow from '../shared/LessonHeaderRow';
 import VocabularyFlashcard from './VocabularyFlashcard';
 import VocabularyMatching from './VocabularyMatching';
@@ -76,6 +77,8 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
   const activeModeLabel = sheetMode ? MODE_TITLE_LABELS[sheetMode] : null;
 
   const { lesson, backLabel = 'Back to Vocabulary', backTarget } = route.params;
+  // A teacher's own lessons credit the teacher; Mr Faivre's lessons keep his badge.
+  const lessonCredit = getLessonCredit(lesson as { creditName?: unknown });
 
   useEffect(() => {
     markLessonHighlightSeen('vocabulary', lesson);
@@ -1082,10 +1085,14 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                         borderRadius: isDesktopWebLesson ? 12 : 10,
                       },
                     ]}
+                    showCredit={lessonCredit.show}
+                    {...(lessonCredit.label ? { creditLabel: lessonCredit.label } : {})}
                     onPress={() =>
                       navigation.navigate('FullImageModal', {
                         source: preferredImageSource,
                         uri: preferredImageUri,
+                        showCredit: lessonCredit.show,
+                        ...(lessonCredit.label ? { creditLabel: lessonCredit.label } : {}),
                       })
                     }
                   />
