@@ -46,5 +46,5 @@ export const builtInTeacherCode = (
 export const studentAppUrl = (
   process.env.EXPO_PUBLIC_STUDENT_APP_URL ??
   appExtra.studentAppUrl ??
-  'https://mrfaivreenglish.github.io/ellie-english/'
+  'https://ellie-english.netlify.app/'
 ).trim();
