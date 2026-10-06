@@ -163,6 +163,19 @@ export default function SplashScreen() {
           />
         </View>
 
+        {!!teacherName && (
+          <Text
+            style={[styles.teacherName, isScaledLayout && { fontSize: Math.round(26 * desktopScale), letterSpacing: Math.round(7 * desktopScale) }]}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.5}
+            allowFontScaling={false}
+            accessibilityLabel={teacherName}
+          >
+            {teacherName.toLocaleUpperCase()}
+          </Text>
+        )}
+
         <Text
           style={[
             styles.logoText,
@@ -192,20 +205,7 @@ export default function SplashScreen() {
           {splashCopy.subtitle}
         </Text>
 
-        {!!teacherName && (
-          <View style={styles.teacherPill}>
-            <Text
-              style={[styles.teacherPillText, isScaledLayout && { fontSize: Math.round(26 * desktopScale) }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.6}
-              allowFontScaling={false}
-              accessibilityLabel={`with ${teacherName}`}
-            >
-              with {teacherName}
-            </Text>
-          </View>
-        )}
+        {!!teacherName && <ActivityIndicator size="large" color="white" style={styles.loaderCentered} />}
       </Animated.View>
 
       <Animated.View style={[styles.creditRow, { opacity: fadeAnim }]}>
@@ -213,8 +213,12 @@ export default function SplashScreen() {
           styles.logoSubSubText,
           isDesktopWeb && styles.logoSubSubTextDesktop,
           isScaledLayout && { fontSize: Math.round(18 * desktopScale), lineHeight: Math.round(24 * desktopScale) },
-        ]}>By Mr Faivre</Text>
-        <ActivityIndicator size="small" color="white" style={styles.loader} />
+          !!teacherName && styles.createdByText,
+        ]}>
+          {teacherName ? 'Created by ' : 'By Mr Faivre'}
+          {!!teacherName && <Text style={styles.createdByName}>Mr Faivre</Text>}
+        </Text>
+        {!teacherName && <ActivityIndicator size="small" color="white" style={styles.loader} />}
       </Animated.View>
     </View>
   );
@@ -297,22 +301,26 @@ const styles = StyleSheet.create({
     lineHeight: 36,
     marginTop: 12,
   },
-  teacherPill: {
-    marginTop: 22,
-    maxWidth: '88%',
-    alignSelf: 'center',
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderColor: 'rgba(255,255,255,0.55)',
-    borderWidth: 1.5,
-    borderRadius: 999,
-    paddingVertical: 8,
-    paddingHorizontal: 20,
-  },
-  teacherPillText: {
-    fontWeight: freshFontFamily.extrabold,
+  teacherName: {
+    fontWeight: freshFontFamily.bold,
     fontSize: 22,
+    letterSpacing: 6,
     color: 'white',
     textAlign: 'center',
+    width: '100%',
+    marginBottom: 6,
+  },
+  loaderCentered: {
+    marginTop: 48,
+  },
+  createdByText: {
+    opacity: 0.85,
+    fontWeight: freshFontFamily.regular,
+  },
+  createdByName: {
+    fontWeight: freshFontFamily.bold,
+    color: 'white',
+    opacity: 1,
   },
   creditRow: {
     position: 'absolute',
