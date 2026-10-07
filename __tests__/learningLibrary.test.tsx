@@ -66,14 +66,14 @@ describe('getLearningLibrary', () => {
   it('groups learnt words under the lesson they come from, even when learnt in a mix', async () => {
     await saveLearnedFlashcardKeys(getLessonProgressKey(lesson), new Set([vocabularyWordKey(firstWord)]));
     await saveLearnedFlashcardKeys('vocabulary-mix-a-b', new Set([vocabularyWordKey(secondWord)]));
-    await saveLearnedFlashcardKeys('a-lesson-that-was-removed', new Set(['hello|bonjour']));
+    await saveLearnedFlashcardKeys('a-lesson-that-was-removed', new Set(['zqxv-test|zqxv-essai']));
 
     const library = await getLearningLibrary();
 
     const lessonGroup = library.learnedGroups.find((group) => group.lessonTitle === lesson.title);
     expect(lessonGroup?.words.map((word) => word.english).sort()).toEqual([firstWord.english, secondWord.english].sort());
     expect(library.learnedGroups.find((group) => group.lessonTitle === 'Other practice')?.words)
-      .toEqual([{ english: 'hello', french: 'bonjour' }]);
+      .toEqual([{ english: 'zqxv-test', french: 'zqxv-essai' }]);
     expect(library.learnedWordCount).toBe(3);
   });
 

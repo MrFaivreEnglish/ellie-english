@@ -51,7 +51,18 @@ const moduleNameFor = (title, taken) => {
 const render = (value) => JSON.stringify(value);
 
 // The lesson file. The word lines keep the `english: "...", french: "..."` shape the badge checker reads.
-const renderLessonFile = (lesson, moduleName) => {
+const THUMBNAIL_DIR = 'assets/thumbnails/promoted';
+
+// The card picture file for a lesson: the module name plus the kind of image (webp, png or jpg).
+const thumbnailFileName = (moduleName, url, contentType = '') => {
+  const fromType = { 'image/webp': 'webp', 'image/png': 'png', 'image/jpeg': 'jpg' }[String(contentType).split(';')[0].trim().toLowerCase()];
+  const fromUrl = (String(url).split(/[?#]/)[0].match(/\.(webp|png|jpe?g)$/i) || [])[1];
+  const ext = fromType || (fromUrl ? fromUrl.toLowerCase().replace('jpeg', 'jpg') : '');
+  return ext ? `${moduleName}.${ext}` : null;
+};
+
+// localThumbnail: the file name inside assets/thumbnails/promoted, when the picture was saved in the app.
+const renderLessonFile = (lesson, moduleName, localThumbnail = '') => {
   const lines = [
     `${MARKER}. Edit the lesson in Studio, then run npm run promote again.`,
     `const ${moduleName} = {`,
@@ -59,7 +70,9 @@ const renderLessonFile = (lesson, moduleName) => {
     `  title: ${render(lesson.title)},`,
     `  description: ${render(lesson.description)},`,
     `  imageUrl: ${render(lesson.imageUrl)},`,
+    // thumbnailUrl stays as the source of the picture; the local file below is what the app shows.
     ...(lesson.thumbnailUrl ? [`  thumbnailUrl: ${render(lesson.thumbnailUrl)},`] : []),
+    ...(localThumbnail ? [`  thumbnail: require('../../${THUMBNAIL_DIR}/${localThumbnail}'),`] : []),
     `  category: ${render(lesson.category)},`,
     '  flashcards: [',
     ...lesson.flashcards.map((word) => `    { english: ${render(word.english)}, french: ${render(word.french)} },`),
@@ -84,7 +97,8 @@ const renderIndex = (modules) =>
 // existing: the lessons already promoted, in index order: { module, id, source }.
 // Live lessons are taken in Studio's order. A lesson whose id is already promoted keeps its file and its
 // place; a new one gets a file named after its title and goes first. Nothing is ever removed.
-const planPromotion = (live, existing) => {
+// localThumbnails: { [lesson id]: file name } for the cards whose picture is saved in the app.
+const planPromotion = (live, existing, localThumbnails = {}) => {
   const incoming = live.map(toBundledVocabularyLesson).filter(Boolean);
   const byId = new Map(existing.map((entry) => [entry.id, entry]));
   const taken = new Set(existing.map((entry) => entry.module));
@@ -94,12 +108,14 @@ const planPromotion = (live, existing) => {
   const updated = [];
   const unchanged = [];
   const newModules = [];
+  const moduleById = {};
 
   incoming.forEach((lesson) => {
     const before = byId.get(lesson.id);
     const module = before ? before.module : moduleNameFor(lesson.title, taken);
     taken.add(module);
-    const source = renderLessonFile(lesson, module);
+    moduleById[lesson.id] = module;
+    const source = renderLessonFile(lesson, module, localThumbnails[lesson.id] || '');
 
     if (!before) {
       added.push(lesson);
@@ -115,7 +131,7 @@ const planPromotion = (live, existing) => {
 
   const order = [...newModules, ...existing.map((entry) => entry.module)];
 
-  return { files, order, indexSource: renderIndex(order), added, updated, unchanged, skipped: live.length - incoming.length };
+  return { files, order, moduleById, indexSource: renderIndex(order), added, updated, unchanged, skipped: live.length - incoming.length, lessons: incoming };
 };
 
 // Which promoted lesson does "--remove <something>" mean? The file name (HelloVocab), the id or the title,
@@ -139,4 +155,4 @@ const planRemoval = (existing, query) => {
   return { match, order, indexSource: renderIndex(order) };
 };
 
-module.exports = { MARKER, toBundledVocabularyLesson, pascalCase, renderLessonFile, renderIndex, planPromotion, planRemoval };
+module.exports = { MARKER, THUMBNAIL_DIR, toBundledVocabularyLesson, pascalCase, thumbnailFileName, renderLessonFile, renderIndex, planPromotion, planRemoval };

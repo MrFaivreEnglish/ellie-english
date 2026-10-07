@@ -52,7 +52,8 @@ it('every promoted lesson with a hosted card picture resolves it as the thumbnai
   promotedVocabularyLessons
     .filter((lesson: any) => lesson.thumbnailUrl)
     .forEach((lesson: any) => {
-      expect(getLessonThumbnailSource(lesson)).toEqual({ uri: lesson.thumbnailUrl });
+      // A picture saved in the app wins over the hosted one.
+      expect(getLessonThumbnailSource(lesson)).toEqual(lesson.thumbnail ?? { uri: lesson.thumbnailUrl });
     });
   expect(getLessonThumbnailSource({ title: 'X', thumbnailUrl: 'https://example.com/t.webp' })).toEqual({ uri: 'https://example.com/t.webp' });
 });

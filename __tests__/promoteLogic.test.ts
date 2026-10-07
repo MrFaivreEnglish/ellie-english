@@ -132,3 +132,31 @@ describe('planRemoval', () => {
     expect(planRemoval(entries, '  ').error).toMatch(/Say which lesson/);
   });
 });
+
+describe('card pictures saved in the app', () => {
+  const { thumbnailFileName, THUMBNAIL_DIR } = require('../scripts/promoteLogic');
+
+  it('names the picture after the lesson file, with the right extension', () => {
+    expect(thumbnailFileName('HelloVocab', 'https://x.y/a/b.webp')).toBe('HelloVocab.webp');
+    expect(thumbnailFileName('HelloVocab', 'https://x.y/a/b.JPEG?x=1')).toBe('HelloVocab.jpg');
+    expect(thumbnailFileName('HelloVocab', 'https://x.y/a/b', 'image/png; charset=x')).toBe('HelloVocab.png');
+    expect(thumbnailFileName('HelloVocab', 'https://x.y/a/b', 'text/html')).toBeNull();
+  });
+
+  it('points the lesson file at the saved picture and keeps the hosted address as its source', () => {
+    const plan = planPromotion([live('pack-1', 'Hello')], [], { 'pack-1': 'HelloVocab.webp' });
+    const { source } = plan.files[0];
+    expect(source).toContain(`thumbnail: require('../../${THUMBNAIL_DIR}/HelloVocab.webp'),`);
+    expect(source).toContain('thumbnailUrl: "https://example.com/t.webp",');
+  });
+
+  it('writes no local picture when none was saved', () => {
+    expect(planPromotion([live('pack-1', 'Hello')], []).files[0].source).not.toContain('require(');
+  });
+
+  it('rewrites a lesson promoted before pictures were saved, so it picks up its local picture', () => {
+    const existing = [onDisk(live('pack-1', 'Hello'), 'HelloVocab')];
+    const plan = planPromotion([live('pack-1', 'Hello')], existing, { 'pack-1': 'HelloVocab.webp' });
+    expect(plan.updated).toHaveLength(1);
+  });
+});

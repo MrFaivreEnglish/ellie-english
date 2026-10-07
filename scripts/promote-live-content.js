@@ -16,7 +16,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { MARKER, planPromotion, planRemoval, renderIndex } = require('./promoteLogic');
+const { MARKER, THUMBNAIL_DIR, planPromotion, planRemoval, renderIndex, thumbnailFileName } = require('./promoteLogic');
 
 const REPO = path.resolve(__dirname, '..');
 const VOCAB_DIR = path.join(REPO, 'content', 'vocabulary');
@@ -30,6 +30,29 @@ const supabaseUrl = (process.env.EXPO_PUBLIC_SUPABASE_URL || extra.supabaseUrl |
 const anonKey = (process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || extra.supabaseAnonKey || '').trim();
 
 const lessonFile = (module) => path.join(VOCAB_DIR, `${module}.ts`);
+const THUMBNAIL_PATH = path.join(REPO, ...THUMBNAIL_DIR.split('/'));
+const MAX_THUMBNAIL_BYTES = 1.5 * 1024 * 1024;
+
+// The picture file a promoted lesson file already points to (inside assets/thumbnails/promoted), if any.
+const localThumbnailOf = (source) =>
+  (source.match(/thumbnail: require\('\.\.\/\.\.\/assets\/thumbnails\/promoted\/([^']+)'\)/) || [])[1];
+const thumbnailUrlOf = (source) => {
+  const literal = (source.match(/^\s*thumbnailUrl:\s*("(?:\\.|[^"\\])*")/m) || [])[1];
+  return literal ? JSON.parse(literal) : '';
+};
+
+// Saves the card picture inside the app, so it no longer depends on the internet. Returns the file name.
+const downloadThumbnail = async (url, moduleName) => {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  const name = thumbnailFileName(moduleName, url, response.headers.get('content-type') || '');
+  if (!name) throw new Error('not a webp, png or jpg picture');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > MAX_THUMBNAIL_BYTES) throw new Error('the picture is over 1.5 MB');
+  fs.mkdirSync(THUMBNAIL_PATH, { recursive: true });
+  fs.writeFileSync(path.join(THUMBNAIL_PATH, name), bytes);
+  return name;
+};
 
 // The lessons already promoted, in the order the index lists them. A lesson whose file was deleted by hand
 // is not in the list (and `missing` names it), so the index can be repaired.
@@ -51,6 +74,8 @@ const readExisting = () => {
       module,
       id: (source.match(/^\s*id:\s*"([^"]+)"/m) || [])[1],
       title: titleLiteral ? JSON.parse(titleLiteral) : '',
+      thumbnail: localThumbnailOf(source),
+      thumbnailUrl: thumbnailUrlOf(source),
       source,
     });
   });
@@ -87,7 +112,7 @@ const remove = async () => {
   if (plan.error) throw new Error(plan.error);
 
   const { match } = plan;
-  console.log(`Remove "${match.title}" (${match.id}): delete content/vocabulary/${match.module}.ts and its line in content/lessons/promotedVocabulary.ts.`);
+  console.log(`Remove "${match.title}" (${match.id}): delete content/vocabulary/${match.module}.ts${match.thumbnail ? `, its picture ${match.thumbnail}` : ''} and its line in content/lessons/promotedVocabulary.ts.`);
 
   const live = await isStillLive(match.id);
   if (live === true) console.log('It is still published live in Studio. Remove it there too and publish, or the next promote will bring it back.');
@@ -98,6 +123,7 @@ const remove = async () => {
     return;
   }
   fs.unlinkSync(lessonFile(match.module));
+  if (match.thumbnail && fs.existsSync(path.join(THUMBNAIL_PATH, match.thumbnail))) fs.unlinkSync(path.join(THUMBNAIL_PATH, match.thumbnail));
   fs.writeFileSync(INDEX, plan.indexSource);
   console.log('Removed. Next: npm run check, then npm run ota -- --message "..." so students lose it too.');
 };
@@ -117,7 +143,27 @@ const promote = async () => {
 
   const { existing, missing } = readExisting();
   repairIndex(existing, missing);
-  const plan = planPromotion(live, existing);
+  // Pass 1 gives every lesson its file name; then each card picture is saved in the app (or reused when it
+  // has not changed), and pass 2 writes the files with the local picture.
+  const firstPass = planPromotion(live, existing);
+  const localThumbnails = {};
+  for (const lesson of firstPass.lessons) {
+    if (!lesson.thumbnailUrl) continue;
+    const module = firstPass.moduleById[lesson.id];
+    const before = existing.find((entry) => entry.id === lesson.id);
+    if (before && before.thumbnail && before.thumbnailUrl === lesson.thumbnailUrl && fs.existsSync(path.join(THUMBNAIL_PATH, before.thumbnail))) {
+      localThumbnails[lesson.id] = before.thumbnail;
+    } else if (check) {
+      localThumbnails[lesson.id] = thumbnailFileName(module, lesson.thumbnailUrl) || '';
+    } else {
+      try {
+        localThumbnails[lesson.id] = await downloadThumbnail(lesson.thumbnailUrl, module);
+      } catch (error) {
+        console.log(`Could not save the picture of "${lesson.title}" in the app (${error.message}); it stays hosted.`);
+      }
+    }
+  }
+  const plan = planPromotion(live, existing, localThumbnails);
 
   const list = (title, lessons) =>
     lessons.length ? `${title}:\n${lessons.map((lesson) => `  ${lesson.id}  ${lesson.title} (${lesson.flashcards.length} words)`).join('\n')}` : null;
@@ -127,6 +173,7 @@ const promote = async () => {
       list('New in the app', plan.added),
       list('Changed since the last promote', plan.updated),
       plan.unchanged.length ? `${plan.unchanged.length} already in the app, unchanged.` : null,
+      Object.values(localThumbnails).some(Boolean) ? 'Card pictures are saved in assets/thumbnails/promoted.' : null,
       plan.skipped ? `${plan.skipped} skipped (no title or no complete word pair).` : null,
     ]
       .filter(Boolean)
