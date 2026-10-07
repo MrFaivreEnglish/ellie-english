@@ -104,3 +104,31 @@ describe('planPromotion', () => {
     expect(planPromotion([live('pack-5', 'Empty', [['x', '']])], []).skipped).toBe(1);
   });
 });
+
+describe('planRemoval', () => {
+  const { planRemoval } = require('../scripts/promoteLogic');
+  const entries = [
+    { ...onDisk(live('pack-1', 'Hello'), 'HelloVocab'), title: 'Hello' },
+    { ...onDisk(live('pack-2', 'Hello again'), 'HelloAgainVocab'), title: 'Hello again' },
+    { ...onDisk(live('pack-3', 'Test'), 'TestVocab'), title: 'Test' },
+  ];
+
+  it('finds a lesson by title, file name or id, ignoring case, and leaves the others in the index', () => {
+    for (const query of ['test', 'TestVocab', 'pack-3']) {
+      const plan = planRemoval(entries, query);
+      expect(plan.match.module).toBe('TestVocab');
+      expect(plan.order).toEqual(['HelloVocab', 'HelloAgainVocab']);
+      expect(plan.indexSource).not.toContain('TestVocab');
+    }
+  });
+
+  it('prefers an exact match over a partial one', () => {
+    expect(planRemoval(entries, 'hello').match.module).toBe('HelloVocab');
+  });
+
+  it('asks for more detail when a partial match is ambiguous, and refuses an unknown or empty request', () => {
+    expect(planRemoval(entries, 'ell').error).toMatch(/matches 2 lessons/);
+    expect(planRemoval(entries, 'zzz').error).toMatch(/No promoted lesson/);
+    expect(planRemoval(entries, '  ').error).toMatch(/Say which lesson/);
+  });
+});

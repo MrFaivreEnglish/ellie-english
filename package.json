@@ -27,7 +27,8 @@
     "ota": "node scripts/mark-lesson-changes.js && npx eas-cli update --channel preview --environment preview --non-interactive --clear-cache",
     "ota:check": "node scripts/mark-lesson-changes.js --check",
     "promote": "node scripts/promote-live-content.js",
-    "promote:check": "node scripts/promote-live-content.js --check"
+    "promote:check": "node scripts/promote-live-content.js --check",
+    "promote:remove": "node scripts/promote-live-content.js --remove"
   },
   "overrides": {
     "shell-quote": "^1.8.4",

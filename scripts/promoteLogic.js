@@ -118,4 +118,25 @@ const planPromotion = (live, existing) => {
   return { files, order, indexSource: renderIndex(order), added, updated, unchanged, skipped: live.length - incoming.length };
 };
 
-module.exports = { MARKER, toBundledVocabularyLesson, pascalCase, renderLessonFile, renderIndex, planPromotion };
+// Which promoted lesson does "--remove <something>" mean? The file name (HelloVocab), the id or the title,
+// ignoring case. existing: { module, id, title, source }. Returns { match } or { error }.
+const planRemoval = (existing, query) => {
+  const wanted = text(query).toLowerCase();
+  if (!wanted) return { error: 'Say which lesson to remove: its title, its file name (HelloVocab) or its id.' };
+
+  const exact = existing.filter((entry) =>
+    [entry.module, entry.id, entry.title].some((value) => text(value).toLowerCase() === wanted)
+  );
+  const found = exact.length ? exact : existing.filter((entry) => text(entry.title).toLowerCase().includes(wanted));
+
+  if (found.length === 0) return { error: `No promoted lesson matches "${query}".` };
+  if (found.length > 1) {
+    return { error: `"${query}" matches ${found.length} lessons (${found.map((entry) => entry.module).join(', ')}). Use the file name or the id.` };
+  }
+
+  const match = found[0];
+  const order = existing.filter((entry) => entry !== match).map((entry) => entry.module);
+  return { match, order, indexSource: renderIndex(order) };
+};
+
+module.exports = { MARKER, toBundledVocabularyLesson, pascalCase, renderLessonFile, renderIndex, planPromotion, planRemoval };
