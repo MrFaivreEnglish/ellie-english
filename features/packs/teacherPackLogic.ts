@@ -9,6 +9,8 @@ export type TeacherLesson = {
   // Both optional: a lesson works with words alone.
   thumbnailUrl?: string;
   imageUrl?: string;
+  // 1 to 3 stars, like the built-in lessons. Empty = no rating.
+  difficulty?: number;
   createdAt?: string;
 };
 
@@ -48,19 +50,42 @@ export type PackDraft = {
 // One word per line; the translation follows a tab (spreadsheet paste), a semicolon or a comma.
 // Only the first separator splits the line, so a translation may itself contain commas
 // ("peas<tab>pois, petits pois"). A tab wins over a semicolon, a semicolon over a comma.
-export const parseWordList = (text: string): Word[] =>
-  text
-    .split(/\r?\n/)
-    .map((line) => {
-      const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
-      const at = line.indexOf(separator);
-      if (at < 0) return null;
-      return { english: line.slice(0, at).trim(), french: line.slice(at + 1).trim() };
-    })
-    .filter((word): word is Word => !!word && !!word.english && !!word.french);
+// A line starting with # opens a titled group ("# Hobbies"); the words under it belong to that group.
+export const parseWordList = (text: string): Word[] => {
+  let group = '';
+  const words: Word[] = [];
+
+  text.split(/\r?\n/).forEach((line) => {
+    const heading = line.match(/^\s*#+\s*(.*)$/);
+    if (heading) {
+      group = heading[1].trim().slice(0, 60);
+      return;
+    }
+    const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+    const at = line.indexOf(separator);
+    if (at < 0) return;
+    const english = line.slice(0, at).trim();
+    const french = line.slice(at + 1).trim();
+    if (english && french) words.push(group ? { english, french, group } : { english, french });
+  });
+
+  return words;
+};
 
 // The reverse, for editing a lesson: tab-separated so nothing in a word is ever misread.
-export const wordsToText = (words: Word[]): string => words.map((word) => `${word.english}\t${word.french}`).join('\n');
+// Groups come back as # lines, so editing a lesson shows the same text that made it.
+export const wordsToText = (words: Word[]): string => {
+  let group = '';
+  return words
+    .flatMap((word) => {
+      const next = (word.group ?? '').trim();
+      const line = `${word.english}\t${word.french}`;
+      if (next === group) return [line];
+      group = next;
+      return [`# ${next}`.trimEnd(), line];
+    })
+    .join('\n');
+};
 
 // Library lessons hold either a flat word list or groups of words (categories).
 export const countLessonWords = (lesson: { flashcards?: any[] } | null | undefined): number => {
@@ -208,7 +233,27 @@ type ComparableLesson = {
   imageUrl?: string;
   thumbnailUrl?: string;
   flashcards?: any[];
+  difficulty?: number;
 };
+
+// Flat words with their group, whether the lesson holds a flat list (Studio) or groups (a promoted file).
+// A promoted file puts words that had no group under "Other".
+const flatWordsWithGroup = (flashcards: any[] = []) =>
+  flashcards
+    .flatMap((card) =>
+      Array.isArray(card?.words)
+        ? card.words.map((word: any) => [String(word?.english ?? '').trim(), String(word?.french ?? '').trim(), String(card.category ?? '').trim()])
+        : [[String(card?.english ?? '').trim(), String(card?.french ?? '').trim(), String(card?.group ?? '').trim()]]
+    )
+    .map(([english, french, group]) => [english, french, group === 'Other' ? '' : group])
+    // Words of one group sit together, groups in the order they first appear (as a promoted file lists them).
+    .reduce<string[][][]>((groups, word) => {
+      const found = groups.find((entry) => entry[0][2] === word[2]);
+      if (found) found.push(word);
+      else groups.push([word]);
+      return groups;
+    }, [])
+    .flat();
 
 const lessonSignature = (lesson: ComparableLesson) =>
   JSON.stringify([
@@ -217,7 +262,8 @@ const lessonSignature = (lesson: ComparableLesson) =>
     (lesson.description ?? '').trim(),
     (lesson.imageUrl ?? '').trim(),
     (lesson.thumbnailUrl ?? '').trim(),
-    (lesson.flashcards ?? []).map((word) => [String(word?.english ?? '').trim(), String(word?.french ?? '').trim()]),
+    flatWordsWithGroup(lesson.flashcards),
+    Number(lesson.difficulty) || 0,
   ]);
 
 export const lessonAppStatus = (lesson: TeacherLesson, inApp: ComparableLesson[]): AppStatus => {

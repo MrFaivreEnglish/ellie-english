@@ -1,6 +1,8 @@
 export type Word = {
   english: string;
   french: string;
+  // Studio lessons: the titled group a word belongs to inside its lesson ("Hobbies").
+  group?: string;
   alternatives?: string[];
   sourceLesson?: {
     id?: string | number;

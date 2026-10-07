@@ -127,7 +127,7 @@ export function useVocabularyLessonsAdmin() {
   const loadLessons = async () => {
     setIsLoading(true);
     try {
-      const nextLessons = await getCustomVocabularyLessons();
+      const nextLessons = await getCustomVocabularyLessons({ grouped: false });
       setLessons(nextLessons);
     } finally {
       setIsLoading(false);

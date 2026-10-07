@@ -57,6 +57,12 @@ import { getLessonHighlightKind, useSeenLessonHighlights } from '../shared/lesso
 import { freshFontFamily } from '../shared/freshDirection';
 
 
+// A lesson's own rating (Studio lessons carry one) comes first; the built-in lessons are rated by title.
+export const getLessonDifficulty = (lesson: any, titleKey: string = String(lesson?.title ?? '')): number | undefined => {
+  const own = Number(lesson?.difficulty);
+  return [1, 2, 3].includes(own) ? own : difficultyMap[titleKey];
+};
+
 const STAR_EMOJI = '\u2B50';
 
 const CATEGORY_EMOJI_MAP: Record<string, string> = {
@@ -463,7 +469,7 @@ export default function VocabularyScreen() {
     (lessons: any[]) => lessons.filter((lesson: any) => {
       const title = (lesson.title || '').replace(/\s*\d+$/, '');
       return (
-        (!selectedDifficulty || difficultyMap[title] === selectedDifficulty) &&
+        (!selectedDifficulty || getLessonDifficulty(lesson, title) === selectedDifficulty) &&
         (!searchText || title.toLowerCase().includes(searchText.toLowerCase()))
       );
     }),
@@ -650,7 +656,7 @@ export default function VocabularyScreen() {
               selected={selectedLessonKeys.has(lessonProgressKey)}
               imageFailed={failedLessonImageKeys.has(lessonImageKey)}
               imageSource={getVocabularyLessonImageSource(lesson)}
-              difficulty={difficultyMap[lessonTitle]}
+              difficulty={getLessonDifficulty(lesson, lessonTitle)}
               highlight={getLessonHighlightKind('vocabulary', lesson, seenLessonHighlights)}
               categoryEmoji={CATEGORY_EMOJI_MAP[item.categoryTitle] || '📚'}
               colors={colors}

@@ -14,9 +14,14 @@ const toBundledVocabularyLesson = (lesson) => {
   if (!id || !title) return null;
 
   const flashcards = (Array.isArray(lesson.flashcards) ? lesson.flashcards : [])
-    .map((word) => ({ english: text(word && word.english), french: text(word && word.french) }))
+    .map((word) => {
+      const group = text(word && word.group);
+      return { english: text(word && word.english), french: text(word && word.french), ...(group ? { group } : {}) };
+    })
     .filter((word) => word.english && word.french);
   if (!flashcards.length) return null;
+
+  const difficulty = [1, 2, 3].includes(Number(lesson.difficulty)) ? Number(lesson.difficulty) : 0;
 
   const thumbnailUrl = text(lesson.thumbnailUrl);
   return {
@@ -26,8 +31,20 @@ const toBundledVocabularyLesson = (lesson) => {
     imageUrl: text(lesson.imageUrl),
     ...(thumbnailUrl ? { thumbnailUrl } : {}),
     category: text(lesson.category) || 'Custom',
+    ...(difficulty ? { difficulty } : {}),
     flashcards,
   };
+};
+
+// Words with a group name become titled groups in order of first appearance, like a built-in lesson;
+// words with no name, in a lesson where others have one, go under "Other". Mirrors toWordGroups in the app.
+const toGroups = (flashcards) => {
+  const groups = new Map();
+  flashcards.forEach((word) => {
+    const name = word.group || 'Other';
+    groups.set(name, [...(groups.get(name) || []), word]);
+  });
+  return [...groups.entries()].map(([category, words]) => ({ category, words }));
 };
 
 // "Hello there!" -> "HelloThere"; accents are dropped, so "Été" -> "Ete".
@@ -74,8 +91,18 @@ const renderLessonFile = (lesson, moduleName, localThumbnail = '') => {
     ...(lesson.thumbnailUrl ? [`  thumbnailUrl: ${render(lesson.thumbnailUrl)},`] : []),
     ...(localThumbnail ? [`  thumbnail: require('../../${THUMBNAIL_DIR}/${localThumbnail}'),`] : []),
     `  category: ${render(lesson.category)},`,
+    ...(lesson.difficulty ? [`  difficulty: ${lesson.difficulty},`] : []),
     '  flashcards: [',
-    ...lesson.flashcards.map((word) => `    { english: ${render(word.english)}, french: ${render(word.french)} },`),
+    ...(lesson.flashcards.some((word) => word.group)
+      ? toGroups(lesson.flashcards).flatMap((group) => [
+          '    {',
+          `      category: ${render(group.category)},`,
+          '      words: [',
+          ...group.words.map((word) => `        { english: ${render(word.english)}, french: ${render(word.french)} },`),
+          '      ],',
+          '    },',
+        ])
+      : lesson.flashcards.map((word) => `    { english: ${render(word.english)}, french: ${render(word.french)} },`)),
     '  ],',
     '};',
     '',

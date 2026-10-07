@@ -438,6 +438,8 @@ export function OwnLessons({
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
+  // 0 = no rating; owner mode only.
+  const [difficulty, setDifficulty] = useState(0);
   const [text, setText] = useState('');
   const [thumbnailUrl, setThumbnailUrl] = useState('');
   const [imageUrl, setImageUrl] = useState('');
@@ -461,6 +463,7 @@ export function OwnLessons({
     setTitle('');
     setCategory('');
     setDescription('');
+    setDifficulty(0);
     setText('');
     setThumbnailUrl('');
     setImageUrl('');
@@ -471,6 +474,7 @@ export function OwnLessons({
     setEditingId(lesson.id);
     setTitle(lesson.title);
     setCategory(ownerMode ? lesson.category : '');
+    setDifficulty(ownerMode ? lesson.difficulty ?? 0 : 0);
     setDescription(lesson.description ?? '');
     setText(wordsToText(lesson.flashcards));
     setThumbnailUrl(lesson.thumbnailUrl ?? '');
@@ -493,7 +497,7 @@ export function OwnLessons({
                 flashcards: words,
                 thumbnailUrl,
                 imageUrl,
-                ...(ownerMode ? { category: category.trim() || 'Custom' } : {}),
+                ...(ownerMode ? { category: category.trim() || 'Custom', difficulty: difficulty || undefined } : {}),
               }
             : lesson
         ),
@@ -510,6 +514,7 @@ export function OwnLessons({
             flashcards: words,
             thumbnailUrl,
             imageUrl,
+            ...(ownerMode && difficulty ? { difficulty } : {}),
             createdAt: new Date().toISOString(),
           },
         ],
@@ -576,6 +581,21 @@ export function OwnLessons({
               ))}
             </View>
             <Text style={[styles.body, { color: colors.secondaryText }]}>{t('categoryHelp')}</Text>
+            <Text style={[styles.label, { color: colors.secondaryText }]}>{t('difficultyLabel')}</Text>
+            <View style={styles.chipRow}>
+              {[0, 1, 2, 3].map((level) => (
+                <Pressable
+                  key={level}
+                  onPress={() => setDifficulty(level)}
+                  style={[styles.chip, { borderColor: difficulty === level ? accent : colors.border, backgroundColor: difficulty === level ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: difficulty === level }}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{level === 0 ? t('difficultyNone') : '★'.repeat(level)}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>{t('difficultyHelp')}</Text>
           </>
         )}
         <TextInput
@@ -608,6 +628,7 @@ export function OwnLessons({
           </Text>
         </View>
         {!!importNote && <Text style={[styles.label, { color: importNote.error ? tones.error : colors.text }]}>{importNote.text}</Text>}
+        <Text style={[styles.body, { color: colors.secondaryText }]}>{t('groupsHelp')}</Text>
 
           <View style={styles.slotRow}>
             <ImageSlot
@@ -679,6 +700,7 @@ export function OwnLessons({
                 <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>
                   {ownerMode ? `${lesson.category} · ` : ''}
                   {t('words', { count: lesson.flashcards.length })}
+                  {ownerMode && lesson.difficulty ? ` · ${'★'.repeat(lesson.difficulty)}` : ''}
                   {ownerMode ? ` · ${t(statusLabelKey[lessonAppStatus(lesson, promotedVocabularyLessons)])}` : ''}
                 </Text>
               </View>

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import type { Word } from '../../types/VocabularyTypes';
+import { hasWordGroups, toWordGroups } from '../vocabulary/wordGroups';
 import { getActivePackCode, getLiveContentSnapshot } from './liveContentStorage';
 
 const CUSTOM_VOCABULARY_LESSONS_KEY = 'CUSTOM_VOCABULARY_LESSONS_V1';
@@ -23,6 +24,8 @@ export type CustomVocabularyLesson = {
   // The name on the credit badge of the lesson's picture (a teacher's name). Empty = no badge.
   creditName?: string;
   category?: string;
+  // 1 to 3 stars, like the built-in lessons.
+  difficulty?: number;
   flashcards: Word[];
   isCustom: true;
   createdAt: string;
@@ -38,10 +41,10 @@ const normalizeLesson = (value: any): CustomVocabularyLesson | null => {
   if (!value || typeof value !== 'object') return null;
   if (typeof value.title !== 'string' || !Array.isArray(value.flashcards)) return null;
 
-  const flashcards = value.flashcards.filter(isWord).map((word: Word) => ({
-    english: word.english.trim(),
-    french: word.french.trim(),
-  })).filter((word: Word) => word.english && word.french);
+  const flashcards = value.flashcards.filter(isWord).map((word: Word) => {
+    const group = typeof word.group === 'string' ? word.group.trim() : '';
+    return { english: word.english.trim(), french: word.french.trim(), ...(group ? { group } : {}) };
+  }).filter((word: Word) => word.english && word.french);
 
   if (!flashcards.length) return null;
 
@@ -53,6 +56,7 @@ const normalizeLesson = (value: any): CustomVocabularyLesson | null => {
     thumbnailUrl: typeof value.thumbnailUrl === 'string' ? value.thumbnailUrl : '',
     ...(typeof value.creditName === 'string' ? { creditName: value.creditName } : {}),
     category: typeof value.category === 'string' ? value.category : 'Custom',
+    ...([1, 2, 3].includes(Number(value.difficulty)) ? { difficulty: Number(value.difficulty) } : {}),
     flashcards,
     isCustom: true,
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : new Date().toISOString(),
@@ -149,8 +153,10 @@ const writeDeletedLessonIds = async (ids: Set<string>) => {
 
 
 
+// grouped (the default): a lesson whose words have group names comes back with its words in titled groups,
+// the shape the built-in lessons use, so every screen shows the groups. The old admin tool asks for the flat list.
 export const getCustomVocabularyLessons = async (
-  options: { forceRefresh?: boolean } = {}
+  options: { forceRefresh?: boolean; grouped?: boolean } = {}
 ): Promise<CustomVocabularyLesson[]> => {
   const localDrafts = await readLessons();
   const deletedIds = await readDeletedLessonIds();
@@ -168,7 +174,13 @@ export const getCustomVocabularyLessons = async (
   localDrafts.forEach((item) => merged.set(item.id, item));
   deletedIds.forEach((id) => merged.delete(id));
   RETIRED_CUSTOM_VOCABULARY_LESSON_IDS.forEach((id) => merged.delete(id));
-  return [...merged.values()].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+  return [...merged.values()]
+    .sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1))
+    .map((lesson) =>
+      options.grouped === false || !hasWordGroups(lesson.flashcards)
+        ? lesson
+        : { ...lesson, flashcards: toWordGroups(lesson.flashcards) as unknown as Word[] }
+    );
 };
 
 export const saveCustomVocabularyLesson = async (
@@ -199,7 +211,7 @@ export const saveCustomVocabularyLesson = async (
   const deletedIds = await readDeletedLessonIds();
   deletedIds.delete(nextLesson.id);
   await writeDeletedLessonIds(deletedIds);
-  return getCustomVocabularyLessons();
+  return getCustomVocabularyLessons({ grouped: false });
 };
 
 export const deleteCustomVocabularyLesson = async (id: string): Promise<CustomVocabularyLesson[]> => {
@@ -209,7 +221,7 @@ export const deleteCustomVocabularyLesson = async (id: string): Promise<CustomVo
   const deletedIds = await readDeletedLessonIds();
   deletedIds.add(id);
   await writeDeletedLessonIds(deletedIds);
-  return getCustomVocabularyLessons();
+  return getCustomVocabularyLessons({ grouped: false });
 };
 
 export const clearRemoteVocabularyLessonsCache = () =>

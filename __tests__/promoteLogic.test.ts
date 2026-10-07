@@ -160,3 +160,33 @@ describe('card pictures saved in the app', () => {
     expect(plan.updated).toHaveLength(1);
   });
 });
+
+describe('groups and difficulty in a promoted file', () => {
+  const grouped = {
+    ...live('pack-9', 'Holidays'),
+    difficulty: 2,
+    flashcards: [
+      { english: 'to sing', french: 'chanter', group: 'Hobbies' },
+      { english: 'to swim', french: 'nager', group: 'On holidays' },
+      { english: 'to dance', french: 'danser', group: 'Hobbies' },
+    ],
+  };
+
+  it('writes titled groups, in first-appearance order, and the rating', () => {
+    const { source } = planPromotion([grouped], []).files[0];
+    expect(source).toContain('difficulty: 2,');
+    expect(source.indexOf('category: "Hobbies"')).toBeLessThan(source.indexOf('category: "On holidays"'));
+    expect(source).toContain('{ english: "to dance", french: "danser" },');
+    expect(source).not.toContain('group:');
+  });
+
+  it('keeps a flat word list flat and writes no rating when there is none', () => {
+    const { source } = planPromotion([live('pack-1', 'Hello')], []).files[0];
+    expect(source).not.toContain('difficulty');
+    expect(source).toContain('flashcards: [\n    { english: "cat", french: "chat" },');
+  });
+
+  it('ignores a rating outside 1 to 3', () => {
+    expect(toBundledVocabularyLesson({ ...live('pack-1', 'X'), difficulty: 7 }).difficulty).toBeUndefined();
+  });
+});

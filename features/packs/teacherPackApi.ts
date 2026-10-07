@@ -68,6 +68,7 @@ const parseLesson = (lesson: any): TeacherLesson => ({
   description: typeof lesson.description === 'string' ? lesson.description : '',
   thumbnailUrl: typeof lesson.thumbnailUrl === 'string' ? lesson.thumbnailUrl : '',
   imageUrl: typeof lesson.imageUrl === 'string' ? lesson.imageUrl : '',
+  ...([1, 2, 3].includes(Number(lesson.difficulty)) ? { difficulty: Number(lesson.difficulty) } : {}),
   createdAt: typeof lesson.createdAt === 'string' ? lesson.createdAt : undefined,
 });
 
@@ -106,6 +107,7 @@ const serializeLesson = (lesson: TeacherLesson) => ({
   flashcards: lesson.flashcards,
   thumbnailUrl: lesson.thumbnailUrl ?? '',
   imageUrl: lesson.imageUrl ?? '',
+  difficulty: lesson.difficulty ?? 0,
   createdAt: lesson.createdAt,
 });
 

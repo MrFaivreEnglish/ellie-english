@@ -55,14 +55,19 @@ const normalizeVocabLesson = (raw: any, now: string, defaultCategory = 'Class le
   const title = asTrimmedString(raw?.title);
   const flashcards = Array.isArray(raw?.flashcards)
     ? raw.flashcards
-        .map((word: any) => ({
-          english: asTrimmedString(word?.english),
-          french: asTrimmedString(word?.french),
-        }))
+        .map((word: any) => {
+          const group = asTrimmedString(word?.group).slice(0, 60);
+          return {
+            english: asTrimmedString(word?.english),
+            french: asTrimmedString(word?.french),
+            ...(group ? { group } : {}),
+          };
+        })
         .filter((word: { english: string; french: string }) => word.english && word.french)
         .slice(0, 2000)
     : [];
   if (!id || id.length > 64 || !title || title.length > 120 || flashcards.length === 0) return null;
+  const difficulty = [1, 2, 3].includes(Number(raw?.difficulty)) ? Number(raw.difficulty) : 0;
 
   return {
     id,
@@ -72,6 +77,7 @@ const normalizeVocabLesson = (raw: any, now: string, defaultCategory = 'Class le
     thumbnailUrl: asHttpsUrl(raw?.thumbnailUrl),
     category: asTrimmedString(raw?.category).slice(0, 60) || defaultCategory,
     flashcards,
+    ...(difficulty ? { difficulty } : {}),
     isCustom: true,
     createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
     updatedAt: now,

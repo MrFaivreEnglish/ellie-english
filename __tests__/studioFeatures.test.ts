@@ -760,3 +760,40 @@ describe('owner lessons: in the app or live only', () => {
     expect(result.removed).toBe(1);
   });
 });
+
+describe('owner lessons with groups and a rating', () => {
+  const { lessonAppStatus } = require('../features/packs/teacherPackLogic');
+  const studio = {
+    id: 'pack-1',
+    title: 'Holidays',
+    category: 'Travel',
+    description: '',
+    difficulty: 2,
+    flashcards: [
+      { english: 'to sing', french: 'chanter', group: 'Hobbies' },
+      { english: 'to swim', french: 'nager', group: 'On holidays' },
+      { english: 'to dance', french: 'danser', group: 'Hobbies' },
+    ],
+  };
+  // What a promoted file holds: titled groups.
+  const promoted = {
+    id: 'pack-1',
+    title: 'Holidays',
+    category: 'Travel',
+    description: '',
+    difficulty: 2,
+    flashcards: [
+      { category: 'Hobbies', words: [{ english: 'to sing', french: 'chanter' }, { english: 'to dance', french: 'danser' }] },
+      { category: 'On holidays', words: [{ english: 'to swim', french: 'nager' }] },
+    ],
+  };
+
+  it('sees a Studio lesson with groups as in the app when the promoted file holds the same groups', () => {
+    expect(lessonAppStatus(studio, [promoted])).toBe('inApp');
+  });
+
+  it('sees a change of rating or of group as an edit', () => {
+    expect(lessonAppStatus({ ...studio, difficulty: 3 }, [promoted])).toBe('changed');
+    expect(lessonAppStatus({ ...studio, flashcards: studio.flashcards.map((word) => ({ ...word, group: 'Other group' })) }, [promoted])).toBe('changed');
+  });
+});

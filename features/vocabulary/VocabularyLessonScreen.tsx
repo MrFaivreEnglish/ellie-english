@@ -9,7 +9,7 @@ import VocabularyCompletionModal, { type SessionResultBanner } from './Vocabular
 import PracticeSheet from '../shared/PracticeSheet';
 import { useTheme } from '../settings/ThemeContext';
 import { useVocabularyGame } from './useVocabularyGame';
-import { difficultyMap } from './VocabularyScreen';
+import { getLessonDifficulty } from './VocabularyScreen';
 import { getMatchingSetCount, getPairsPerSetForLayout, shuffleArray } from './vocabularyUtils';
 import { Word } from '../../types/VocabularyTypes';
 import { useTypingGame } from './useTypingGame';
@@ -85,7 +85,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
   }, [lesson]);
   const useRefillMatching = !!lesson?.useRefillMatching;
   // Harder lessons keep more of their XP value on replay — see getReplayXpFraction.
-  const lessonDifficulty = (lesson?.title && difficultyMap[lesson.title]) || null;
+  const lessonDifficulty = (lesson?.title && getLessonDifficulty(lesson)) || null;
 
   const {
     useApkPreviewLayout,
