@@ -9,6 +9,8 @@ export type LiveContentPayload = {
   chapterLinkOverrides: any[];
   customChapters: any[];
   customVocabularyLessons: any[];
+  // Grammar lessons written in Studio's Original Ellie mode. Never part of a teacher's class.
+  customGrammarLessons: any[];
   // Ids of bundled vocabulary lessons a class pack picked from the shared library.
   // null means no pack filter: every bundled lesson is shown (the default Ellie).
   libraryVocabIds: string[] | null;
@@ -46,6 +48,7 @@ const emptyPayload = (): LiveContentPayload => ({
   chapterLinkOverrides: [],
   customChapters: [],
   customVocabularyLessons: [],
+  customGrammarLessons: [],
   libraryVocabIds: null,
   settings: defaultPackSettings(),
 });
@@ -54,6 +57,7 @@ const normalizePayload = (value: any): LiveContentPayload => ({
   chapterLinkOverrides: Array.isArray(value?.chapterLinkOverrides) ? value.chapterLinkOverrides : [],
   customChapters: Array.isArray(value?.customChapters) ? value.customChapters : [],
   customVocabularyLessons: Array.isArray(value?.customVocabularyLessons) ? value.customVocabularyLessons : [],
+  customGrammarLessons: Array.isArray(value?.customGrammarLessons) ? value.customGrammarLessons : [],
   libraryVocabIds: Array.isArray(value?.libraryVocabIds)
     ? value.libraryVocabIds.filter((id: unknown): id is string => typeof id === 'string')
     : null,

@@ -596,3 +596,21 @@ export const grammarCategories = rawGrammarCategories.map((level) => ({
 export const grammarLessons: any[] = grammarCategories.flatMap((level) =>
   level.subcategories.flatMap((subcategory) => subcategory.lessons)
 );
+
+// The three levels, in display order.
+export const GRAMMAR_LEVELS: string[] = rawGrammarCategories.map((level) => level.group);
+
+// A grammar lesson written in Studio. The lesson itself says which practice modes it has, instead of
+// the id table above, and then it is prepared exactly like a built-in lesson.
+export const prepareCustomGrammarLesson = (
+  lesson: any,
+  modes: { fill: boolean; reorder: boolean; translate: boolean }
+) => {
+  const modeConfig: LessonModeConfig = { quiz: true, ...modes };
+
+  return {
+    ...lesson,
+    availableModes: buildAvailableModes(modeConfig),
+    exercises: buildLessonExercises(lesson, modeConfig),
+  };
+};
