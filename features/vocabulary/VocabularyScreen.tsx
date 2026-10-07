@@ -336,6 +336,13 @@ export default function VocabularyScreen() {
 
 
 
+    // A lesson published live with the id of a promoted one takes its place (a correction made in Studio).
+    const customIds = new Set(mergedCustomLessons.map((lesson: any) => String(lesson.id ?? '')));
+    const bundledWithoutOverridden = bundledCategories.map((category) => ({
+      ...category,
+      lessons: category.lessons.filter((lesson: any) => !customIds.has(String(lesson.id ?? ''))),
+    }));
+
     const customByCategory = new Map<string, any[]>();
     mergedCustomLessons.forEach((lesson: any) => {
       const categoryTitle = (typeof lesson.category === 'string' && lesson.category.trim()) || 'Custom';
@@ -345,7 +352,7 @@ export default function VocabularyScreen() {
     });
 
     const usedCategoryTitles = new Set<string>();
-    const mergedBundledCategories = bundledCategories.map((category) => {
+    const mergedBundledCategories = bundledWithoutOverridden.map((category) => {
       const matchKey = [...customByCategory.keys()].find(
         (title) => title.toLowerCase() === category.title.toLowerCase()
       );

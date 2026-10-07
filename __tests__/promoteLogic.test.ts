@@ -1,4 +1,4 @@
-const { toBundledVocabularyLesson, mergeBundledVocabulary } = require('../scripts/promoteLogic');
+const { toBundledVocabularyLesson, pascalCase, planPromotion, renderLessonFile, MARKER } = require('../scripts/promoteLogic');
 
 const live = (id: string, title: string, pairs: Array<[string, string]> = [['cat', 'chat']]) => ({
   id,
@@ -14,8 +14,14 @@ const live = (id: string, title: string, pairs: Array<[string, string]> = [['cat
   creditName: 'Someone',
 });
 
+// What the script finds on disk for a lesson it promoted before.
+const onDisk = (lesson: any, module: string) => {
+  const bundled = toBundledVocabularyLesson(lesson);
+  return { module, id: bundled.id, source: renderLessonFile(bundled, module) };
+};
+
 describe('toBundledVocabularyLesson', () => {
-  it('keeps only what the bundled file holds', () => {
+  it('keeps only what a lesson file holds', () => {
     expect(toBundledVocabularyLesson(live('pack-1', ' Pets '))).toEqual({
       id: 'pack-1',
       title: 'Pets',
@@ -36,37 +42,65 @@ describe('toBundledVocabularyLesson', () => {
   });
 
   it('files a lesson with no category under Custom and omits an empty thumbnail', () => {
-    const lesson = { ...live('pack-4', 'Plain'), category: '', thumbnailUrl: '' };
-    const bundled = toBundledVocabularyLesson(lesson);
+    const bundled = toBundledVocabularyLesson({ ...live('pack-4', 'Plain'), category: '', thumbnailUrl: '' });
     expect(bundled.category).toBe('Custom');
     expect('thumbnailUrl' in bundled).toBe(false);
   });
 });
 
-describe('mergeBundledVocabulary', () => {
-  const old = toBundledVocabularyLesson(live('pack-1', 'Pets'));
+describe('file names', () => {
+  it('turns a title into a module name', () => {
+    expect(pascalCase('Hello')).toBe('Hello');
+    expect(pascalCase('hello there!')).toBe('HelloThere');
+    expect(pascalCase('Été au café')).toBe('EteAuCafe');
+    expect(pascalCase('3 little pigs')).toBe('Lesson3LittlePigs');
+    expect(pascalCase('!!!')).toBe('Lesson');
+  });
+});
 
-  it('adds new lessons first, in Studio order, and keeps the old ones', () => {
-    const result = mergeBundledVocabulary([old], [live('pack-2', 'Farm'), live('pack-3', 'Zoo')]);
-    expect(result.next.map((lesson: any) => lesson.id)).toEqual(['pack-2', 'pack-3', 'pack-1']);
-    expect(result.added).toHaveLength(2);
+describe('planPromotion', () => {
+  it('writes one file per new lesson, named after its title, newest first in the index', () => {
+    const plan = planPromotion([live('pack-1', 'Hello'), live('pack-2', 'Test')], []);
+    expect(plan.files.map((file: any) => file.module)).toEqual(['HelloVocab', 'TestVocab']);
+    expect(plan.order).toEqual(['HelloVocab', 'TestVocab']);
+    expect(plan.indexSource).toContain("import HelloVocab from '../vocabulary/HelloVocab';");
+    expect(plan.indexSource).toContain('export const promotedVocabularyLessons');
+    expect(plan.files[0].source.startsWith(MARKER)).toBe(true);
+    expect(plan.files[0].source).toContain('export default HelloVocab;');
   });
 
-  it('replaces a lesson with the same id when it was corrected in Studio', () => {
-    const result = mergeBundledVocabulary([old], [live('pack-1', 'Pets', [['cat', 'chat'], ['dog', 'chien']])]);
-    expect(result.updated).toHaveLength(1);
-    expect(result.next).toHaveLength(1);
-    expect(result.next[0].flashcards).toHaveLength(2);
+  it('writes word lines the badge checker can read', () => {
+    const { source } = planPromotion([live('pack-1', 'Hello', [['a "quote"', "l'été"]])], []).files[0];
+    expect(source).toContain('{ english: "a \\"quote\\"", french: "l\'été" },');
   });
 
-  it('reports a lesson already in the app unchanged, and never removes one that is no longer live', () => {
-    const result = mergeBundledVocabulary([old], [live('pack-1', 'Pets')]);
-    expect(result.unchanged).toHaveLength(1);
-    expect(result.added).toHaveLength(0);
-    expect(mergeBundledVocabulary([old], []).next).toEqual([old]);
+  it('keeps the file and the place of a lesson already promoted, and leaves it alone when unchanged', () => {
+    const existing = [onDisk(live('pack-2', 'Test'), 'TestVocab'), onDisk(live('pack-1', 'Hello'), 'HelloVocab')];
+    const plan = planPromotion([live('pack-1', 'Hello'), live('pack-2', 'Test')], existing);
+    expect(plan.files).toEqual([]);
+    expect(plan.unchanged).toHaveLength(2);
+    expect(plan.order).toEqual(['TestVocab', 'HelloVocab']);
+  });
+
+  it('rewrites the same file when a lesson was corrected in Studio, even if its title changed', () => {
+    const existing = [onDisk(live('pack-1', 'Hello'), 'HelloVocab')];
+    const plan = planPromotion([live('pack-1', 'Hello again', [['cat', 'chat'], ['dog', 'chien']])], existing);
+    expect(plan.updated).toHaveLength(1);
+    expect(plan.files.map((file: any) => file.module)).toEqual(['HelloVocab']);
+    expect(plan.files[0].source).toContain('Hello again');
+  });
+
+  it('never removes a promoted lesson that is no longer live', () => {
+    const existing = [onDisk(live('pack-1', 'Hello'), 'HelloVocab')];
+    expect(planPromotion([], existing).order).toEqual(['HelloVocab']);
+  });
+
+  it('gives two lessons with the same title different file names', () => {
+    const plan = planPromotion([live('pack-1', 'Hello'), live('pack-2', 'Hello')], []);
+    expect(plan.files.map((file: any) => file.module)).toEqual(['HelloVocab', 'HelloVocab2']);
   });
 
   it('counts the lessons it had to skip', () => {
-    expect(mergeBundledVocabulary([], [live('pack-5', 'Empty', [['x', '']])]).skipped).toBe(1);
+    expect(planPromotion([live('pack-5', 'Empty', [['x', '']])], []).skipped).toBe(1);
   });
 });

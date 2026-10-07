@@ -64,13 +64,14 @@ import UKVocab from '../vocabulary/UKVocab';
 import VideoGamePowersVocab from '../vocabulary/VideoGamePowersVocab';
 import VideoGamesVocab from '../vocabulary/VideoGamesVocab';
 import WeatherVocab from '../vocabulary/WeatherVocab';
+import { promotedVocabularyLessons } from './promotedVocabulary';
 
 const withDescription = (lesson: any, description: string) => ({
   ...lesson,
   description,
 });
 
-export const vocabularyCategories: Array<{ title: string; lessons: any[] }> = [
+const baseVocabularyCategories: Array<{ title: string; lessons: any[] }> = [
   {
     title: 'Classroom English',
     lessons: [
@@ -193,5 +194,33 @@ export const vocabularyCategories: Array<{ title: string; lessons: any[] }> = [
     ],
   },
 ];
+
+// Lessons promoted from Ellie Studio (npm run promote, one file each in content/vocabulary) join the
+// heading named in their category, at the front; an unknown heading becomes a new category at the front.
+const addPromotedLessons = (categories: Array<{ title: string; lessons: any[] }>, promoted: any[]) => {
+  if (!promoted.length) return categories;
+
+  const byHeading = new Map<string, any[]>();
+  promoted.forEach((lesson) => {
+    const heading = (typeof lesson.category === 'string' && lesson.category.trim()) || 'Custom';
+    byHeading.set(heading, [...(byHeading.get(heading) ?? []), lesson]);
+  });
+
+  const used = new Set<string>();
+  const merged = categories.map((category) => {
+    const heading = [...byHeading.keys()].find((title) => title.toLowerCase() === category.title.toLowerCase());
+    if (!heading) return category;
+    used.add(heading);
+    return { ...category, lessons: [...(byHeading.get(heading) ?? []), ...category.lessons] };
+  });
+  const added = [...byHeading.entries()].filter(([title]) => !used.has(title)).map(([title, lessons]) => ({ title, lessons }));
+
+  return [...added, ...merged];
+};
+
+export const vocabularyCategories: Array<{ title: string; lessons: any[] }> = addPromotedLessons(
+  baseVocabularyCategories,
+  promotedVocabularyLessons
+);
 
 export const vocabularyLessons: any[] = vocabularyCategories.flatMap((category) => category.lessons);

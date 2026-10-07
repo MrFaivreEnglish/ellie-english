@@ -5,7 +5,7 @@ import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
-import { bundledCustomVocabularyLessons } from '../../content/lessons/bundledCustomLessons';
+import { promotedVocabularyLessons } from '../../content/lessons/promotedVocabulary';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import { lessonCategories } from '../../content/lessons/chapterData';
@@ -446,7 +446,7 @@ export function OwnLessons({
   const canAdd = title.trim().length > 0 && words.length > 0;
   // Owner mode: how many of the live lessons the app already holds word for word.
   const lessonsInApp = useMemo(
-    () => (ownerMode ? withoutLessonsInApp(draft.lessons, bundledCustomVocabularyLessons).removed : 0),
+    () => (ownerMode ? withoutLessonsInApp(draft.lessons, promotedVocabularyLessons).removed : 0),
     [ownerMode, draft.lessons]
   );
 
@@ -656,7 +656,7 @@ export function OwnLessons({
               <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('promoteHint')}</Text>
               {lessonsInApp > 0 && (
                 <Pressable
-                  onPress={() => confirmDestructive(t('clearInAppTitle'), t('clearInAppBody'), () => onChange({ lessons: withoutLessonsInApp(draft.lessons, bundledCustomVocabularyLessons).lessons }))}
+                  onPress={() => confirmDestructive(t('clearInAppTitle'), t('clearInAppBody'), () => onChange({ lessons: withoutLessonsInApp(draft.lessons, promotedVocabularyLessons).lessons }))}
                   style={[styles.button, { backgroundColor: colors.surface, alignSelf: 'flex-start' }]}
                   accessibilityRole="button"
                 >
@@ -679,7 +679,7 @@ export function OwnLessons({
                 <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>
                   {ownerMode ? `${lesson.category} · ` : ''}
                   {t('words', { count: lesson.flashcards.length })}
-                  {ownerMode ? ` · ${t(statusLabelKey[lessonAppStatus(lesson, bundledCustomVocabularyLessons)])}` : ''}
+                  {ownerMode ? ` · ${t(statusLabelKey[lessonAppStatus(lesson, promotedVocabularyLessons)])}` : ''}
                 </Text>
               </View>
               <Pressable

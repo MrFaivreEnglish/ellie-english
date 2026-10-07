@@ -45,3 +45,14 @@ it('every bundled vocabulary lesson has its own sheet or thumbnail', () => {
 
   expect(missing).toEqual([]);
 });
+
+// A lesson promoted from Studio keeps its hosted card picture, so the Vocabulary list shows it.
+it('every promoted lesson with a hosted card picture resolves it as the thumbnail', () => {
+  const { promotedVocabularyLessons } = require('../content/lessons/promotedVocabulary');
+  promotedVocabularyLessons
+    .filter((lesson: any) => lesson.thumbnailUrl)
+    .forEach((lesson: any) => {
+      expect(getLessonThumbnailSource(lesson)).toEqual({ uri: lesson.thumbnailUrl });
+    });
+  expect(getLessonThumbnailSource({ title: 'X', thumbnailUrl: 'https://example.com/t.webp' })).toEqual({ uri: 'https://example.com/t.webp' });
+});
