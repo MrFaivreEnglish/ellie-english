@@ -533,8 +533,51 @@ const buildLessonCatalog = (parsedFiles) => {
     visit(sourceFile);
   }
 
+  addPromotedVocabularyEntries(catalog);
   addDuplicateCatalogProblems(catalog);
   return catalog;
+};
+
+// Lessons promoted from Ellie Studio sit in a JSON file. They get the same title and id checks as the
+// lessons in content/vocabulary, plus a check that every lesson is complete.
+const promotedVocabularyPath = path.join(contentDir, 'lessons', 'customVocabularyLessons.json');
+const addPromotedVocabularyEntries = (catalog) => {
+  let lessons;
+  try {
+    lessons = JSON.parse(fs.readFileSync(promotedVocabularyPath, 'utf8'));
+  } catch (error) {
+    addProblem(promotedVocabularyPath, 1, `Not valid JSON: ${error.message}`);
+    return;
+  }
+  if (!Array.isArray(lessons)) {
+    addProblem(promotedVocabularyPath, 1, 'Expected a list of lessons');
+    return;
+  }
+
+  lessons.forEach((lesson, index) => {
+    const label = `Promoted lesson #${index + 1}`;
+    const id = typeof lesson?.id === 'string' ? lesson.id.trim() : '';
+    const title = typeof lesson?.title === 'string' ? lesson.title.trim() : '';
+    if (!id || !title) {
+      addProblem(promotedVocabularyPath, 1, `${label} needs an id and a title`);
+      return;
+    }
+
+    const words = Array.isArray(lesson.flashcards) ? lesson.flashcards : [];
+    if (!words.length || words.some((word) => !String(word?.english ?? '').trim() || !String(word?.french ?? '').trim())) {
+      addProblem(promotedVocabularyPath, 1, `${label} "${title}" must have word pairs, each with English and French`);
+    }
+    for (const field of ['imageUrl', 'thumbnailUrl']) {
+      if (lesson[field] && !String(lesson[field]).toLowerCase().startsWith('https://')) {
+        addProblem(promotedVocabularyPath, 1, `${label} "${title}" ${field} must start with https://`);
+      }
+    }
+
+    validateMaxLength(promotedVocabularyPath, 1, `promoted lesson title "${title}"`, title, maxLessonTitleLength);
+    const entry = { filePath: promotedVocabularyPath, line: 1, title, id };
+    addCatalogValue(catalog.vocabulary.titles, normalizeTitle(title), entry);
+    addCatalogValue(catalog.vocabulary.ids, id, entry);
+  });
 };
 
 const validateWordObject = (filePath, sourceFile, objectNode, context) => {

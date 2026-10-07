@@ -41,13 +41,24 @@ const hash = (text) => crypto.createHash('sha1').update(text).digest('hex').slic
 
 const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 
+const pairsFingerprint = (pairs) =>
+  hash(pairs.map(([english, french]) => english.trim().toLowerCase() + '|' + french.trim().toLowerCase()).sort().join('\n'));
+
 const vocabularyFingerprint = (src) =>
-  hash(
-    [...stripComments(src).matchAll(/english:\s*(['"`])((?:\\.|(?!\1).)*)\1\s*,\s*french:\s*(['"`])((?:\\.|(?!\3).)*)\3/g)]
-      .map((m) => `${m[2].trim().toLowerCase()}|${m[4].trim().toLowerCase()}`)
-      .sort()
-      .join('\n')
+  pairsFingerprint(
+    [...stripComments(src).matchAll(/english:\s*(['"`])((?:\\.|(?!\1).)*)\1\s*,\s*french:\s*(['"`])((?:\\.|(?!\3).)*)\3/g)].map((m) => [m[2], m[4]])
   );
+
+// Lessons promoted from Ellie Studio ('npm run promote') live in a JSON file, not in content/vocabulary.
+const PROMOTED_VOCABULARY = 'content/lessons/customVocabularyLessons.json';
+const readPromotedVocabulary = () => {
+  try {
+    const lessons = JSON.parse(read(PROMOTED_VOCABULARY));
+    return Array.isArray(lessons) ? lessons : [];
+  } catch {
+    return []; // missing at the baseline ref, or unreadable
+  }
+};
 
 const grammarFingerprint = (src) =>
   hash(
@@ -74,6 +85,13 @@ const collect = () => {
       const title = (src.match(/^\s*title:\s*(['"])(.*?)\1/m) || [])[2] || file;
       if (!id) continue;
       result[section][id] = { title, fingerprint: fingerprint(src) };
+    }
+    if (section === 'vocabulary') {
+      for (const lesson of readPromotedVocabulary()) {
+        if (!lesson || !lesson.id || !lesson.title || !Array.isArray(lesson.flashcards)) continue;
+        const pairs = lesson.flashcards.filter((w) => w && w.english && w.french).map((w) => [String(w.english), String(w.french)]);
+        result.vocabulary[String(lesson.id)] = { title: lesson.title, fingerprint: pairsFingerprint(pairs) };
+      }
     }
   }
   return result;

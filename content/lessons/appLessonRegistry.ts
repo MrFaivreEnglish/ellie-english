@@ -4,6 +4,7 @@ import type {
   MaterialIconName,
   ResolvedChapterAppLink,
 } from './lessonTypes';
+import { bundledCustomVocabularyLessons } from './bundledCustomLessons';
 import { vocabularyLessons } from './vocabularyRegistry';
 import type { GrammarLesson, VocabularyLesson } from '../../types/lessonTypes';
 
@@ -28,7 +29,7 @@ export const resolveChapterAppLink = (
   const wantedTitle = normalizeTitle(appLink.lessonTitle);
 
   if (appLink.target === 'vocabulary') {
-    const pool = [...(options.vocabularyLessons ?? []), ...vocabularyLessons];
+    const pool = [...(options.vocabularyLessons ?? []), ...bundledCustomVocabularyLessons, ...vocabularyLessons];
     const wantedId = appLink.lessonId?.trim();
     const lesson = (wantedId
       ? pool.find((item) => String(item.id ?? '') === wantedId)

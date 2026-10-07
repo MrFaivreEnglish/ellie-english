@@ -1,6 +1,7 @@
+import { bundledCustomVocabularyLessons } from '../../content/lessons/bundledCustomLessons';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
-import { filterCategoriesByLibrary } from '../packs/packLibrary';
+import { filterCategoriesByLibrary, filterLessonsByLibrary } from '../packs/packLibrary';
 import { getActiveLibraryVocabIds } from '../packs/packStorage';
 import {
   getLearnedFlashcardKeysByLesson,
@@ -10,7 +11,6 @@ import {
 import { shuffleArray } from './vocabularyUtils';
 import type { Word } from '../../types/VocabularyTypes';
 
-const bundledCustomVocabularyLessons = require('../../content/lessons/customVocabularyLessons.json') as any[];
 
 export const getLessonProgressKey = (lesson: any) =>
   normalizeFlashcardLessonKey(String(lesson?.id || lesson?.title || 'lesson'));
@@ -43,7 +43,7 @@ export const getAllVocabularyLessons = async (): Promise<any[]> => {
   const customLessons = await getCustomVocabularyLessons().catch(() => []);
   const libraryIds = await getActiveLibraryVocabIds().catch(() => null);
   return [
-    ...bundledCustomVocabularyLessons,
+    ...filterLessonsByLibrary(bundledCustomVocabularyLessons, libraryIds),
     ...customLessons,
     ...filterCategoriesByLibrary(vocabularyCategories, libraryIds).flatMap((category) => category.lessons),
   ];

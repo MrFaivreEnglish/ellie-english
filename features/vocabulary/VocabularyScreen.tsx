@@ -32,7 +32,7 @@ import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import { getLessonImage, getLessonThumbnailSource, getSerializableVocabularyLesson, shuffleArray } from './vocabularyUtils';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
-import { filterCategoriesByLibrary } from '../packs/packLibrary';
+import { filterCategoriesByLibrary, filterLessonsByLibrary } from '../packs/packLibrary';
 import { getActiveLibraryVocabIds } from '../packs/packStorage';
 import { getMenuCopy } from '../shared/menuCopy';
 import { MAX_XP_PER_PAIR } from './vocabRush/VocabRushGame';
@@ -52,10 +52,10 @@ import {
   uiRadii,
 } from '../shared/uiPrimitives';
 import VocabularyLessonCard from './VocabularyLessonCard';
+import { bundledCustomVocabularyLessons } from '../../content/lessons/bundledCustomLessons';
 import { getLessonHighlightKind, useSeenLessonHighlights } from '../shared/lessonHighlights';
 import { freshFontFamily } from '../shared/freshDirection';
 
-const bundledCustomVocabularyLessons = require('../../content/lessons/customVocabularyLessons.json') as any[];
 
 const STAR_EMOJI = '\u2B50';
 
@@ -164,6 +164,7 @@ const normalizeCustomLesson = (lesson: any) => {
     title: lesson.title.trim(),
     description: typeof lesson.description === 'string' ? lesson.description : '',
     imageUrl: typeof lesson.imageUrl === 'string' ? lesson.imageUrl : '',
+    thumbnailUrl: typeof lesson.thumbnailUrl === 'string' ? lesson.thumbnailUrl : '',
     category: typeof lesson.category === 'string' ? lesson.category : 'Custom',
     flashcards,
   };
@@ -280,16 +281,17 @@ export default function VocabularyScreen() {
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
   const isPortraitTight = windowWidth < NARROW_TRAY_WIDTH;
 
-  const bundledCustomLessons = useMemo(
-    () => bundledCustomVocabularyLessons.map(normalizeCustomLesson).filter(Boolean),
-    []
-  );
-
   const [customLessons, setCustomLessons] = useState<any[]>([]);
   // null = default Ellie (every bundled lesson); an array = the lessons a joined class picked.
   const [libraryIds, setLibraryIds] = useState<string[] | null>(null);
   const bundledCategories = useMemo(
     () => filterCategoriesByLibrary(vocabularyCategories, libraryIds),
+    [libraryIds]
+  );
+  // Lessons promoted from Studio follow the same library choice as the other bundled lessons, so a
+  // teacher's class only has them if that class picked them.
+  const bundledCustomLessons = useMemo(
+    () => filterLessonsByLibrary(bundledCustomVocabularyLessons.map(normalizeCustomLesson).filter(Boolean) as any[], libraryIds),
     [libraryIds]
   );
   const [selectedDifficulty, setSelectedDifficulty] = useState<number | null>(null);
