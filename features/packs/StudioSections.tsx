@@ -5,6 +5,8 @@ import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
+import { bundledCustomVocabularyLessons } from '../../content/lessons/bundledCustomLessons';
+import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import { lessonCategories } from '../../content/lessons/chapterData';
 import { studentAppUrl } from '../../lib/config';
@@ -14,6 +16,7 @@ import {
   duplicateLesson,
   isPinnedChapter,
   isWebUrl,
+  lessonAppStatus,
   makeTeacherChapterId,
   makeTeacherLessonId,
   makeTeacherLink,
@@ -24,6 +27,7 @@ import {
   renumberChapters,
   toggleLibraryCategory,
   toggleLibraryId,
+  withoutLessonsInApp,
   wordsToText,
   type PackDraft,
   type TeacherChapter,
@@ -411,6 +415,8 @@ export function LibraryPicker({ draft, onChange, accent }: { draft: Draft; onCha
 
 // ---- Your lessons --------------------------------------------------------------------------
 
+const statusLabelKey = { liveOnly: 'statusLiveOnly', inApp: 'statusInApp', changed: 'statusChanged' } as const;
+
 export function OwnLessons({
   draft,
   onChange,
@@ -438,6 +444,11 @@ export function OwnLessons({
   const [importNote, setImportNote] = useState<{ text: string; error: boolean } | null>(null);
   const words = useMemo(() => parseWordList(text), [text]);
   const canAdd = title.trim().length > 0 && words.length > 0;
+  // Owner mode: how many of the live lessons the app already holds word for word.
+  const lessonsInApp = useMemo(
+    () => (ownerMode ? withoutLessonsInApp(draft.lessons, bundledCustomVocabularyLessons).removed : 0),
+    [ownerMode, draft.lessons]
+  );
 
   // Headings students already know (the built-in categories), plus any the owner added.
   const categoryChoices = useMemo(() => {
@@ -640,6 +651,20 @@ export function OwnLessons({
       {draft.lessons.length > 0 && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{t('lessonsAdded')}</Text>
+          {ownerMode && (
+            <>
+              <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('promoteHint')}</Text>
+              {lessonsInApp > 0 && (
+                <Pressable
+                  onPress={() => confirmDestructive(t('clearInAppTitle'), t('clearInAppBody'), () => onChange({ lessons: withoutLessonsInApp(draft.lessons, bundledCustomVocabularyLessons).lessons }))}
+                  style={[styles.button, { backgroundColor: colors.surface, alignSelf: 'flex-start' }]}
+                  accessibilityRole="button"
+                >
+                  <Text style={[styles.buttonText, { color: colors.text }]}>{t('clearInApp', { count: lessonsInApp })}</Text>
+                </Pressable>
+              )}
+            </>
+          )}
           {draft.lessons.map((lesson, index) => (
             <View key={lesson.id} style={[styles.ownRow, { borderColor: colors.border }]}>
               <View style={[styles.ownThumb, { backgroundColor: colors.surface }]}>
@@ -654,6 +679,7 @@ export function OwnLessons({
                 <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>
                   {ownerMode ? `${lesson.category} · ` : ''}
                   {t('words', { count: lesson.flashcards.length })}
+                  {ownerMode ? ` · ${t(statusLabelKey[lessonAppStatus(lesson, bundledCustomVocabularyLessons)])}` : ''}
                 </Text>
               </View>
               <Pressable

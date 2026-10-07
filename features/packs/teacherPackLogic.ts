@@ -191,3 +191,44 @@ export const sameContent = (a: PackDraft, b: PackDraft) =>
   JSON.stringify(sorted(a.hiddenGrammarLessons)) === JSON.stringify(sorted(b.hiddenGrammarLessons)) &&
   JSON.stringify(a.lessons) === JSON.stringify(b.lessons) &&
   JSON.stringify(a.chapters) === JSON.stringify(b.chapters);
+
+// Where one of the owner's lessons stands compared with the copy inside the app (the lessons promoted with
+// `npm run promote`, as they were when this Studio was built):
+//   liveOnly: students get it from the internet only
+//   inApp:    the app has the same lesson, word for word
+//   changed:  the app has a lesson with this id, but it was edited in Studio since
+export type AppStatus = 'liveOnly' | 'inApp' | 'changed';
+
+// A lesson as the app holds it (bundled JSON) or as Studio edits it; only the fields compared here.
+type ComparableLesson = {
+  id?: string | number;
+  title?: string;
+  category?: string;
+  description?: string;
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  flashcards?: any[];
+};
+
+const lessonSignature = (lesson: ComparableLesson) =>
+  JSON.stringify([
+    (lesson.title ?? '').trim(),
+    (lesson.category ?? '').trim() || 'Custom',
+    (lesson.description ?? '').trim(),
+    (lesson.imageUrl ?? '').trim(),
+    (lesson.thumbnailUrl ?? '').trim(),
+    (lesson.flashcards ?? []).map((word) => [String(word?.english ?? '').trim(), String(word?.french ?? '').trim()]),
+  ]);
+
+export const lessonAppStatus = (lesson: TeacherLesson, inApp: ComparableLesson[]): AppStatus => {
+  const bundled = inApp.find((item) => String(item.id) === lesson.id);
+  if (!bundled) return 'liveOnly';
+  return lessonSignature(bundled) === lessonSignature(lesson) ? 'inApp' : 'changed';
+};
+
+// For clearing the live list once the app update has gone out: lessons that are identical in the app go,
+// the rest stay. Returns how many were removed too.
+export const withoutLessonsInApp = (lessons: TeacherLesson[], inApp: ComparableLesson[]) => {
+  const kept = lessons.filter((lesson) => lessonAppStatus(lesson, inApp) !== 'inApp');
+  return { lessons: kept, removed: lessons.length - kept.length };
+};

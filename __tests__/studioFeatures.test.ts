@@ -730,3 +730,33 @@ describe('switching single grammar lessons off', () => {
     expect(same(draft({ hiddenGrammarLessons: ['1', '2'] }), draft({ hiddenGrammarLessons: ['2', '1'] }))).toBe(true);
   });
 });
+
+describe('owner lessons: in the app or live only', () => {
+  const { lessonAppStatus, withoutLessonsInApp } = require('../features/packs/teacherPackLogic');
+  const lesson = (id: string, english = 'cat') => ({
+    id,
+    title: 'Pets',
+    category: 'Animals',
+    description: '',
+    flashcards: [{ english, french: 'chat' }],
+  });
+
+  it('says live only when the app has no lesson with that id', () => {
+    expect(lessonAppStatus(lesson('pack-1'), [])).toBe('liveOnly');
+    expect(lessonAppStatus(lesson('pack-1'), [lesson('pack-2')])).toBe('liveOnly');
+  });
+
+  it('says in the app when the words and details match, ignoring spacing and case of nothing but whitespace', () => {
+    expect(lessonAppStatus({ ...lesson('pack-1'), title: ' Pets ' }, [lesson('pack-1')])).toBe('inApp');
+  });
+
+  it('says changed when the lesson was edited after it went into the app', () => {
+    expect(lessonAppStatus(lesson('pack-1', 'dog'), [lesson('pack-1')])).toBe('changed');
+  });
+
+  it('clears only the lessons that are identical in the app', () => {
+    const result = withoutLessonsInApp([lesson('pack-1'), lesson('pack-2'), lesson('pack-3', 'dog')], [lesson('pack-1'), lesson('pack-3')]);
+    expect(result.lessons.map((item: any) => item.id)).toEqual(['pack-2', 'pack-3']);
+    expect(result.removed).toBe(1);
+  });
+});
