@@ -173,6 +173,18 @@ describe('sharing', () => {
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;');
     expect(html).toContain('&quot;b&quot;');
+    expect(html).not.toContain('class="credit"');
+  });
+
+  it('puts the Ellie credit at the foot of the board sheet when given', () => {
+    const html = buildPrintSheetHtml({
+      name: 'Mrs Martin',
+      link: 'https://x.y/?teacher=ABCD-23',
+      code: 'ABCD-23',
+      qr: 'data:image/png;base64,AAA',
+      labels: { heading: 'Revise', subtitle: 'Class', scan: 'Scan', codeIntro: 'Code:', alt: 'QR', credit: 'Ellie · created by Mr Faivre' },
+    });
+    expect(html).toContain('class="credit">Ellie · created by Mr Faivre</p>');
   });
 });
 

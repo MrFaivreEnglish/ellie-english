@@ -8,7 +8,7 @@ const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 // A one-page handout for the classroom board: the teacher's name, a big QR code, the link and the code.
-export type PrintLabels = { heading: string; subtitle: string; scan: string; codeIntro: string; alt: string };
+export type PrintLabels = { heading: string; subtitle: string; scan: string; codeIntro: string; alt: string; credit?: string };
 
 export const buildPrintSheetHtml = ({ name, link, code, qr, labels, lang = 'en' }: {
   name: string;
@@ -26,6 +26,7 @@ export const buildPrintSheetHtml = ({ name, link, code, qr, labels, lang = 'en' 
   img { width: 420px; height: 420px; margin: 24px auto; display: block; }
   .link { font-size: 20px; word-break: break-all; }
   .code { font-size: 36px; font-weight: 700; letter-spacing: 6px; margin-top: 18px; }
+  .credit { font-size: 15px; color: #777; margin-top: 56px; }
 </style></head>
 <body>
   <h1>${escapeHtml(labels.heading)}</h1>
@@ -34,7 +35,8 @@ export const buildPrintSheetHtml = ({ name, link, code, qr, labels, lang = 'en' 
   <p>${escapeHtml(labels.scan)}</p>
   <p class="link">${escapeHtml(link)}</p>
   <p>${escapeHtml(labels.codeIntro)}</p>
-  <p class="code">${escapeHtml(code)}</p>
+  <p class="code">${escapeHtml(code)}</p>${labels.credit ? `
+  <p class="credit">${escapeHtml(labels.credit)}</p>` : ''}
 </body></html>`;
 
 export const openPrintSheet = (html: string) => {

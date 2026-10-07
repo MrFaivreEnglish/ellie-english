@@ -107,6 +107,7 @@ export function HomeSection({
           scan: t('printScan'),
           codeIntro: t('printCode'),
           alt: t('qrAlt'),
+          credit: t('printCredit'),
         },
       })
     );

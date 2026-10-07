@@ -227,6 +227,7 @@ const en = {
   printOurClass: 'Our English class',
   printScan: 'Scan with your phone, or open this link:',
   printCode: 'Or type this code in Ellie, Settings, Teacher code:',
+  printCredit: 'Ellie · created by Mr Faivre',
 
   // Original Ellie (owner)
   workspaceOriginal: 'Original Ellie',
@@ -491,6 +492,7 @@ const fr: Record<keyof typeof en, string> = {
   printOurClass: 'Notre cours d’anglais',
   printScan: 'Scannez avec votre téléphone, ou ouvrez ce lien :',
   printCode: 'Ou saisissez ce code dans Ellie, Réglages, Code enseignant :',
+  printCredit: 'Ellie · créée par M. Faivre',
 
   workspaceOriginal: 'Ellie d’origine',
   workspaceTeacher: 'Ma version enseignant',
