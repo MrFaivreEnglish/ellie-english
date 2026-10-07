@@ -101,6 +101,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const [restorable, setRestorable] = useState<Draft | null>(null);
   // The original Ellie (owner only)
   const [live, setLive] = useState<{ version: number; publishedAt: string } | null>(null);
+  const [originalStats, setOriginalStats] = useState<DailyOpens[]>([]);
   const [liveDraft, setLiveDraft] = useState<Draft | null>(null);
   const [liveSaved, setLiveSaved] = useState<Draft | null>(null);
   const [liveRestorable, setLiveRestorable] = useState<Draft | null>(null);
@@ -117,6 +118,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     try {
       const content = await fetchLiveContent();
       setLive({ version: content.version, publishedAt: content.publishedAt });
+      setOriginalStats(content.stats);
       setLiveDraft(liveToDraft(content));
       setLiveSaved(liveToDraft(content));
       setLiveRestorable(null);
@@ -574,7 +576,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
 
       {isOriginal ? (
         <>
-          {section === 'home' && <OriginalHome draft={current} onGo={setSection} accent={accent} />}
+          {section === 'home' && <OriginalHome draft={current} onGo={setSection} accent={accent} stats={originalStats} />}
           {section === 'mine' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
           {section === 'chapters' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} />}
           {section === 'teachers' && <AdminTeachers />}

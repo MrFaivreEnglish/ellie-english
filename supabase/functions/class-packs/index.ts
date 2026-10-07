@@ -7,6 +7,7 @@ const PACKS_TABLE = 'class_packs';
 const TEACHERS_TABLE = 'class_pack_teachers';
 const ADMIN_TABLE = 'admin_content_publishers';
 const DAILY_TABLE = 'class_pack_daily';
+const ORIGINAL_DAILY_TABLE = 'original_daily';
 // The original Ellie's content (the row every install without a teacher code reads).
 const LIVE_TABLE = 'published_admin_content';
 const MAX_LIVE_ITEMS = 1000;
@@ -336,9 +337,13 @@ Deno.serve(async (request) => {
       const { data: live, error: liveError } = await db.from(LIVE_TABLE).select('version,payload,published_at').eq('id', 'live').maybeSingle();
       if (liveError) return jsonResponse({ error: 'Could not load the original Ellie.' }, 500);
       const payload: any = live?.payload ?? {};
+      // Openings of the original Ellie. If the table does not exist yet (migration not run), no numbers.
+      const since = isoDay(new Date(Date.now() - (STATS_DAYS - 1) * 86400000));
+      const { data: daily } = await db.from(ORIGINAL_DAILY_TABLE).select('day,opens').gte('day', since);
       return jsonResponse({
         version: Number(live?.version ?? 0),
         publishedAt: live?.published_at ?? '',
+        stats: buildDailySeries(daily ?? []),
         customVocabularyLessons: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons : [],
         customChapters: Array.isArray(payload.customChapters) ? payload.customChapters : [],
       });

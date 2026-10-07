@@ -493,8 +493,14 @@ describe('editing the original Ellie', () => {
   it('reads what is already published, even before anything was', async () => {
     const { fetchLiveContent } = require('../features/packs/teacherPackApi');
     respond({ version: 0, publishedAt: '', customVocabularyLessons: [], customChapters: [] });
-    expect(await fetchLiveContent()).toEqual({ version: 0, publishedAt: '', lessons: [], chapters: [] });
+    expect(await fetchLiveContent()).toEqual({ version: 0, publishedAt: '', lessons: [], chapters: [], stats: [] });
     expect(calls[0].body).toEqual({ action: 'admin-live-get' });
+  });
+
+  it('reads the openings of the original Ellie that come with it', async () => {
+    const { fetchLiveContent } = require('../features/packs/teacherPackApi');
+    respond({ version: 1, publishedAt: '', customVocabularyLessons: [], customChapters: [], stats: [{ day: '2026-10-06', opens: 4 }, { day: '2026-10-07', opens: '9' }] });
+    expect((await fetchLiveContent()).stats).toEqual([{ day: '2026-10-06', opens: 4 }, { day: '2026-10-07', opens: 9 }]);
   });
 
   it('writes existing lessons and chapters back without losing anything', async () => {
@@ -795,5 +801,54 @@ describe('owner lessons with groups and a rating', () => {
   it('sees a change of rating or of group as an edit', () => {
     expect(lessonAppStatus({ ...studio, difficulty: 3 }, [promoted])).toBe('changed');
     expect(lessonAppStatus({ ...studio, flashcards: studio.flashcards.map((word) => ({ ...word, group: 'Other group' })) }, [promoted])).toBe('changed');
+  });
+});
+
+describe('counting openings of the original Ellie', () => {
+  const store: Record<string, string> = {};
+  const calls: string[] = [];
+
+  const load = () => {
+    let storage!: typeof import('../features/packs/packStorage');
+    jest.isolateModules(() => {
+      storage = require('../features/packs/packStorage');
+    });
+    return storage;
+  };
+
+  beforeEach(() => {
+    for (const key of Object.keys(store)) delete store[key];
+    calls.length = 0;
+    jest.mocked(AsyncStorage.getItem).mockImplementation((key: string) => Promise.resolve(store[key] ?? null));
+    jest.mocked(AsyncStorage.setItem).mockImplementation((key: string, value: string) => {
+      store[key] = value;
+      return Promise.resolve();
+    });
+    (globalThis as any).fetch = jest.fn((url: string) => {
+      calls.push(url);
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(null) });
+    });
+  });
+
+  it('counts one opening per device per day, sending nothing about the device', async () => {
+    const storage = load();
+    await storage.recordOriginalOpenOncePerDay(new Date('2026-10-07T10:00:00Z'));
+    await storage.recordOriginalOpenOncePerDay(new Date('2026-10-07T18:00:00Z'));
+    expect(calls.filter((url) => url.includes('record_original_open'))).toHaveLength(1);
+    await storage.recordOriginalOpenOncePerDay(new Date('2026-10-08T08:00:00Z'));
+    expect(calls.filter((url) => url.includes('record_original_open'))).toHaveLength(2);
+    expect((globalThis as any).fetch.mock.calls[0][1].body).toBe('{}');
+  });
+
+  it('leaves a teacher’s class to its own counter', async () => {
+    store['@ellie_active_pack_code_v1'] = 'ABCD-23';
+    await load().recordOriginalOpenOncePerDay(new Date('2026-10-07T10:00:00Z'));
+    expect(calls).toEqual([]);
+  });
+
+  it('tries again later if the count could not be sent', async () => {
+    (globalThis as any).fetch = jest.fn(() => Promise.reject(new Error('offline')));
+    await load().recordOriginalOpenOncePerDay(new Date('2026-10-07T10:00:00Z'));
+    expect(store['@ellie_original_open_day_v1']).toBeUndefined();
   });
 });

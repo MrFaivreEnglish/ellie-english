@@ -241,6 +241,8 @@ export type LiveContent = {
   publishedAt: string;
   lessons: TeacherLesson[];
   chapters: TeacherChapter[];
+  // Openings of the original Ellie, last days, oldest first.
+  stats: DailyOpens[];
 };
 
 export const fetchLiveContent = async (): Promise<LiveContent> => {
@@ -255,6 +257,9 @@ export const fetchLiveContent = async (): Promise<LiveContent> => {
     publishedAt: typeof payload.publishedAt === 'string' ? payload.publishedAt : '',
     lessons: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons.map(parseLesson) : [],
     chapters: Array.isArray(payload.customChapters) ? payload.customChapters.map(parseChapter) : [],
+    stats: Array.isArray(payload.stats)
+      ? payload.stats.map((row: any): DailyOpens => ({ day: String(row.day), opens: Number(row.opens) || 0 }))
+      : [],
   };
 };
 

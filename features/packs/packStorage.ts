@@ -150,6 +150,29 @@ export const recordPackOpenOncePerDay = async (now = new Date()): Promise<void> 
   } catch {}
 };
 
+const LAST_ORIGINAL_OPEN_KEY = '@ellie_original_open_day_v1';
+
+// The same for the original Ellie (no teacher code): "opened today on a device", at most once per
+// device per day. Nothing is sent but the call itself, so the owner's Studio can show a count.
+export const recordOriginalOpenOncePerDay = async (now = new Date()): Promise<void> => {
+  try {
+    if ((await getActivePackCode()) || !supabaseUrl || !supabaseAnonKey) return;
+    const day = now.toISOString().slice(0, 10);
+    if ((await AsyncStorage.getItem(LAST_ORIGINAL_OPEN_KEY)) === day) return;
+
+    const response = await fetch(`${supabaseUrl}/rest/v1/rpc/record_original_open`, {
+      method: 'POST',
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${supabaseAnonKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+    });
+    if (response.ok) await AsyncStorage.setItem(LAST_ORIGINAL_OPEN_KEY, day);
+  } catch {}
+};
+
 const applyEntryCode = async (): Promise<void> => {
   // Teacher features off: a ?teacher= link does nothing.
   if (!teacherFeaturesEnabled) return;
@@ -182,5 +205,6 @@ export const applyEntryTeacherCode = async (): Promise<void> => {
   } finally {
     // Not awaited: counting must never slow the launch down.
     void recordPackOpenOncePerDay();
+    void recordOriginalOpenOncePerDay();
   }
 };

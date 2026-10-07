@@ -130,9 +130,6 @@ export function HomeSection({
     { title: t('step3Title'), detail: published ? t('step3Done') : t('step3Todo'), done: published, go: 'home' as Section },
   ];
 
-  const weekTotal = stats.slice(-7).reduce((sum, day) => sum + day.opens, 0);
-  const maxOpens = Math.max(1, ...stats.map((day) => day.opens));
-
   return (
     <>
       <SectionHeader title={t('homeTitle')} subtitle={t('homeSubtitle')} />
@@ -233,26 +230,7 @@ export function HomeSection({
         )}
       </View>
 
-      <View style={[styles.card, cardStyle]}>
-        <Text style={[styles.cardTitle, { color: colors.text }]}>{t('statsTitle')}</Text>
-        {weekTotal === 0 ? (
-          <Text style={[styles.body, { color: colors.secondaryText }]}>{t('statsNone')}</Text>
-        ) : (
-          <>
-            <Text style={[styles.linkText, { color: colors.text }]}>{t('statsWeek', { count: weekTotal })}</Text>
-            <View style={styles.statBars}>
-              {stats.map((day) => (
-                <View
-                  key={day.day}
-                  accessibilityLabel={`${day.day}: ${day.opens}`}
-                  style={[styles.statBar, { backgroundColor: accent, height: Math.max(2, Math.round((day.opens / maxOpens) * 64)) }]}
-                />
-              ))}
-            </View>
-          </>
-        )}
-        <Text style={[styles.body, { color: colors.secondaryText }]}>{t('statsNote')}</Text>
-      </View>
+      <UsageStats stats={stats} accent={accent} title={t('statsTitle')} none={t('statsNone')} />
 
       {!steps.every((step) => step.done) && (
       <View style={[styles.card, cardStyle]}>
@@ -1164,7 +1142,48 @@ export function ChaptersEditor({
 
 // ---- Original Ellie overview ---------------------------------------------------------------
 
-export function OriginalHome({ draft, onGo, accent }: { draft: Draft; onGo: (section: Section) => void; accent: string }) {
+// "N openings in the last 7 days" and one bar per day: how many times Ellie was opened on a device.
+function UsageStats({ stats, accent, title, none }: { stats: DailyOpens[]; accent: string; title: string; none: string }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const weekTotal = stats.slice(-7).reduce((sum, day) => sum + day.opens, 0);
+  const maxOpens = Math.max(1, ...stats.map((day) => day.opens));
+
+  return (
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[styles.cardTitle, { color: colors.text }]}>{title}</Text>
+      {weekTotal === 0 ? (
+        <Text style={[styles.body, { color: colors.secondaryText }]}>{none}</Text>
+      ) : (
+        <>
+          <Text style={[styles.linkText, { color: colors.text }]}>{t('statsWeek', { count: weekTotal })}</Text>
+          <View style={styles.statBars}>
+            {stats.map((day) => (
+              <View
+                key={day.day}
+                accessibilityLabel={`${day.day}: ${day.opens}`}
+                style={[styles.statBar, { backgroundColor: accent, height: Math.max(2, Math.round((day.opens / maxOpens) * 64)) }]}
+              />
+            ))}
+          </View>
+        </>
+      )}
+      <Text style={[styles.body, { color: colors.secondaryText }]}>{t('statsNote')}</Text>
+    </View>
+  );
+}
+
+export function OriginalHome({
+  draft,
+  onGo,
+  accent,
+  stats,
+}: {
+  draft: Draft;
+  onGo: (section: Section) => void;
+  accent: string;
+  stats: DailyOpens[];
+}) {
   const { colors } = useTheme();
   const { t } = useStudioText();
   const cardStyle = { backgroundColor: colors.card, borderColor: colors.border };
@@ -1174,6 +1193,8 @@ export function OriginalHome({ draft, onGo, accent }: { draft: Draft; onGo: (sec
   return (
     <>
       <SectionHeader title={t('originalTitle')} subtitle={t('originalSubtitle')} />
+
+      <UsageStats stats={stats} accent={accent} title={t('statsOriginalTitle')} none={t('statsOriginalNone')} />
 
       <View style={[styles.card, cardStyle]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>{t('originalAddedTitle')}</Text>
