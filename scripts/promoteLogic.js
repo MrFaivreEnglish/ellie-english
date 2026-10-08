@@ -58,8 +58,8 @@ const pascalCase = (title) => {
   return /^[0-9]/.test(joined) ? `Lesson${joined}` : joined || 'Lesson';
 };
 
-const moduleNameFor = (title, taken) => {
-  const base = `${pascalCase(title)}Vocab`;
+const moduleNameFor = (title, taken, suffix = 'Vocab') => {
+  const base = `${pascalCase(title)}${suffix}`;
   let name = base;
   for (let n = 2; taken.has(name); n += 1) name = `${base}${n}`;
   return name;
@@ -125,10 +125,12 @@ const renderIndex = (modules) =>
 // Live lessons are taken in Studio's order. A lesson whose id is already promoted keeps its file and its
 // place; a new one gets a file named after its title and goes first. Nothing is ever removed.
 // localThumbnails: { [lesson id]: file name } for the cards whose picture is saved in the app.
-const planPromotion = (live, existing, localThumbnails = {}) => {
+// occupied: names of the files already in content/vocabulary. A new lesson never takes one of them, so a
+// lesson called "Weather" cannot overwrite the built-in WeatherVocab.ts.
+const planPromotion = (live, existing, localThumbnails = {}, occupied = []) => {
   const incoming = live.map(toBundledVocabularyLesson).filter(Boolean);
   const byId = new Map(existing.map((entry) => [entry.id, entry]));
-  const taken = new Set(existing.map((entry) => entry.module));
+  const taken = new Set([...existing.map((entry) => entry.module), ...occupied]);
 
   const files = [];
   const added = [];

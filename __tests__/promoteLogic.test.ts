@@ -190,3 +190,19 @@ describe('groups and difficulty in a promoted file', () => {
     expect(toBundledVocabularyLesson({ ...live('pack-1', 'X'), difficulty: 7 }).difficulty).toBeUndefined();
   });
 });
+
+describe('never overwriting a built-in lesson file', () => {
+  it('gives a lesson titled like an existing file a different file name', () => {
+    const plan = planPromotion([live('pack-1', 'Weather')], [], {}, ['WeatherVocab', 'ActivityVocab']);
+    expect(plan.files.map((file: any) => file.module)).toEqual(['WeatherVocab2']);
+    expect(plan.files[0].source).toContain('const WeatherVocab2 = {');
+    expect(plan.indexSource).toContain("import WeatherVocab2 from '../vocabulary/WeatherVocab2';");
+  });
+
+  it('keeps the file a promoted lesson already has, even if a built-in file now has its name', () => {
+    const existing = [onDisk(live('pack-1', 'Hello'), 'HelloVocab')];
+    const plan = planPromotion([live('pack-1', 'Hello')], existing, {}, ['HelloVocab']);
+    expect(plan.files).toEqual([]);
+    expect(plan.moduleById['pack-1']).toBe('HelloVocab');
+  });
+});

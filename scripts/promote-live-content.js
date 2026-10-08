@@ -145,7 +145,8 @@ const promote = async () => {
   repairIndex(existing, missing);
   // Pass 1 gives every lesson its file name; then each card picture is saved in the app (or reused when it
   // has not changed), and pass 2 writes the files with the local picture.
-  const firstPass = planPromotion(live, existing);
+  const occupied = fs.readdirSync(VOCAB_DIR).filter((name) => name.endsWith('.ts')).map((name) => name.slice(0, -3));
+  const firstPass = planPromotion(live, existing, {}, occupied);
   const localThumbnails = {};
   for (const lesson of firstPass.lessons) {
     if (!lesson.thumbnailUrl) continue;
@@ -163,7 +164,7 @@ const promote = async () => {
       }
     }
   }
-  const plan = planPromotion(live, existing, localThumbnails);
+  const plan = planPromotion(live, existing, localThumbnails, occupied);
 
   const list = (title, lessons) =>
     lessons.length ? `${title}:\n${lessons.map((lesson) => `  ${lesson.id}  ${lesson.title} (${lesson.flashcards.length} words)`).join('\n')}` : null;
