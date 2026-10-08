@@ -12,7 +12,7 @@ import { useTheme } from '../settings/ThemeContext';
 import { getTopSafeAreaInset } from '../shared/responsiveLayout';
 import { useEnglishSpeech } from '../shared/useEnglishSpeech';
 import { vocabularyLessons } from '../../content/lessons/vocabularyRegistry';
-import { grammarCategories, grammarLessons as allGrammarLessons } from '../../content/lessons/grammarRegistry';
+import { useGrammarCatalog } from '../grammar/useGrammarCatalog';
 import { filterGrammarCategories, flattenGrammarLessons } from '../packs/packLibrary';
 import { getActivePackSettings } from '../packs/packStorage';
 import { getAllVocabularyLessons, vocabularyWordKey } from '../vocabulary/knownWords';
@@ -45,7 +45,12 @@ export default function SearchScreen() {
   // Built-in lessons are searchable straight away; teacher-added ones join once loaded.
   const [vocabularySource, setVocabularySource] = React.useState<any[]>(vocabularyLessons);
   // A joined class's teacher can switch grammar topics off; search must not surface them.
-  const [grammarLessons, setGrammarLessons] = React.useState<any[]>(allGrammarLessons);
+  const grammarCatalog = useGrammarCatalog();
+  const [hiddenGrammar, setHiddenGrammar] = React.useState<{ topics: string[]; lessons: string[] }>({ topics: [], lessons: [] });
+  const grammarLessons = React.useMemo(
+    () => flattenGrammarLessons(filterGrammarCategories(grammarCatalog.categories, hiddenGrammar.topics, hiddenGrammar.lessons)),
+    [grammarCatalog.categories, hiddenGrammar]
+  );
 
   React.useEffect(() => {
     let active = true;
@@ -57,9 +62,7 @@ export default function SearchScreen() {
     getActivePackSettings()
       .then((settings) => {
         if (active && (settings?.hiddenGrammarTopics.length || settings?.hiddenGrammarLessons.length)) {
-          setGrammarLessons(
-            flattenGrammarLessons(filterGrammarCategories(grammarCategories, settings.hiddenGrammarTopics, settings.hiddenGrammarLessons))
-          );
+          setHiddenGrammar({ topics: settings.hiddenGrammarTopics, lessons: settings.hiddenGrammarLessons });
         }
       })
       .catch(() => {});

@@ -1,18 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
-import { grammarCategories as bundledGrammarCategories } from '../../content/lessons/grammarRegistry';
-import { flattenGrammarLessons } from '../packs/packLibrary';
-import { mergeCustomGrammar } from './customGrammar';
-import { getCustomGrammarLessons } from './customGrammarStorage';
+import { emptyBuiltInEdits } from '../lessons/builtInEditsSchema';
+import { buildGrammarCatalog, getGrammarCatalog } from './customGrammarStorage';
 
-// The built-in grammar lessons plus the ones written in Studio (none for a class pack), before any
-// topic is hidden. `refresh` fetches again; it also runs when the app comes back to the foreground.
+// The grammar lessons the screens list: the built-in ones with the owner's edits, plus the ones written in
+// Studio (none for a class pack), before any topic is hidden. `refresh` fetches again; it also runs when the
+// app comes back to the foreground.
 export function useGrammarCatalog() {
-  const [custom, setCustom] = useState<any[]>([]);
+  const [source, setSource] = useState<Awaited<ReturnType<typeof getGrammarCatalog>> | null>(null);
 
   const refresh = useCallback(async () => {
     try {
-      setCustom(await getCustomGrammarLessons({ forceRefresh: true }));
+      setSource(await getGrammarCatalog({ forceRefresh: true }));
     } catch {
       // Keep what is already shown.
     }
@@ -26,8 +25,8 @@ export function useGrammarCatalog() {
     return () => subscription.remove();
   }, [refresh]);
 
-  const categories = useMemo(() => mergeCustomGrammar(bundledGrammarCategories, custom), [custom]);
-  const lessons = useMemo(() => flattenGrammarLessons(categories), [categories]);
+  // Until the first load, the built-in lessons as they are.
+  const catalog = useMemo(() => source ?? { ...buildGrammarCatalog([], emptyBuiltInEdits()), edits: emptyBuiltInEdits() }, [source]);
 
-  return { categories, lessons, customLessons: custom, refresh };
+  return { categories: catalog.categories, lessons: catalog.lessons, edits: catalog.edits, refresh };
 }

@@ -33,7 +33,11 @@ export const resolveChapterAppLink = (
     const wantedId = appLink.lessonId?.trim();
     const lesson = (wantedId
       ? pool.find((item) => String(item.id ?? '') === wantedId)
-      : null) ?? pool.find((item) => normalizeTitle(item.title) === wantedTitle);
+      : null) ?? pool.find(
+      (item) =>
+        normalizeTitle(item.title) === wantedTitle ||
+        normalizeTitle((item as { originalTitle?: string }).originalTitle ?? '') === wantedTitle
+    );
     if (!lesson) return null;
 
     return {
@@ -49,7 +53,11 @@ export const resolveChapterAppLink = (
     const wantedId = appLink.lessonId?.trim();
     const lesson = (wantedId
       ? pool.find((item) => String(item.id ?? '') === wantedId)
-      : null) ?? pool.find((item) => normalizeTitle(item.title) === wantedTitle);
+      : null) ?? pool.find(
+      (item) =>
+        normalizeTitle(item.title) === wantedTitle ||
+        normalizeTitle((item as { originalTitle?: string }).originalTitle ?? '') === wantedTitle
+    );
     if (!lesson) return null;
 
     return {

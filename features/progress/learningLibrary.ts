@@ -1,4 +1,4 @@
-import { grammarLessons } from '../../content/lessons/grammarRegistry';
+import { getGrammarCatalog } from '../grammar/customGrammarStorage';
 import {
   getGrammarLessonProgressCounts,
   getGrammarLessonProgressKey,
@@ -136,7 +136,7 @@ const getLearnedWordGroups = async (): Promise<{ groups: LearnedWordGroup[]; tot
 };
 
 const getPractisedGrammarLessons = async (): Promise<PractisedGrammarLesson[]> => {
-  const keyed = grammarLessons
+  const keyed = (await getGrammarCatalog()).lessons
     .filter((lesson) => lesson?.title)
     .map((lesson) => ({ title: String(lesson.title), key: getGrammarLessonProgressKey(lesson) }));
   const counts = await getGrammarLessonProgressCounts(keyed.map((lesson) => lesson.key));

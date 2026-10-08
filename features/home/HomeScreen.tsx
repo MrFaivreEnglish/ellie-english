@@ -40,7 +40,9 @@ import { getLastLesson, type LastLessonEntry } from '../progress/lastLessonStora
 import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
 import { checkAndMarkFirstVisit } from './firstVisitStorage';
 import FirstVisitModal from './FirstVisitModal';
-import { grammarCategories, grammarLessons } from '../../content/lessons/grammarRegistry';
+import { useGrammarCatalog } from '../grammar/useGrammarCatalog';
+import { applyVocabularyEditsToList } from '../lessons/builtInEdits';
+import { hasBuiltInEdits } from '../lessons/builtInEditsSchema';
 import { filterGrammarCategories, flattenGrammarLessons } from '../packs/packLibrary';
 import { getActiveLibraryVocabIds, getActivePackSettings } from '../packs/packStorage';
 import { vocabularyLessons } from '../../content/lessons/vocabularyRegistry';
@@ -97,10 +99,15 @@ const normalizeLessonTitle = (title: string) =>
 
 // customLessons are the vocabulary lessons added on top of the built-in ones (from Studio or a teacher's
 // Ellie). They have to be searched too, or "Continue" could never find the lesson a student was on.
-const findLastLessonTarget = (entry: LastLessonEntry | null, customLessons: any[] = []) => {
+const findLastLessonTarget = (
+  entry: LastLessonEntry | null,
+  customLessons: any[] = [],
+  grammarLessons: any[] = [],
+  bundledVocabulary: any[] = vocabularyLessons
+) => {
   if (!entry) return null;
 
-  const allVocabularyLessons = [...customLessons, ...vocabularyLessons];
+  const allVocabularyLessons = [...customLessons, ...bundledVocabulary];
   const primaryLessons = entry.type === 'grammar' ? grammarLessons : allVocabularyLessons;
   const fallbackLessons = entry.type === 'grammar' ? allVocabularyLessons : grammarLessons;
   const wantedTitle = normalizeLessonTitle(entry.title);
@@ -167,8 +174,25 @@ export default function HomeScreen() {
   const [milestoneWords, setMilestoneWords] = React.useState<Word[]>([]);
   const seenLessonHighlights = useSeenLessonHighlights();
   // A teacher's Ellie shows only some lessons: a tile's badge counts those only. null = all (original Ellie).
-  const [visibleVocabularyIds, setVisibleVocabularyIds] = React.useState<ReadonlySet<string> | null>(null);
-  const [visibleGrammarIds, setVisibleGrammarIds] = React.useState<ReadonlySet<string> | null>(null);
+  const [libraryVocabIds, setLibraryVocabIds] = React.useState<string[] | null>(null);
+  const [packGrammarHidden, setPackGrammarHidden] = React.useState<{ topics: string[]; lessons: string[] } | null>(null);
+  // The built-in lessons with the owner's edits from Studio (hidden, renamed...), and grammar written in Studio.
+  const grammarCatalog = useGrammarCatalog();
+  const builtInEdits = grammarCatalog.edits;
+  const editedVocabulary = React.useMemo(() => applyVocabularyEditsToList(vocabularyLessons, builtInEdits.vocabulary), [builtInEdits.vocabulary]);
+  const visibleVocabularyIds = React.useMemo<ReadonlySet<string> | null>(() => {
+    const hidesSome = Object.values(builtInEdits.vocabulary).some((edit) => edit.hidden);
+    if (!libraryVocabIds && !hidesSome) return null;
+    const allowed = libraryVocabIds ? new Set(libraryVocabIds) : null;
+    return new Set(editedVocabulary.map((lesson: any) => String(lesson.id)).filter((id: string) => !allowed || allowed.has(id)));
+  }, [libraryVocabIds, builtInEdits.vocabulary, editedVocabulary]);
+  const visibleGrammarIds = React.useMemo<ReadonlySet<string> | null>(() => {
+    const packHides = !!packGrammarHidden && (packGrammarHidden.topics.length > 0 || packGrammarHidden.lessons.length > 0);
+    if (!packHides && !hasBuiltInEdits(builtInEdits)) return null;
+    return new Set(
+      flattenGrammarLessons(filterGrammarCategories(grammarCatalog.categories, packGrammarHidden?.topics ?? [], packGrammarHidden?.lessons ?? [])).map((lesson: any) => String(lesson.id))
+    );
+  }, [packGrammarHidden, builtInEdits, grammarCatalog.categories]);
   const tileHighlights: Record<string, LessonHighlightKind | undefined> = {
     Grammar: getSectionHighlightKind('grammar', seenLessonHighlights, Date.now(), visibleGrammarIds),
     Vocabulary: getSectionHighlightKind('vocabulary', seenLessonHighlights, Date.now(), visibleVocabularyIds),
@@ -230,8 +254,8 @@ export default function HomeScreen() {
   );
   const accountPillAccent = accountAvatarColorPreset.accentColor;
   const continueLessonTarget = React.useMemo(
-    () => findLastLessonTarget(lastLesson, customVocabularyLessons),
-    [lastLesson, customVocabularyLessons]
+    () => findLastLessonTarget(lastLesson, customVocabularyLessons, grammarCatalog.lessons, editedVocabulary),
+    [lastLesson, customVocabularyLessons, grammarCatalog.lessons, editedVocabulary]
   );
   // The highest milestone reached and not yet dismissed. Shown once, then never again.
   const reachedMilestone = React.useMemo(() => getMilestoneProgress(learntWordTotal).reached, [learntWordTotal]);
@@ -279,20 +303,11 @@ export default function HomeScreen() {
         if (active) setCustomVocabularyLessons(lessons);
       }).catch(() => {});
       getActiveLibraryVocabIds().then((ids) => {
-        if (active) setVisibleVocabularyIds(ids ? new Set(ids) : null);
+        if (active) setLibraryVocabIds(ids ?? null);
       }).catch(() => {});
       getActivePackSettings().then((settings) => {
         if (!active) return;
-        const nothingHidden = !settings || (settings.hiddenGrammarTopics.length === 0 && settings.hiddenGrammarLessons.length === 0);
-        setVisibleGrammarIds(
-          nothingHidden
-            ? null
-            : new Set(
-                flattenGrammarLessons(
-                  filterGrammarCategories(grammarCategories, settings!.hiddenGrammarTopics, settings!.hiddenGrammarLessons)
-                ).map((lesson: any) => String(lesson.id))
-              )
-        );
+        setPackGrammarHidden(settings ? { topics: settings.hiddenGrammarTopics, lessons: settings.hiddenGrammarLessons } : null);
       }).catch(() => {});
       getDismissedMilestone().then((value) => {
         if (!active) return;

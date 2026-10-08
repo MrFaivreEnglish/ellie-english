@@ -53,6 +53,8 @@ import {
 } from '../shared/uiPrimitives';
 import VocabularyLessonCard from './VocabularyLessonCard';
 import { bundledCustomVocabularyLessons } from '../../content/lessons/bundledCustomLessons';
+import { applyVocabularyEdits } from '../lessons/builtInEdits';
+import { useBuiltInEdits } from '../lessons/useBuiltInEdits';
 import { getLessonHighlightKind, useSeenLessonHighlights } from '../shared/lessonHighlights';
 import { freshFontFamily } from '../shared/freshDirection';
 
@@ -290,9 +292,11 @@ export default function VocabularyScreen() {
   const [customLessons, setCustomLessons] = useState<any[]>([]);
   // null = default Ellie (every bundled lesson); an array = the lessons a joined class picked.
   const [libraryIds, setLibraryIds] = useState<string[] | null>(null);
+  const { edits: builtInEdits, refresh: refreshBuiltInEdits } = useBuiltInEdits();
+  // The built-in lessons, with the owner's edits (hidden, renamed, words fixed...) from Studio.
   const bundledCategories = useMemo(
-    () => filterCategoriesByLibrary(vocabularyCategories, libraryIds),
-    [libraryIds]
+    () => applyVocabularyEdits(filterCategoriesByLibrary(vocabularyCategories, libraryIds), builtInEdits.vocabulary),
+    [libraryIds, builtInEdits.vocabulary]
   );
   // Lessons promoted from Studio follow the same library choice as the other bundled lessons, so a
   // teacher's class only has them if that class picked them.
@@ -388,7 +392,8 @@ export default function VocabularyScreen() {
   const refreshCustomLessons = useCallback(async () => {
     setCustomLessons(await getCustomVocabularyLessons({ forceRefresh: true }));
     setLibraryIds(await getActiveLibraryVocabIds());
-  }, []);
+    void refreshBuiltInEdits();
+  }, [refreshBuiltInEdits]);
 
   useFocusEffect(
     React.useCallback(() => {

@@ -1,5 +1,8 @@
 import { bundledCustomVocabularyLessons } from '../../content/lessons/bundledCustomLessons';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
+import { applyVocabularyEditsToList } from '../lessons/builtInEdits';
+import { emptyBuiltInEdits } from '../lessons/builtInEditsSchema';
+import { getBuiltInEdits } from '../lessons/builtInEditsStorage';
 import { getCustomVocabularyLessons } from '../lessons/customLessonStorage';
 import { filterCategoriesByLibrary, filterLessonsByLibrary } from '../packs/packLibrary';
 import { getActiveLibraryVocabIds } from '../packs/packStorage';
@@ -42,10 +45,14 @@ export const MAX_VOCAB_RUSH_WORDS = 30;
 export const getAllVocabularyLessons = async (): Promise<any[]> => {
   const customLessons = await getCustomVocabularyLessons().catch(() => []);
   const libraryIds = await getActiveLibraryVocabIds().catch(() => null);
+  const edits = await getBuiltInEdits().catch(() => emptyBuiltInEdits());
   return [
     ...filterLessonsByLibrary(bundledCustomVocabularyLessons, libraryIds),
     ...customLessons,
-    ...filterCategoriesByLibrary(vocabularyCategories, libraryIds).flatMap((category) => category.lessons),
+    ...applyVocabularyEditsToList(
+      filterCategoriesByLibrary(vocabularyCategories, libraryIds).flatMap((category) => category.lessons),
+      edits.vocabulary
+    ),
   ];
 };
 

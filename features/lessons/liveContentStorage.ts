@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabaseAnonKey, supabaseUrl, teacherFeaturesEnabled } from '../../lib/config';
+import { parseChapterEdits, parseLessonEdits, type BuiltInEdits, type ChapterEdit } from './builtInEditsSchema';
 
 const LIVE_CONTENT_CACHE_KEY = 'LIVE_ADMIN_CONTENT_CACHE_V1';
 const ACTIVE_PACK_CODE_KEY = '@ellie_active_pack_code_v1';
@@ -11,6 +12,9 @@ export type LiveContentPayload = {
   customVocabularyLessons: any[];
   // Grammar lessons written in Studio's Original Ellie mode. Never part of a teacher's class.
   customGrammarLessons: any[];
+  // Edits to what is built into the app (hide, rename, fix a word, re-link a chapter), made in Studio.
+  chapterEdits: Record<string, ChapterEdit>;
+  lessonEdits: Pick<BuiltInEdits, 'vocabulary' | 'grammar'>;
   // Ids of bundled vocabulary lessons a class pack picked from the shared library.
   // null means no pack filter: every bundled lesson is shown (the default Ellie).
   libraryVocabIds: string[] | null;
@@ -49,6 +53,8 @@ const emptyPayload = (): LiveContentPayload => ({
   customChapters: [],
   customVocabularyLessons: [],
   customGrammarLessons: [],
+  chapterEdits: {},
+  lessonEdits: { vocabulary: {}, grammar: {} },
   libraryVocabIds: null,
   settings: defaultPackSettings(),
 });
@@ -58,6 +64,8 @@ const normalizePayload = (value: any): LiveContentPayload => ({
   customChapters: Array.isArray(value?.customChapters) ? value.customChapters : [],
   customVocabularyLessons: Array.isArray(value?.customVocabularyLessons) ? value.customVocabularyLessons : [],
   customGrammarLessons: Array.isArray(value?.customGrammarLessons) ? value.customGrammarLessons : [],
+  chapterEdits: parseChapterEdits(value?.chapterEdits),
+  lessonEdits: parseLessonEdits(value?.lessonEdits),
   libraryVocabIds: Array.isArray(value?.libraryVocabIds)
     ? value.libraryVocabIds.filter((id: unknown): id is string => typeof id === 'string')
     : null,

@@ -36,6 +36,9 @@ import { getCustomChapters, type CustomChapter } from './customChapterStorage';
 import { mergeCustomChapters } from './chapterContent';
 import { getActivePack } from '../packs/packStorage';
 import { getCustomVocabularyLessons, type CustomVocabularyLesson } from './customLessonStorage';
+import { applyChapterEdits, editedVocabularyLessons } from './builtInEdits';
+import { useBuiltInEdits } from './useBuiltInEdits';
+import { vocabularyLessons as bundledVocabularyLessons } from '../../content/lessons/vocabularyRegistry';
 
 const bundledCustomChapterLinks = require('../../content/lessons/customChapterLinks.json') as any[];
 const OPEN_LEVELS_STORAGE_KEY = '@lessons_open_levels_v1';
@@ -164,7 +167,13 @@ export default function LessonsScreen() {
   );
   const [localChapterLinkOverrides, setLocalChapterLinkOverrides] = useState<ChapterLinkOverride[]>([]);
   const [customChapters, setCustomChapters] = useState<CustomChapter[]>([]);
-  const [liveVocabularyLessons, setLiveVocabularyLessons] = useState<CustomVocabularyLesson[]>([]);
+  const [customVocabularyLessons, setLiveVocabularyLessons] = useState<CustomVocabularyLesson[]>([]);
+  const { edits: builtInEdits, refresh: refreshBuiltInEdits } = useBuiltInEdits();
+  // Studio lessons, plus the built-in lessons the owner edited (a chapter finds them by their old title too).
+  const liveVocabularyLessons = useMemo(
+    () => [...customVocabularyLessons, ...editedVocabularyLessons(bundledVocabularyLessons, builtInEdits.vocabulary)] as CustomVocabularyLesson[],
+    [customVocabularyLessons, builtInEdits.vocabulary]
+  );
   const seenLessonHighlights = useSeenLessonHighlights();
   const getAppLinkHighlight = (appLink: ResolvedChapterAppLink): LessonHighlightKind | undefined =>
     appLink.target === 'vocabulary' || appLink.target === 'grammar'
@@ -182,8 +191,8 @@ export default function LessonsScreen() {
   // The bundled year chapters are MrFaivre's own classes; a joined class shows only its teacher's chapters.
   const [isClassPackActive, setIsClassPackActive] = useState(false);
   const effectiveChapterCategories = useMemo(
-    () => mergeCustomChapters(isClassPackActive ? [] : chapterCategories, customChapters),
-    [customChapters, isClassPackActive]
+    () => mergeCustomChapters(isClassPackActive ? [] : applyChapterEdits(chapterCategories, builtInEdits.chapters), customChapters),
+    [customChapters, isClassPackActive, builtInEdits.chapters]
   );
   const chapterLinkOverrideMap = useMemo(() => {
     const map = new Map<string, ChapterLinkOverride>();
@@ -238,11 +247,12 @@ export default function LessonsScreen() {
       getCustomChapters({ forceRefresh: true }),
       getCustomVocabularyLessons({ forceRefresh: true }),
     ]);
+    void refreshBuiltInEdits();
     setLocalChapterLinkOverrides(overrides);
     setCustomChapters(chapters);
     setLiveVocabularyLessons(vocabularyLessons);
     setIsClassPackActive((await getActivePack()) !== null);
-  }, []);
+  }, [refreshBuiltInEdits]);
 
   useFocusEffect(
     React.useCallback(() => {

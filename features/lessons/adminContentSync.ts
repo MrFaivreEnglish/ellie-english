@@ -107,6 +107,8 @@ export const publishAdminContent = async (
     customChapters: content.customChapters,
     customVocabularyLessons: content.customVocabularyLessons,
     customGrammarLessons: [],
+    chapterEdits: {},
+    lessonEdits: { vocabulary: {}, grammar: {} },
     libraryVocabIds: null,
     settings: defaultPackSettings(),
   };

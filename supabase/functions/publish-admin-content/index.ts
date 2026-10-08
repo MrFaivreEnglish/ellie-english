@@ -163,7 +163,7 @@ Deno.serve(async (request) => {
 
   const { data: current, error: currentError } = await supabaseAdmin
     .from(LIVE_CONTENT_TABLE)
-    .select('version,published_at')
+    .select('version,published_at,payload')
     .eq('id', 'live')
     .maybeSingle();
   if (currentError) return jsonResponse({ error: 'Live content storage is not configured yet.' }, 500);
@@ -204,7 +204,10 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Some content is incomplete or invalid. Fix it before publishing.' }, 400);
   }
 
+  // Keep everything this older tool does not know about (edits to built-in lessons and chapters, grammar
+  // lessons added in Ellie Studio...). Only the three lists it edits are replaced.
   const payload = {
+    ...(current?.payload && typeof current.payload === 'object' ? current.payload : {}),
     chapterLinkOverrides: chapterLinks,
     customChapters,
     customVocabularyLessons: vocabLessons,

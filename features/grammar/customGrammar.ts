@@ -255,7 +255,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 type Level = { group: string; title: string; subcategories: Array<{ title: string; lessons: any[]; mixedLesson?: any }> };
 
-const withMix = (subcategory: { title: string; lessons: any[] }) => ({
+export const withMix = (subcategory: { title: string; lessons: any[] }) => ({
   ...subcategory,
   mixedLesson: createMixedGrammarLesson({
     idSeed: subcategory.title,
