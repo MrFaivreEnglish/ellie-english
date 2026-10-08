@@ -38,6 +38,8 @@ import { getActivePack } from '../packs/packStorage';
 import { getCustomVocabularyLessons, type CustomVocabularyLesson } from './customLessonStorage';
 import { applyChapterEdits, editedVocabularyLessons } from './builtInEdits';
 import { useBuiltInEdits } from './useBuiltInEdits';
+import { combineChapters, promotedChapters } from './promotedChapters';
+import { useGrammarCatalog } from '../grammar/useGrammarCatalog';
 import { vocabularyLessons as bundledVocabularyLessons } from '../../content/lessons/vocabularyRegistry';
 
 const bundledCustomChapterLinks = require('../../content/lessons/customChapterLinks.json') as any[];
@@ -169,6 +171,8 @@ export default function LessonsScreen() {
   const [customChapters, setCustomChapters] = useState<CustomChapter[]>([]);
   const [customVocabularyLessons, setLiveVocabularyLessons] = useState<CustomVocabularyLesson[]>([]);
   const { edits: builtInEdits, refresh: refreshBuiltInEdits } = useBuiltInEdits();
+  // Chapters may link grammar lessons written in Studio, which are not in the built-in registry.
+  const grammarCatalog = useGrammarCatalog();
   // Studio lessons, plus the built-in lessons the owner edited (a chapter finds them by their old title too).
   const liveVocabularyLessons = useMemo(
     () => [...customVocabularyLessons, ...editedVocabularyLessons(bundledVocabularyLessons, builtInEdits.vocabulary)] as CustomVocabularyLesson[],
@@ -184,14 +188,24 @@ export default function LessonsScreen() {
     const kinds = chapters
       .flatMap((chapter) => chapter.appLinks ?? [])
       .filter((link) => link.target !== 'pronunciation')
-      .map((link) => resolveChapterAppLink(link, { vocabularyLessons: liveVocabularyLessons }))
+      .map((link) => resolveChapterAppLink(link, linkOptions))
       .map((link) => (link ? getAppLinkHighlight(link) : undefined));
     return kinds.includes('new') ? 'new' : kinds.includes('updated') ? 'updated' : undefined;
   };
+  // What a chapter's lesson links are looked up in, besides the built-in lessons.
+  const linkOptions = useMemo(
+    () => ({ vocabularyLessons: liveVocabularyLessons, grammarLessons: grammarCatalog.lessons }),
+    [liveVocabularyLessons, grammarCatalog.lessons]
+  );
   // The bundled year chapters are MrFaivre's own classes; a joined class shows only its teacher's chapters.
   const [isClassPackActive, setIsClassPackActive] = useState(false);
   const effectiveChapterCategories = useMemo(
-    () => mergeCustomChapters(isClassPackActive ? [] : applyChapterEdits(chapterCategories, builtInEdits.chapters), customChapters),
+    () =>
+      mergeCustomChapters(
+        isClassPackActive ? [] : applyChapterEdits(chapterCategories, builtInEdits.chapters),
+        // A class shows only its teacher's chapters; Ellie shows the promoted ones and the ones added in Studio.
+        isClassPackActive ? customChapters : combineChapters(promotedChapters, customChapters)
+      ),
     [customChapters, isClassPackActive, builtInEdits.chapters]
   );
   const chapterLinkOverrideMap = useMemo(() => {
@@ -214,7 +228,7 @@ export default function LessonsScreen() {
   useEffect(() => {
     if (openChapterLevels.size === 0) return;
 
-    const options = { vocabularyLessons: liveVocabularyLessons };
+    const options = linkOptions;
     const uris = new Set<string>();
     const addSheets = (link: ResolvedChapterAppLink | null) => {
       if (link?.target === 'vocabulary') getLessonSheetImageUris(link.lesson).forEach((uri) => uris.add(uri));
@@ -608,15 +622,15 @@ export default function LessonsScreen() {
                         target: chapterLinkOverride.appLink.target,
                         lessonTitle: chapterLinkOverride.appLink.lessonTitle,
                         ...(chapterLinkOverride.appLink.lessonId ? { lessonId: chapterLinkOverride.appLink.lessonId } : {}),
-                      }, { vocabularyLessons: liveVocabularyLessons })
+                      }, linkOptions)
                     : null;
                   const directLiveAppLink = lesson.liveAppLink
-                    ? resolveChapterAppLink(lesson.liveAppLink, { vocabularyLessons: liveVocabularyLessons })
+                    ? resolveChapterAppLink(lesson.liveAppLink, linkOptions)
                     : null;
                   const primaryAppLink = overrideAppLink ?? directLiveAppLink;
                   const appLinks = (lesson.appLinks ?? [])
                     .filter((link) => link.target !== 'pronunciation')
-                    .map((link) => resolveChapterAppLink(link, { vocabularyLessons: liveVocabularyLessons }))
+                    .map((link) => resolveChapterAppLink(link, linkOptions))
                     .filter((link): link is ResolvedChapterAppLink => !!link);
                   const vocabularyAppLinks = appLinks.filter((link) => link.target === 'vocabulary');
                   const grammarAppLinks = appLinks.filter(

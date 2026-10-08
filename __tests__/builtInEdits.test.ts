@@ -1,5 +1,6 @@
 import { lessonCategories as chapterCategories } from '../content/lessons/chapterData';
 import { vocabularyCategories } from '../content/lessons/vocabularyRegistry';
+import { promotedVocabularyLessons } from '../content/lessons/promotedVocabulary';
 import { grammarCategories } from '../content/lessons/grammarRegistry';
 import { resolveChapterAppLink } from '../content/lessons/appLessonRegistry';
 import {
@@ -93,7 +94,9 @@ describe('built-in vocabulary lessons', () => {
   const grouped = vocabularyCategories
     .flatMap((category) => category.lessons)
     .find((lesson) => Array.isArray(lesson.flashcards?.[0]?.words) && lesson.flashcards.some((group: any) => group.imageUrl || group.image));
-  const lesson = vocabularyCategories[0].lessons[0];
+  // A built-in lesson, never one promoted from Studio (those sit first in the list and are edited elsewhere).
+  const promotedIds = new Set(promotedVocabularyLessons.map((item: any) => String(item.id)));
+  const lesson = vocabularyCategories.flatMap((category) => category.lessons).find((item: any) => !promotedIds.has(String(item.id)))!;
   const id = String(lesson.id);
 
   it('changes nothing when there are no edits', () => {

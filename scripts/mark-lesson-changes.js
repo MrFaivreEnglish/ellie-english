@@ -60,7 +60,7 @@ const grammarFingerprint = (src) =>
 const sections = {
   // The second registry lists the lessons promoted from Ellie Studio (npm run promote).
   vocabulary: { registries: ['content/lessons/vocabularyRegistry.ts', 'content/lessons/promotedVocabulary.ts'], dir: 'content/vocabulary', fingerprint: vocabularyFingerprint },
-  grammar: { registries: ['content/lessons/grammarRegistry.ts'], dir: 'content/grammar', fingerprint: grammarFingerprint },
+  grammar: { registries: ['content/lessons/grammarRegistry.ts', 'content/lessons/promotedGrammar.ts'], dir: 'content/grammar', fingerprint: grammarFingerprint },
 };
 
 const collect = () => {

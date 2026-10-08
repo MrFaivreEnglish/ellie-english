@@ -16,6 +16,7 @@ jest.mock('../features/account/accountStorage', () => ({
 import { lessonCategories } from '../content/lessons/chapterData';
 import { GRAMMAR_LEVELS, grammarCategories } from '../content/lessons/grammarRegistry';
 import { vocabularyCategories } from '../content/lessons/vocabularyRegistry';
+import { promotedVocabularyLessons } from '../content/lessons/promotedVocabulary';
 import { BuiltInChapters, BuiltInLessons } from '../features/packs/StudioBuiltIn';
 import { OwnerGrammar } from '../features/packs/StudioGrammarEditor';
 import { StudioTextProvider } from '../features/packs/studioText';
@@ -96,7 +97,9 @@ describe('Studio: chapters already in Ellie', () => {
 });
 
 describe('Studio: lessons already in Ellie', () => {
-  const lesson = vocabularyCategories[0].lessons[0];
+  // A built-in lesson, never one promoted from Studio (those sit first in the list and are edited elsewhere).
+  const promotedIds = new Set(promotedVocabularyLessons.map((item: any) => String(item.id)));
+  const lesson = vocabularyCategories.flatMap((category) => category.lessons).find((item: any) => !promotedIds.has(String(item.id)))!;
   const grammarLesson = grammarCategories.flatMap((entry) => entry.subcategories).flatMap((sub) => sub.lessons).find((item: any) => item.id != null)!;
 
   it('fixes a word of a vocabulary lesson and keeps it as the only change', () => {

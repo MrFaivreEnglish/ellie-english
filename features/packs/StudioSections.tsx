@@ -6,6 +6,7 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { promotedVocabularyLessons } from '../../content/lessons/promotedVocabulary';
+import { promotedGrammarLessons } from '../../content/lessons/promotedGrammar';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import { lessonCategories } from '../../content/lessons/chapterData';
@@ -894,8 +895,19 @@ export function ChaptersEditor({
         });
       })
     );
+    // The original Ellie also links the grammar lessons written in Studio, and the ones promoted into the app.
+    if (ownerMode) {
+      [
+        ...(draft.grammarLessons ?? []).map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.topic })),
+        ...promotedGrammarLessons.map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title), hint: String(lesson.topic ?? '') })),
+      ].forEach((option) => {
+        if (seen.has(option.id)) return;
+        seen.add(option.id);
+        options.push(option);
+      });
+    }
     return options;
-  }, [draft.hiddenGrammarTopics, draft.hiddenGrammarLessons, ownerMode]);
+  }, [draft.hiddenGrammarTopics, draft.hiddenGrammarLessons, draft.grammarLessons, ownerMode]);
 
   const trimmedUrl = url.trim();
   const urlProblem = trimmedUrl.length > 0 && !isWebUrl(trimmedUrl);

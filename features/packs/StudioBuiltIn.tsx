@@ -4,6 +4,7 @@ import Text from '../shared/ThemedText';
 import { useTheme } from '../settings/ThemeContext';
 import { lessonCategories } from '../../content/lessons/chapterData';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
+import { promotedGrammarLessons } from '../../content/lessons/promotedGrammar';
 import { promotedVocabularyLessons } from '../../content/lessons/promotedVocabulary';
 import type { ChapterLesson } from '../../content/lessons/lessonTypes';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
@@ -139,6 +140,12 @@ export function BuiltInChapters({ draft, onChange, accent }: { draft: Draft; onC
     const seen = new Set<string>();
     const options: LinkOption[] = (draft.grammarLessons ?? []).map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.topic }));
     options.forEach((option) => seen.add(option.id));
+    promotedGrammarLessons.forEach((lesson: any) => {
+      const id = String(lesson.id);
+      if (seen.has(id)) return;
+      seen.add(id);
+      options.push({ id, title: String(lesson.title), hint: String(lesson.topic ?? '') });
+    });
     grammarCategories.forEach((level) =>
       level.subcategories.forEach((sub) =>
         sub.lessons.forEach((lesson: any) => {

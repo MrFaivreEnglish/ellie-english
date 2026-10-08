@@ -1,4 +1,5 @@
 import { grammarCategories as bundledGrammarCategories } from '../../content/lessons/grammarRegistry';
+import { promotedGrammarLessons } from '../../content/lessons/promotedGrammar';
 import { applyGrammarEdits } from '../lessons/builtInEdits';
 import { emptyBuiltInEdits, type BuiltInEdits } from '../lessons/builtInEditsSchema';
 import { getBuiltInEdits } from '../lessons/builtInEditsStorage';
@@ -20,10 +21,20 @@ export const getCustomGrammarLessonRecords = async (
 export const getCustomGrammarLessons = async (options: { forceRefresh?: boolean } = {}) =>
   (await getCustomGrammarLessonRecords(options)).map(toPlayableGrammarLesson);
 
-// Everything the Grammar screens list, before a class hides anything: the built-in lessons with the owner's
-// edits (hidden, renamed...) plus the grammar lessons written in Studio.
+// Grammar lessons written in Studio and then promoted into the app (npm run promote), prepared once.
+const promotedGrammar = promotedGrammarLessons
+  .map(normalizeCustomGrammarLesson)
+  .filter((lesson): lesson is CustomGrammarLesson => !!lesson)
+  .map(toPlayableGrammarLesson);
+
+// Everything the Grammar screens list, before a class hides anything: the built-in lessons and the promoted
+// ones, with the owner's edits (hidden, renamed...), plus the grammar lessons written in Studio and not yet
+// promoted. A Studio lesson with the id of a promoted one takes its place.
 export const buildGrammarCatalog = (customLessons: any[], edits: BuiltInEdits) => {
-  const categories = mergeCustomGrammar(applyGrammarEdits(bundledGrammarCategories, edits.grammar), customLessons);
+  const categories = mergeCustomGrammar(
+    applyGrammarEdits(mergeCustomGrammar(bundledGrammarCategories, promotedGrammar), edits.grammar),
+    customLessons
+  );
   return { categories, lessons: flattenGrammarLessons(categories) };
 };
 
