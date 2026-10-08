@@ -183,6 +183,259 @@ const buildDailySeries = (rows: Array<{ day: string; opens: number }>) => {
   return series;
 };
 
+// ---- The owner's edits to what is built into the app, and grammar lessons written in Studio -------
+// These mirror features/lessons/builtInEditsSchema.ts and features/grammar/customGrammar.ts in the app.
+// Keep the limits and rules in step; __tests__/studioFeatures.test.ts checks the shared numbers.
+const EDIT_LIMITS = { entries: 600, id: 160, title: 120, description: 300, url: 500, appLinks: 12, words: 2000, group: 60 };
+
+const limitText = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
+const editHttps = (value: unknown) => {
+  const url = limitText(value, EDIT_LIMITS.url);
+  return /^https:\/\/\S+$/i.test(url) ? url : '';
+};
+const editWebUrl = (value: unknown) => {
+  const url = limitText(value, EDIT_LIMITS.url);
+  return /^https?:\/\/\S+$/i.test(url) ? url : '';
+};
+const editEntries = (raw: unknown): Array<[string, any]> =>
+  raw && typeof raw === 'object' && !Array.isArray(raw)
+    ? Object.entries(raw as Record<string, unknown>)
+        .filter(([id]) => id.length > 0 && id.length <= EDIT_LIMITS.id)
+        .slice(0, EDIT_LIMITS.entries)
+    : [];
+
+const parseEditLink = (raw: any) => {
+  const target = raw?.target === 'vocabulary' || raw?.target === 'grammar' ? raw.target : null;
+  const lessonTitle = limitText(raw?.lessonTitle, EDIT_LIMITS.title);
+  const lessonId = limitText(raw?.lessonId, 64);
+  if (!target || (!lessonTitle && !lessonId)) return null;
+  return { target, lessonTitle, ...(lessonId ? { lessonId } : {}) };
+};
+
+const parseChapterEdits = (raw: unknown) => {
+  const result: Record<string, any> = {};
+  editEntries(raw).forEach(([id, value]) => {
+    const edit: Record<string, unknown> = {};
+    if (value?.hidden === true) edit.hidden = true;
+    const title = limitText(value?.title, EDIT_LIMITS.title);
+    if (title) edit.title = title;
+    const url = editWebUrl(value?.url);
+    if (url) edit.url = url;
+    if (Array.isArray(value?.appLinks)) {
+      const seen = new Set<string>();
+      edit.appLinks = value.appLinks
+        .map(parseEditLink)
+        .filter((link: any) => {
+          if (!link) return false;
+          const key = `${link.target}:${link.lessonId ?? link.lessonTitle}`;
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        })
+        .slice(0, EDIT_LIMITS.appLinks);
+    }
+    if (Object.keys(edit).length) result[id] = edit;
+  });
+  return result;
+};
+
+const parseEditWords = (raw: unknown) =>
+  (Array.isArray(raw) ? raw : [])
+    .slice(0, EDIT_LIMITS.words)
+    .map((word: any) => {
+      const group = limitText(word?.group, EDIT_LIMITS.group);
+      return { english: limitText(word?.english, 200), french: limitText(word?.french, 200), ...(group ? { group } : {}) };
+    })
+    .filter((word: { english: string; french: string }) => word.english && word.french);
+
+const parseLessonEdits = (raw: any) => {
+  const vocabulary: Record<string, any> = {};
+  const grammar: Record<string, any> = {};
+
+  editEntries(raw?.vocabulary).forEach(([id, value]) => {
+    const edit: Record<string, unknown> = {};
+    if (value?.hidden === true) edit.hidden = true;
+    const title = limitText(value?.title, EDIT_LIMITS.title);
+    if (title) edit.title = title;
+    const description = limitText(value?.description, EDIT_LIMITS.description);
+    if (description) edit.description = description;
+    const imageUrl = editHttps(value?.imageUrl);
+    if (imageUrl) edit.imageUrl = imageUrl;
+    const thumbnailUrl = editHttps(value?.thumbnailUrl);
+    if (thumbnailUrl) edit.thumbnailUrl = thumbnailUrl;
+    if ([1, 2, 3].includes(Number(value?.difficulty))) edit.difficulty = Number(value.difficulty);
+    const flashcards = parseEditWords(value?.flashcards);
+    if (flashcards.length) edit.flashcards = flashcards;
+    if (Object.keys(edit).length) vocabulary[id] = edit;
+  });
+
+  editEntries(raw?.grammar).forEach(([id, value]) => {
+    const edit: Record<string, unknown> = {};
+    if (value?.hidden === true) edit.hidden = true;
+    const title = limitText(value?.title, EDIT_LIMITS.title);
+    if (title) edit.title = title;
+    const description = limitText(value?.description, EDIT_LIMITS.description);
+    if (description) edit.description = description;
+    const imageUrl = editHttps(value?.imageUrl);
+    if (imageUrl) edit.imageUrl = imageUrl;
+    if (Object.keys(edit).length) grammar[id] = edit;
+  });
+
+  return { vocabulary, grammar };
+};
+
+// Grammar lessons: the three levels, in the app's display order.
+const GRAMMAR_LEVELS = ['🌱 Essentials', '🌿 Developing', '🌳 Growing strong'];
+const GRAMMAR_LIMITS = { title: 120, description: 300, topic: 60, url: 500, cards: 20, text: 600, columns: 4, rows: 20, examples: 20, exercises: 80, options: 8, words: 40, lessons: 200 };
+const GRAMMAR_ACCENTS = ['blue', 'coral', 'amber', 'teal', 'green'];
+const NOUN_PHRASE_STARTERS = new Set(['a', 'an', 'the', 'my', 'your', 'his', 'her', 'our', 'their', 'this', 'that', 'these', 'those']);
+
+const normalizeAnswerText = (value: string) =>
+  value
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+'s\b/g, "'s")
+    .replace(/\s+([.,!?;:])/g, '$1')
+    .replace(/[.!?]+$/g, '');
+
+const tokenizeAnswer = (answer: string) => {
+  const raw = answer.trim().split(/\s+/).filter(Boolean);
+  const grouped: string[] = [];
+  for (let index = 0; index < raw.length; index += 1) {
+    const token = raw[index];
+    const bare = token.replace(/^[^\w']+|[^\w']+$/g, '').toLowerCase();
+    if (NOUN_PHRASE_STARTERS.has(bare) && raw[index + 1]) {
+      grouped.push(`${token} ${raw[index + 1]}`);
+      index += 1;
+    } else {
+      grouped.push(token);
+    }
+  }
+  return grouped;
+};
+
+const wordBankCoversAnswer = (answer: string, wordBank: string[]) => {
+  const available = new Map<string, number>();
+  wordBank.forEach((word) => {
+    const key = normalizeAnswerText(word);
+    available.set(key, (available.get(key) ?? 0) + 1);
+  });
+  return tokenizeAnswer(answer).every((token) => {
+    const key = normalizeAnswerText(token);
+    const left = available.get(key) ?? 0;
+    if (left <= 0) return false;
+    available.set(key, left - 1);
+    return true;
+  });
+};
+
+const normalizeGrammarQuiz = (value: any) => {
+  const question = limitText(value?.question, GRAMMAR_LIMITS.text);
+  if (!question) return null;
+  if (typeof value?.answer === 'boolean') return { question, answer: value.answer };
+  const answer = limitText(value?.answer, GRAMMAR_LIMITS.text);
+  if (!answer) return null;
+  const options = (Array.isArray(value?.options) ? value.options : []).map((option: unknown) => limitText(option, GRAMMAR_LIMITS.text)).filter(Boolean);
+  const unique = options.filter((option: string, index: number) => options.indexOf(option) === index).slice(0, GRAMMAR_LIMITS.options);
+  if (unique.length >= 2) {
+    return unique.some((option: string) => normalizeAnswerText(option) === normalizeAnswerText(answer)) ? { question, answer, options: unique } : null;
+  }
+  return question.includes('___') ? { question, answer, type: 'fill' } : null;
+};
+
+const normalizeGrammarTranslate = (value: any) => {
+  const prompt = limitText(value?.prompt, GRAMMAR_LIMITS.text);
+  const answer = limitText(value?.answer, GRAMMAR_LIMITS.text);
+  if (!prompt || !answer) return null;
+  const wordBank = (Array.isArray(value?.wordBank) ? value.wordBank : [])
+    .map((word: unknown) => limitText(word, 80))
+    .filter(Boolean)
+    .slice(0, GRAMMAR_LIMITS.words);
+  return {
+    type: 'translate',
+    question: 'Translate into English.',
+    prompt,
+    answer,
+    ...(wordBank.length && wordBankCoversAnswer(answer, wordBank) ? { wordBank } : {}),
+  };
+};
+
+const normalizeGrammarCard = (value: any) => {
+  if (!value || typeof value !== 'object') return null;
+  const accent = (raw: unknown) => (GRAMMAR_ACCENTS.includes(raw as string) ? raw : 'blue');
+  const card: Record<string, unknown> = {};
+  const eyebrow = limitText(value.eyebrow, GRAMMAR_LIMITS.text);
+  const paragraph = limitText(value.paragraph, GRAMMAR_LIMITS.text);
+  const tip = limitText(value.tip, GRAMMAR_LIMITS.text);
+  if (eyebrow) card.eyebrow = eyebrow;
+  if (paragraph) card.paragraph = paragraph;
+  if (tip) card.tip = tip;
+
+  const columns = (Array.isArray(value.columns) ? value.columns : [])
+    .slice(0, GRAMMAR_LIMITS.columns)
+    .map((column: any) => ({
+      label: limitText(column?.label, GRAMMAR_LIMITS.text),
+      accent: accent(column?.accent),
+      rows: (Array.isArray(column?.rows) ? column.rows : []).map((row: unknown) => limitText(row, GRAMMAR_LIMITS.text)).filter(Boolean).slice(0, GRAMMAR_LIMITS.rows),
+    }))
+    .filter((column: { rows: string[] }) => column.rows.length > 0);
+  if (columns.length) card.columns = columns;
+
+  const examples = (Array.isArray(value.examples) ? value.examples : [])
+    .slice(0, GRAMMAR_LIMITS.examples)
+    .map((example: any) => ({
+      en: limitText(example?.en, GRAMMAR_LIMITS.text),
+      fr: limitText(example?.fr, GRAMMAR_LIMITS.text),
+      ...(example?.correct === false ? { correct: false } : {}),
+    }))
+    .filter((example: { en: string }) => example.en);
+  if (examples.length) card.examples = examples;
+
+  const subsections = (Array.isArray(value.subsections) ? value.subsections : [])
+    .slice(0, GRAMMAR_LIMITS.columns)
+    .map((section: any) => ({
+      text: limitText(section?.text, GRAMMAR_LIMITS.text),
+      accent: accent(section?.accent),
+      rows: (Array.isArray(section?.rows) ? section.rows : []).map((row: unknown) => limitText(row, GRAMMAR_LIMITS.text)).filter(Boolean).slice(0, GRAMMAR_LIMITS.rows),
+    }))
+    .filter((section: { text: string }) => section.text);
+  if (subsections.length) card.subsections = subsections;
+
+  return Object.keys(card).length ? card : null;
+};
+
+const normalizeGrammarLesson = (raw: any, now: string) => {
+  const id = limitText(raw?.id, 64);
+  const title = limitText(raw?.title, GRAMMAR_LIMITS.title);
+  if (!id || !title) return null;
+
+  const cards = (Array.isArray(raw?.cards) ? raw.cards : []).slice(0, GRAMMAR_LIMITS.cards).map(normalizeGrammarCard).filter(Boolean);
+  const exercises = (Array.isArray(raw?.exercises) ? raw.exercises : []).slice(0, GRAMMAR_LIMITS.exercises).map(normalizeGrammarQuiz).filter(Boolean);
+  const translateExercises = (Array.isArray(raw?.translateExercises) ? raw.translateExercises : [])
+    .slice(0, GRAMMAR_LIMITS.exercises)
+    .map(normalizeGrammarTranslate)
+    .filter(Boolean);
+  if (!cards.length && !exercises.length && !translateExercises.length) return null;
+
+  return {
+    id,
+    title,
+    description: limitText(raw?.description, GRAMMAR_LIMITS.description),
+    imageUrl: editHttps(raw?.imageUrl),
+    level: GRAMMAR_LEVELS.includes(raw?.level) ? raw.level : GRAMMAR_LEVELS[0],
+    topic: limitText(raw?.topic, GRAMMAR_LIMITS.topic) || 'My lessons',
+    reorder: raw?.reorder === true,
+    cards,
+    exercises,
+    translateExercises,
+    isCustom: true,
+    createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
+    updatedAt: now,
+  };
+};
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (request.method !== 'GET' && request.method !== 'POST') {
@@ -346,6 +599,9 @@ Deno.serve(async (request) => {
         stats: buildDailySeries(daily ?? []),
         customVocabularyLessons: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons : [],
         customChapters: Array.isArray(payload.customChapters) ? payload.customChapters : [],
+        customGrammarLessons: Array.isArray(payload.customGrammarLessons) ? payload.customGrammarLessons : [],
+        chapterEdits: parseChapterEdits(payload.chapterEdits),
+        lessonEdits: parseLessonEdits(payload.lessonEdits),
       });
     }
 
@@ -374,12 +630,23 @@ Deno.serve(async (request) => {
         return jsonResponse({ error: 'Some chapters are incomplete. Each needs a level, a title and a web link or a lesson.' }, 400);
       }
 
-      // Only lessons and chapters change; links overrides made elsewhere stay as they are.
+      // Lessons and chapters always change. Edits and grammar lessons change when they are sent. Anything else in the
+      // row (link overrides made elsewhere...) stays as it is.
       const existing: any = current?.payload ?? {};
+      const rawGrammar = Array.isArray(body?.customGrammarLessons) ? body.customGrammarLessons : null;
+      if (rawGrammar && rawGrammar.length > GRAMMAR_LIMITS.lessons) return jsonResponse({ error: 'Too many grammar lessons.' }, 400);
+      const grammarLessons = rawGrammar ? rawGrammar.map((lesson: any) => normalizeGrammarLesson(lesson, now)).filter(Boolean) : null;
+      if (rawGrammar && grammarLessons && grammarLessons.length !== rawGrammar.length) {
+        return jsonResponse({ error: 'Some grammar lessons are incomplete. Each needs a title and something to read or practise.' }, 400);
+      }
       const payload = {
+        ...existing,
         chapterLinkOverrides: Array.isArray(existing.chapterLinkOverrides) ? existing.chapterLinkOverrides : [],
         customChapters: chapters,
         customVocabularyLessons: lessons,
+        ...(grammarLessons ? { customGrammarLessons: grammarLessons } : {}),
+        ...(body?.chapterEdits !== undefined ? { chapterEdits: parseChapterEdits(body.chapterEdits) } : {}),
+        ...(body?.lessonEdits !== undefined ? { lessonEdits: parseLessonEdits(body.lessonEdits) } : {}),
       };
       const nextVersion = currentVersion + 1;
       const write = current

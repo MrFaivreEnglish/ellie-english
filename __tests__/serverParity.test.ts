@@ -1,0 +1,120 @@
+import fs from 'fs';
+import path from 'path';
+
+import { GRAMMAR_LEVELS } from '../content/lessons/grammarRegistry';
+import { GRAMMAR_LIMITS, normalizeCustomGrammarLesson } from '../features/grammar/customGrammar';
+import { EDIT_LIMITS, parseChapterEdits, parseLessonEdits } from '../features/lessons/builtInEditsSchema';
+
+// The class-packs function is one file pasted into Supabase, so it keeps its own copy of the rules for the
+// owner's edits and for grammar lessons. This runs that copy and checks it gives the same answers as the app.
+const loadServerRules = () => {
+  const ts = require('typescript');
+  const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/class-packs/index.ts'), 'utf8').replace(/\r\n/g, '\n');
+  const start = source.indexOf("// ---- The owner's edits to what is built into the app");
+  const end = source.indexOf('Deno.serve(');
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+
+  const names = [
+    'EDIT_LIMITS',
+    'GRAMMAR_LEVELS',
+    'GRAMMAR_LIMITS',
+    'parseChapterEdits',
+    'parseLessonEdits',
+    'normalizeGrammarLesson',
+  ];
+  const code = ts.transpileModule(source.slice(start, end) + `\nreturn { ${names.join(', ')} };`, {
+    compilerOptions: { target: 'ES2020', module: 'None' },
+  }).outputText;
+  // eslint-disable-next-line no-new-func
+  return new Function(code)() as Record<string, any>;
+};
+
+const server = loadServerRules();
+
+describe('the server and the app read the owner’s edits the same way', () => {
+  it('use the same limits and levels', () => {
+    expect(server.EDIT_LIMITS).toEqual(EDIT_LIMITS);
+    expect(server.GRAMMAR_LEVELS).toEqual(GRAMMAR_LEVELS);
+    const { lessons, ...shared } = GRAMMAR_LIMITS as Record<string, number>;
+    expect(lessons).toBe(server.GRAMMAR_LIMITS.lessons);
+    expect(server.GRAMMAR_LIMITS).toEqual({ ...shared, lessons });
+  });
+
+  const chapterInputs: unknown[] = [
+    { a: { title: ' New ', url: 'javascript:alert(1)', hidden: true, junk: 1 }, b: { url: 'https://digipad.app/x' }, d: {}, e: 'x' },
+    { c: { appLinks: [{ target: 'vocabulary', lessonTitle: 'Weather' }, { target: 'vocabulary', lessonTitle: 'Weather' }, { target: 'nonsense', lessonTitle: 'x' }, {}] } },
+    { f: { appLinks: [] }, g: { appLinks: Array.from({ length: 30 }, (_, i) => ({ target: 'grammar', lessonTitle: `L${i}`, lessonId: String(i) })) } },
+    [],
+    null,
+    'text',
+  ];
+
+  it.each(chapterInputs.map((input, index) => [index, input]))('chapter edits, input %i', (_index, input) => {
+    expect(server.parseChapterEdits(input)).toEqual(parseChapterEdits(input));
+  });
+
+  const lessonInputs: any[] = [
+    {
+      vocabulary: {
+        '31': { difficulty: 7, imageUrl: 'http://x/y.png', thumbnailUrl: 'https://x/t.webp', flashcards: [{ english: 'a', french: '' }] },
+        '32': { hidden: true },
+        '33': { title: ' Fixed ', description: 'd', difficulty: 2, flashcards: [{ english: ' cat ', french: 'chat', group: ' Home ' }, { english: 'dog', french: 'chien' }] },
+      },
+      grammar: { '1': { title: 'Present simple, fixed', imageUrl: 'https://x/g.webp', flashcards: [1] }, '2': { hidden: true }, '3': {} },
+    },
+    { vocabulary: 'nope', grammar: [] },
+    null,
+  ];
+
+  it.each(lessonInputs.map((input, index) => [index, input]))('lesson edits, input %i', (_index, input) => {
+    expect(server.parseLessonEdits(input)).toEqual(parseLessonEdits(input));
+  });
+});
+
+describe('the server and the app read a grammar lesson the same way', () => {
+  const strip = (lesson: any) => {
+    if (!lesson) return lesson;
+    const { createdAt, updatedAt, ...rest } = lesson;
+    return rest;
+  };
+
+  const lessons: any[] = [
+    {
+      id: 'gram-1',
+      title: ' Can ',
+      level: GRAMMAR_LEVELS[1],
+      topic: 'Modals',
+      reorder: true,
+      imageUrl: 'https://x/can.webp',
+      cards: [
+        { eyebrow: 'What I can do', paragraph: 'p', tip: 't', columns: [{ label: 'Subject + CAN', accent: 'teal', rows: ['I', 'You', ''] }], examples: [{ en: '**I can** swim', fr: 'Je sais nager' }, { en: 'I can fly', fr: 'x', correct: false }] },
+        { subsections: [{ text: 'Rule', accent: 'purple', rows: ['a'] }] },
+        {},
+      ],
+      exercises: [
+        { question: 'She can swim.', answer: true },
+        { question: 'Pick', answer: 'can', options: ['can', 'cans', 'can'] },
+        { question: 'Pick', answer: 'can', options: ['cans', 'canned'] },
+        { question: 'She ___ swim.', answer: 'can' },
+        { question: 'No blank', answer: 'can' },
+        { question: '', answer: 'x' },
+      ],
+      translateExercises: [
+        { prompt: 'Je peux nager.', answer: 'I can swim.' },
+        { prompt: 'Je peux.', answer: 'I can.', wordBank: ['I', 'can.', 'cat'] },
+        { prompt: 'Je peux.', answer: 'I can.', wordBank: ['I'] },
+        { prompt: '', answer: 'x' },
+      ],
+    },
+    { id: 'gram-2', title: 'Only a picture', imageUrl: 'http://not-https', level: 'nonsense' },
+    { id: '', title: 'No id', cards: [{ paragraph: 'x' }] },
+    null,
+  ];
+
+  it.each(lessons.map((lesson, index) => [index, lesson]))('lesson %i', (_index, lesson) => {
+    const fromServer = strip(server.normalizeGrammarLesson(lesson, '2026-10-08T00:00:00Z'));
+    const fromApp = strip(normalizeCustomGrammarLesson(lesson));
+    expect(fromServer ?? null).toEqual(fromApp ?? null);
+  });
+});
