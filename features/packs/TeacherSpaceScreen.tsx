@@ -42,6 +42,8 @@ import {
   type Section,
 } from './StudioSections';
 import { AdminTeachers } from './StudioAdmin';
+import { BuiltInChapters, BuiltInLessons } from './StudioBuiltIn';
+import { OwnerGrammar } from './StudioGrammarEditor';
 
 type Draft = PackDraft;
 
@@ -491,6 +493,9 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         { id: 'home', label: t('navOriginal'), hint: t('navOriginalHint') },
         { id: 'mine', label: t('navMine'), hint: current.lessons.length ? t('navMineHint', { count: current.lessons.length }) : t('navMineEmpty') },
         { id: 'chapters', label: t('navChapters'), hint: current.chapters.length ? t('navChaptersHint', { count: current.chapters.length }) : t('navChaptersEmpty') },
+        { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: current.grammarLessons?.length ? t('navOwnerGrammarHint', { count: current.grammarLessons.length }) : t('navOwnerGrammarEmpty') },
+        { id: 'builtInLessons', label: t('navBuiltInLessons'), hint: t('navBuiltInLessonsHint') },
+        { id: 'builtInChapters', label: t('navBuiltInChapters'), hint: t('navBuiltInChaptersHint') },
         { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint') },
       ]
     : [
@@ -592,6 +597,9 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
           {section === 'home' && <OriginalHome draft={current} onGo={setSection} accent={accent} stats={originalStats} />}
           {section === 'mine' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
           {section === 'chapters' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'ownerGrammar' && <OwnerGrammar draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'builtInLessons' && <BuiltInLessons draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'builtInChapters' && <BuiltInChapters draft={current} onChange={updateActive} accent={accent} />}
           {section === 'teachers' && <AdminTeachers />}
         </>
       ) : (

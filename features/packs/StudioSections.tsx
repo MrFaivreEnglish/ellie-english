@@ -45,7 +45,17 @@ import {
   useStudioTones,
 } from './StudioParts';
 
-export type Section = 'home' | 'library' | 'mine' | 'chapters' | 'grammar' | 'teachers';
+export type Section =
+  | 'home'
+  | 'library'
+  | 'mine'
+  | 'chapters'
+  | 'grammar'
+  | 'teachers'
+  // The owner's: edit what is already in Ellie, and write grammar lessons.
+  | 'builtInChapters'
+  | 'builtInLessons'
+  | 'ownerGrammar';
 type Draft = PackDraft;
 type OnChange = (patch: Partial<Draft>) => void;
 
@@ -738,8 +748,8 @@ export function OwnLessons({
 
 // ---- Chapters ------------------------------------------------------------------------------
 
-type StudioLink = NonNullable<TeacherChapter['appLinks']>[number];
-type LinkOption = { id: string; title: string; hint: string };
+export type StudioLink = NonNullable<TeacherChapter['appLinks']>[number];
+export type LinkOption = { id: string; title: string; hint: string };
 
 // The same colours the student's chapter card uses for its Vocabulary and Grammar columns.
 const VOCAB_CHIP = { fill: '#FDE8E2', border: '#F2B8A8', text: '#9A3B26' };
@@ -747,7 +757,7 @@ const GRAMMAR_CHIP = { fill: '#ECE6FB', border: '#C9BBF0', text: '#4B3A8F' };
 const linkKey = (link: StudioLink) => `${link.target}:${link.lessonId ?? link.lessonTitle}`;
 
 // Search a lesson, tap it to link it; linked lessons show as chips that can be removed.
-function LessonLinkPicker({
+export function LessonLinkPicker({
   label,
   target,
   options,
