@@ -56,7 +56,7 @@ Students on the Android app get it on their **second** launch after you send it 
 
 ## 5. Supabase (dashboard, by hand)
 
-- **Migrations:** Dashboard, SQL editor, paste the file from `supabase/migrations/`, Run. Run each file once, oldest first. The latest is `20261007120000_original_daily_opens.sql` (opening counts of the original Ellie).
+- **Migrations:** Dashboard, SQL editor, paste the file from `supabase/migrations/`, Run. Run each file once, oldest first. The latest are `20261007120000_original_daily_opens.sql` (opening counts of the original Ellie) and `20261008100000_safety_net.sql` (history of every publish, and a cap of 400 pictures per teacher).
 - **Functions:** Dashboard, Edge Functions, paste the file, Deploy. `class-packs` (`supabase/functions/class-packs/index.ts`) is needed whenever that file changes: it now also stores word groups, ratings, grammar lessons and your edits to built-in content. `publish-admin-content` only changed to keep fields it does not edit.
 - **Order for a release that touches both:** Supabase first, then Studio, then the app.
 
@@ -64,7 +64,57 @@ Students on the Android app get it on their **second** launch after you send it 
 
 Only when native code changes. Bump the `runtimeVersion` string in `app.json`, then `eas build --platform android --profile preview`, download the `.apk` from the EAS dashboard and share it. After any build, check the build's runtime version equals the one your updates use, or updates will silently not arrive.
 
-## 7. Things to remember
+## 7. Undo a publish (needs the safety-net migration)
+
+Every time you Publish the original Ellie, the version it replaces is kept (the last 100). Nobody can see or change this from the app or Studio, only you, in the Supabase SQL editor.
+
+```sql
+-- the last 20 versions, newest first
+select id, version, published_at from public.published_admin_content_history order by id desc limit 20;
+
+-- put one back (replace 12 with the id you chose). It becomes a new version, so this can be undone too.
+update public.published_admin_content
+set payload = (select payload from public.published_admin_content_history where id = 12),
+    version = version + 1,
+    published_at = now()
+where id = 'live';
+```
+
+Students get it the next time they open Ellie. Then reload Studio so it shows the restored content. This covers the original Ellie only, not a teacher's class. Also check the Supabase dashboard, Database, Backups: whether you get daily backups depends on your plan.
+
+## 8. If Ellie grows (storage and cost)
+
+Where to look: Supabase dashboard, Settings, Usage (file storage, egress = data sent out per month, database size). Prices and limits change, so check supabase.com/pricing. At the time of writing:
+
+| | Free | Pro (about 25 dollars a month) |
+| --- | --- | --- |
+| File storage | 1 GB | 100 GB |
+| Egress per month | 5 GB | 250 GB |
+| Database | 500 MB | 8 GB |
+
+The free plan also pauses a project after a week with no activity. Over a school holiday that could stop Ellie from loading its live content and accounts until you wake it in the dashboard.
+
+What this app uses: a card picture is about 20 KB and a lesson picture about 75 KB, so a teacher with 40 lessons uses roughly 4 MB. 100 teachers is about 400 MB. A teacher can upload at most 400 pictures (about 30 MB), you have no limit. The database stays small: it holds text.
+
+What to do as it grows:
+1. Check Usage now and then. Move to Pro before you pass about 70 percent of any limit, or before a long holiday if you are on Free.
+2. If sign-up is open and you do not want new teachers, set the function secret `CLASS_PACKS_OPEN_SIGNUP` to `false` (Edge Functions, class-packs, Secrets).
+3. Pictures of lessons a teacher removed are not deleted from storage. To see who uses the most:
+
+```sql
+select (storage.foldername(name))[1] as teacher_id,
+       count(*) as pictures,
+       pg_size_pretty(sum((metadata->>'size')::bigint)) as size
+from storage.objects
+where bucket_id = 'teacher-images'
+group by 1
+order by sum((metadata->>'size')::bigint) desc;
+```
+
+   To free space, delete files in the dashboard, Storage, teacher-images.
+4. Netlify (the two websites) has its own bandwidth limits, separate from Supabase.
+
+## 9. Things to remember
 
 - What you publish in Studio is **live for every student at once**. Use an obvious test name and delete it after.
 - Pictures stay hosted (Supabase storage). Promote saves only a vocabulary lesson's **card picture** inside the app. Never delete the old imgbb images: old installs still use them.

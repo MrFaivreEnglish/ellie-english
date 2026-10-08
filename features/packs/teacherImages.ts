@@ -71,6 +71,15 @@ export const resizeImage = async (file: File, maxSide: number): Promise<Blob> =>
   return blob;
 };
 
+// A teacher can upload at most this many pictures (the storage rule in Supabase enforces it too).
+export const MAX_TEACHER_IMAGES = 400;
+
+// What the storage service says when it refuses an upload, in words a teacher can act on.
+export const friendlyUploadError = (message: string | undefined): string =>
+  /row-level security|violates|policy|not authorized|unauthorized/i.test(message ?? '')
+    ? `You have reached the limit of ${MAX_TEACHER_IMAGES} pictures, or your session ended. Remove pictures you no longer use, or sign in again.`
+    : message || 'Upload failed. Try again.';
+
 export const uploadTeacherImage = async (file: File, maxSide: number): Promise<string> => {
   const blob = await resizeImage(file, maxSide);
   const client = getSupabaseClient();
@@ -82,6 +91,6 @@ export const uploadTeacherImage = async (file: File, maxSide: number): Promise<s
   const mime = blob.type === 'image/webp' ? 'image/webp' : 'image/png';
   const path = buildTeacherImagePath(userId, mime);
   const { error } = await client.storage.from(TEACHER_IMAGE_BUCKET).upload(path, blob, { contentType: mime, upsert: false });
-  if (error) throw new Error(error.message || 'Upload failed. Try again.');
+  if (error) throw new Error(friendlyUploadError(error.message));
   return publicTeacherImageUrl(path);
 };

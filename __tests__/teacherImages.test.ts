@@ -104,3 +104,18 @@ describe('pictures travel with the lesson', () => {
     expect(packs[0].lessons[1]).toMatchObject({ thumbnailUrl: '', imageUrl: '' });
   });
 });
+
+describe('when an upload is refused', () => {
+  const { friendlyUploadError, MAX_TEACHER_IMAGES } = require('../features/packs/teacherImages');
+
+  it('explains the picture limit instead of showing a database message', () => {
+    const message = friendlyUploadError('new row violates row-level security policy');
+    expect(message).toContain(String(MAX_TEACHER_IMAGES));
+    expect(message).not.toMatch(/row-level/i);
+  });
+
+  it('keeps any other message, and has one when there is none', () => {
+    expect(friendlyUploadError('The object exceeded the maximum allowed size')).toBe('The object exceeded the maximum allowed size');
+    expect(friendlyUploadError(undefined)).toBe('Upload failed. Try again.');
+  });
+});
