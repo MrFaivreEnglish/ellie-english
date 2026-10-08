@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
-import { studentAppUrl } from '../../lib/config';
+import { studentAppUrl, studioOwnerOnly } from '../../lib/config';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { emptyBuiltInEdits } from '../lessons/builtInEditsSchema';
 import {
@@ -98,6 +98,8 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const [notice, setNotice] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
   const [needsRegistration, setNeedsRegistration] = useState(false);
+  // The owner-only Studio: anyone but the owner is turned away.
+  const [ownerOnlyDenied, setOwnerOnlyDenied] = useState(false);
   const [suspended, setSuspended] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [acceptedRules, setAcceptedRules] = useState(false);
@@ -150,13 +152,15 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
       const space = await fetchTeacherSpace();
       setIsAdmin(space.isAdmin);
       setSuspended(space.suspended);
-      setNeedsRegistration(!space.isTeacher && !space.suspended);
+      setNeedsRegistration(!space.isTeacher && !space.suspended && !studioOwnerOnly);
+      setOwnerOnlyDenied(studioOwnerOnly && !space.isAdmin);
       if (space.isAdmin) {
         // The owner mainly adds to the original Ellie, so that is where Studio opens.
         setWorkspace('original');
         await loadLive();
       }
-      if (!space.isTeacher) return;
+      // The owner-only Studio has no teacher side to load.
+      if (studioOwnerOnly || !space.isTeacher) return;
       const mine = space.packs[0] ?? null;
       setPack(mine);
       setDraft(mine ? toDraft(mine) : null);
@@ -186,7 +190,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const isOriginal = isAdmin && workspace === 'original';
+  const isOriginal = isAdmin && (studioOwnerOnly || workspace === 'original');
   const teacherDirty = !!draft && !!saved && !sameContent(draft, saved);
   const liveDirty = !!liveDraft && !!liveSaved && !sameContent(liveDraft, liveSaved);
   const anyDirty = teacherDirty || liveDirty;
@@ -335,7 +339,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         <View style={styles.brandRow}>
           <Text style={[styles.brand, { color: accent }]}>Ellie</Text>
           <Text style={[styles.brandSub, { color: colors.secondaryText }]}>{t('studio')}</Text>
-          {isAdmin && <WorkspaceSwitch value={isOriginal ? 'original' : 'teacher'} onChange={switchWorkspace} />}
+          {isAdmin && !studioOwnerOnly && <WorkspaceSwitch value={isOriginal ? 'original' : 'teacher'} onChange={switchWorkspace} />}
         </View>
         <View style={styles.brandRow}>
           {!isOriginal && pack && (
@@ -393,6 +397,18 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         <View style={[styles.card, cardStyle, styles.errorCard]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{t('suspendedTitle')}</Text>
           <Text style={[styles.body, { color: colors.secondaryText }]}>{t('suspendedBody')}</Text>
+        </View>
+      </View>
+    );
+  }
+
+  if (ownerOnlyDenied) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        {topBar}
+        <View style={[styles.card, cardStyle, styles.errorCard]}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>{t('ownerOnlyTitle')}</Text>
+          <Text style={[styles.body, { color: colors.secondaryText }]}>{t('ownerOnlyBody')}</Text>
         </View>
       </View>
     );

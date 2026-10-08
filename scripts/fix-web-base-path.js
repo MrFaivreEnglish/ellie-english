@@ -110,7 +110,7 @@ for (const filePath of walk(distDir)) {
 // (A shared build cache once made "npm run build:web" produce Studio.) The marker is Studio's sign-in
 // sentence; it only exists in the Studio build.
 const STUDIO_MARKER = 'Sign in to build your own version of Ellie';
-const isStudioBuild = path.basename(distDir) === 'dist-studio';
+const isStudioBuild = path.basename(distDir).startsWith('dist-studio');
 const bundleDir = path.join(distDir, '_expo', 'static', 'js', 'web');
 const bundles = fs.existsSync(bundleDir) ? fs.readdirSync(bundleDir).filter((name) => name.endsWith('.js')) : [];
 const hasStudio = bundles.some((name) => fs.readFileSync(path.join(bundleDir, name), 'utf8').includes(STUDIO_MARKER));

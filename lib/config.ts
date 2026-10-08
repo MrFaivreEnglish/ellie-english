@@ -19,6 +19,7 @@ type AppExtraConfig = {
   teacherCode?: string;
   teacherFeatures?: string;
   studentAppUrl?: string;
+  studioOwnerOnly?: string;
 };
 
 const appExtra = (Constants.expoConfig?.extra ?? {}) as AppExtraConfig;
@@ -49,6 +50,11 @@ export const studentAppUrl = (
   appExtra.studentAppUrl ??
   'https://mrfaivreenglish.github.io/ellie-english/'
 ).trim();
+
+// Ellie Studio for the owner only (npm run build:studio:owner): no sign-up, no teacher pages, and it opens
+// straight into the original Ellie. Anyone who is not the owner is told so.
+export const studioOwnerOnly =
+  String(process.env.EXPO_PUBLIC_STUDIO_OWNER_ONLY ?? appExtra.studioOwnerOnly ?? '').trim().toLowerCase() === 'on';
 
 // Teacher features (joining a teacher's Ellie by link or code, the teacher's welcome card) are still a
 // test. They are OFF unless the build says EXPO_PUBLIC_TEACHER_FEATURES=on (see npm run build:web:test),
