@@ -1,0 +1,77 @@
+# Ellie owner cheat sheet
+
+What to run, and when. Run everything from `C:\Ellie`.
+
+## 1. "I changed X, what do I do?"
+
+| I did this | Then do this |
+| --- | --- |
+| Added or fixed a **vocabulary lesson, grammar lesson or chapter in Studio** (Original Ellie mode) | Click **Publish**. Students get it right away, no command. |
+| **Fixed, renamed or hid something already in Ellie** (Studio: Existing lessons / Existing chapters) | Click **Publish**. Same, no command. It lives in the live content and is applied on top of the app. |
+| Want what I wrote in Studio to be **permanent** in the app | Section 3 (promote). |
+| Want to **delete a promoted lesson** | Section 3, "Delete". |
+| Changed **app code or content by hand** (`features/`, `content/`, `assets/`) | Section 4 (ship to students). |
+| Changed **Studio code** (`features/packs/`, `studio/`) | `npm run build:studio` (and `npm run build:studio:owner`), upload to Netlify. |
+| Changed a **Supabase function or migration** (`supabase/`) | Supabase dashboard, section 5. I cannot do it for you. |
+| Added a **native library**, upgraded Expo, or changed native settings in `app.json` | Rare. Section 6 (new APK). Everything else never needs one. |
+
+## 2. Commands
+
+| Command | What it does | When |
+| --- | --- | --- |
+| `npm run check` | Typecheck, content checks, all tests | Before every `ota`, and after `promote`. If it fails, do not ship. |
+| `npm run promote:check` | Shows what Studio content would be copied into the app, writes nothing | Before `promote`. |
+| `npm run promote` | Copies what you wrote in Studio into the app: vocabulary lessons (one file each in `content/vocabulary/`, card picture saved in `assets/thumbnails/promoted/`), grammar lessons (one file each in `content/grammar/`), chapters (`content/lessons/promotedChapters.json`) | After you publish things you want permanent. Only reads Supabase. |
+| `npm run promote:remove -- Hello` | Deletes a promoted vocabulary or grammar lesson (title, file name such as `HelloVocab`, or id), with its picture. Add `--check` to preview | To delete a promoted lesson. |
+| `npm run ota:check` | Previews which lessons get a New/Updated badge | Optional, before `ota`. |
+| `npm run ota -- --message "what changed"` | Sets the badges, then sends the update to the Android app (channel `preview`) | After `check` passes. **Always use this, never a bare `eas update`**, which skips the badges. |
+| `npm run build:web` | Builds the student website into `dist/` | After shipping app changes, so web users get them too. |
+| `npm run build:studio` | Builds the normal Studio (teachers + owner) into `dist-studio/` | After any Studio change. |
+| `npm run build:studio:owner` | Builds the owner-only Studio into `dist-studio-owner/`: no sign-up, no teacher pages, opens in the original Ellie | If you host a private owner Studio. |
+| `npm run studio` / `npm run studio:owner` | Run Studio on your computer (port 8083) | To try Studio changes before uploading. |
+| `npm run deploy:test` | Publishes the GitHub test site with teacher features on | Only to test teacher features. |
+
+## 3. Making Studio content permanent (promote)
+
+1. Studio, Original Ellie: write the lessons and chapters, **Publish**. Students already have them.
+2. `npm run promote:check` (see what will be copied), then `npm run promote`.
+3. `npm run check`. If it says a title is a duplicate, the Studio lesson has the same title as one already in Ellie: rename it in Studio, publish, promote again.
+4. `npm run ota -- --message "New lessons: Hello, Test"`
+5. `npm run build:web`, then upload `dist/` to the student site on Netlify.
+6. `npm run build:studio` (and `:owner`), then upload, so the status shows **In the app**.
+7. Back in Studio, vocabulary: press **Clear the N lessons already in the app**, then **Publish**. Do this only after step 4, so students who have not updated yet keep the lesson. (Grammar lessons and chapters can simply stay in Studio: the copy in the app wins nothing and loses nothing.)
+
+**Delete a promoted lesson:** in Studio remove it and Publish, then `npm run promote:remove -- Hello`, then `npm run check` and `npm run ota -- --message "Removed Hello"`. Skipping the Studio step means the next `promote` brings it back. A promoted **chapter** is deleted by removing its entry from `content/lessons/promotedChapters.json`.
+
+**Fix a promoted lesson:** change it in Studio, Publish (shows at once), then repeat steps 2 to 4.
+
+**Not copied by promote:** your edits to what was already in Ellie (hidden, renamed, a word fixed, a chapter re-linked). They stay in the live content and are applied on top of the app, so never empty that content. To undo one, press **Restore the original** in Studio and Publish.
+
+## 4. Shipping app changes to students
+
+1. `npm run check`
+2. `npm run ota -- --message "short description"`
+3. `npm run build:web` and upload `dist/` to the student Netlify site.
+
+Students on the Android app get it on their **second** launch after you send it (the first launch downloads it). `eas update` sends your **working folder**, not the last commit, so do not send in the middle of a half-finished edit.
+
+## 5. Supabase (dashboard, by hand)
+
+- **Migrations:** Dashboard, SQL editor, paste the file from `supabase/migrations/`, Run. Run each file once, oldest first. The latest is `20261007120000_original_daily_opens.sql` (opening counts of the original Ellie).
+- **Functions:** Dashboard, Edge Functions, paste the file, Deploy. `class-packs` (`supabase/functions/class-packs/index.ts`) is needed whenever that file changes: it now also stores word groups, ratings, grammar lessons and your edits to built-in content. `publish-admin-content` only changed to keep fields it does not edit.
+- **Order for a release that touches both:** Supabase first, then Studio, then the app.
+
+## 6. New APK (rare)
+
+Only when native code changes. Bump the `runtimeVersion` string in `app.json`, then `eas build --platform android --profile preview`, download the `.apk` from the EAS dashboard and share it. After any build, check the build's runtime version equals the one your updates use, or updates will silently not arrive.
+
+## 7. Things to remember
+
+- What you publish in Studio is **live for every student at once**. Use an obvious test name and delete it after.
+- Pictures stay hosted (Supabase storage). Promote saves only a vocabulary lesson's **card picture** inside the app. Never delete the old imgbb images: old installs still use them.
+- Promote never deletes. A lesson you delete in Studio stays in the app until you run `promote:remove`.
+- A Studio lesson cannot reuse the title of one already in Ellie (`npm run check` refuses it). A promoted lesson never takes the file name of a built-in one.
+- You cannot edit the **text inside** a built-in grammar lesson in Studio, only its title, picture and whether it shows. Write a new one in "Grammar lessons" if you need different text.
+- Your Studio account is the owner account `skadouille`. Only it sees **Original Ellie** and the Teachers page.
+- Counts of openings only include students on the version with the counter, so they start low and grow as students update.
+- Teacher features are off on the real student site. Teachers' own pages still work in Studio.
