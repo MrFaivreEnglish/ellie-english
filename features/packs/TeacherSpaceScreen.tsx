@@ -6,6 +6,7 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { studentAppUrl } from '../../lib/config';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
+import { emptyBuiltInEdits } from '../lessons/builtInEditsSchema';
 import {
   createTeacherPack,
   fetchLiveContent,
@@ -74,7 +75,13 @@ const toDraft = (pack: TeacherPack): Draft => ({
 });
 
 // The original Ellie only has lessons and chapters: everything else is built into the app.
-const liveToDraft = (content: LiveContent): Draft => ({ ...emptyDraft, lessons: content.lessons, chapters: content.chapters });
+const liveToDraft = (content: LiveContent): Draft => ({
+  ...emptyDraft,
+  lessons: content.lessons,
+  chapters: content.chapters,
+  grammarLessons: content.grammarLessons,
+  builtInEdits: content.edits,
+});
 
 // A teacher has one Ellie of their own. The owner also edits the original Ellie, the one every
 // student without a teacher code uses.
@@ -271,7 +278,13 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     setNotice('');
     setReview(null);
     try {
-      const result = await publishLiveContent({ baseVersion: live.version, lessons: liveDraft.lessons, chapters: liveDraft.chapters });
+      const result = await publishLiveContent({
+        baseVersion: live.version,
+        lessons: liveDraft.lessons,
+        chapters: liveDraft.chapters,
+        grammarLessons: liveDraft.grammarLessons ?? [],
+        edits: liveDraft.builtInEdits ?? emptyBuiltInEdits(),
+      });
       setLive({ version: result.version, publishedAt: result.publishedAt });
       setLiveSaved({ ...liveDraft });
       void clearDraftSnapshot(LIVE_DRAFT_KEY);

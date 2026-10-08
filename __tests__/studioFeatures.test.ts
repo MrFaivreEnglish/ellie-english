@@ -493,7 +493,15 @@ describe('editing the original Ellie', () => {
   it('reads what is already published, even before anything was', async () => {
     const { fetchLiveContent } = require('../features/packs/teacherPackApi');
     respond({ version: 0, publishedAt: '', customVocabularyLessons: [], customChapters: [] });
-    expect(await fetchLiveContent()).toEqual({ version: 0, publishedAt: '', lessons: [], chapters: [], stats: [] });
+    expect(await fetchLiveContent()).toEqual({
+      version: 0,
+      publishedAt: '',
+      lessons: [],
+      chapters: [],
+      grammarLessons: [],
+      edits: { chapters: {}, vocabulary: {}, grammar: {} },
+      stats: [],
+    });
     expect(calls[0].body).toEqual({ action: 'admin-live-get' });
   });
 
@@ -501,6 +509,47 @@ describe('editing the original Ellie', () => {
     const { fetchLiveContent } = require('../features/packs/teacherPackApi');
     respond({ version: 1, publishedAt: '', customVocabularyLessons: [], customChapters: [], stats: [{ day: '2026-10-06', opens: 4 }, { day: '2026-10-07', opens: '9' }] });
     expect((await fetchLiveContent()).stats).toEqual([{ day: '2026-10-06', opens: 4 }, { day: '2026-10-07', opens: 9 }]);
+  });
+
+  it('reads the owner’s edits and grammar lessons, and sends them back when publishing', async () => {
+    const { fetchLiveContent, publishLiveContent } = require('../features/packs/teacherPackApi');
+    respond({
+      version: 3,
+      publishedAt: '',
+      customVocabularyLessons: [],
+      customChapters: [],
+      customGrammarLessons: [
+        { id: 'gram-1', title: 'Can', level: '🌿 Developing', topic: 'Modals', reorder: true, cards: [{ paragraph: 'p' }], exercises: [{ question: 'A ___ b.', answer: 'c' }], translateExercises: [] },
+        { id: 'broken' },
+      ],
+      chapterEdits: { '6e::Chapter 1': { hidden: true, title: ' New ' } },
+      lessonEdits: { vocabulary: { '31': { difficulty: 3, junk: true } }, grammar: { '1': { hidden: true } } },
+    });
+    const content = await fetchLiveContent();
+    expect(content.grammarLessons.map((lesson: any) => lesson.id)).toEqual(['gram-1']);
+    expect(content.edits).toEqual({
+      chapters: { '6e::Chapter 1': { hidden: true, title: 'New' } },
+      vocabulary: { '31': { difficulty: 3 } },
+      grammar: { '1': { hidden: true } },
+    });
+
+    respond({ version: 4, publishedAt: '2026-10-08T00:00:00Z' });
+    await publishLiveContent({ baseVersion: 3, lessons: [], chapters: [], grammarLessons: content.grammarLessons, edits: content.edits });
+    const body = calls[calls.length - 1].body;
+    expect(body.action).toBe('admin-live-publish');
+    expect(body.customGrammarLessons).toHaveLength(1);
+    expect(body.chapterEdits).toEqual(content.edits.chapters);
+    expect(body.lessonEdits).toEqual({ vocabulary: content.edits.vocabulary, grammar: content.edits.grammar });
+  });
+
+  it('sends no edits when it has none to send (an older Studio keeps what is stored)', async () => {
+    const { publishLiveContent } = require('../features/packs/teacherPackApi');
+    respond({ version: 5, publishedAt: '' });
+    await publishLiveContent({ baseVersion: 4, lessons: [], chapters: [] });
+    const body = calls[calls.length - 1].body;
+    expect('customGrammarLessons' in body).toBe(false);
+    expect('chapterEdits' in body).toBe(false);
+    expect('lessonEdits' in body).toBe(false);
   });
 
   it('writes existing lessons and chapters back without losing anything', async () => {

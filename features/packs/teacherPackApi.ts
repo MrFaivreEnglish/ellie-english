@@ -1,5 +1,7 @@
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { getSignedInAccountAccessToken } from '../account/accountStorage';
+import { normalizeCustomGrammarLesson, type CustomGrammarLesson } from '../grammar/customGrammar';
+import { parseChapterEdits, parseLessonEdits, type BuiltInEdits } from '../lessons/builtInEditsSchema';
 import type { PackDraft, TeacherChapter, TeacherLesson } from './teacherPackLogic';
 
 // How many times Ellie was opened on a day (one count per device per day). Nobody is identified.
@@ -241,6 +243,8 @@ export type LiveContent = {
   publishedAt: string;
   lessons: TeacherLesson[];
   chapters: TeacherChapter[];
+  grammarLessons: CustomGrammarLesson[];
+  edits: BuiltInEdits;
   // Openings of the original Ellie, last days, oldest first.
   stats: DailyOpens[];
 };
@@ -257,6 +261,15 @@ export const fetchLiveContent = async (): Promise<LiveContent> => {
     publishedAt: typeof payload.publishedAt === 'string' ? payload.publishedAt : '',
     lessons: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons.map(parseLesson) : [],
     chapters: Array.isArray(payload.customChapters) ? payload.customChapters.map(parseChapter) : [],
+    grammarLessons: Array.isArray(payload.customGrammarLessons)
+      ? payload.customGrammarLessons
+          .map(normalizeCustomGrammarLesson)
+          .filter((lesson: CustomGrammarLesson | null): lesson is CustomGrammarLesson => !!lesson)
+      : [],
+    edits: {
+      chapters: parseChapterEdits(payload.chapterEdits),
+      ...parseLessonEdits(payload.lessonEdits),
+    },
     stats: Array.isArray(payload.stats)
       ? payload.stats.map((row: any): DailyOpens => ({ day: String(row.day), opens: Number(row.opens) || 0 }))
       : [],
@@ -264,7 +277,13 @@ export const fetchLiveContent = async (): Promise<LiveContent> => {
 };
 
 export const publishLiveContent = async (
-  content: { baseVersion: number; lessons: TeacherLesson[]; chapters: TeacherChapter[] }
+  content: {
+    baseVersion: number;
+    lessons: TeacherLesson[];
+    chapters: TeacherChapter[];
+    grammarLessons?: CustomGrammarLesson[];
+    edits?: BuiltInEdits;
+  }
 ): Promise<{ version: number; publishedAt: string }> => {
   const token = await getToken();
   const payload = await readJson(await fetch(ENDPOINT(), {
@@ -275,6 +294,8 @@ export const publishLiveContent = async (
       baseVersion: content.baseVersion,
       customVocabularyLessons: content.lessons.map(serializeLesson),
       customChapters: content.chapters,
+      ...(content.grammarLessons ? { customGrammarLessons: content.grammarLessons } : {}),
+      ...(content.edits ? { chapterEdits: content.edits.chapters, lessonEdits: { vocabulary: content.edits.vocabulary, grammar: content.edits.grammar } } : {}),
     }),
   }));
   return { version: Number(payload.version), publishedAt: String(payload.publishedAt ?? '') };

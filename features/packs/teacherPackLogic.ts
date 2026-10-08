@@ -1,4 +1,6 @@
 import type { Word } from '../../types/VocabularyTypes';
+import type { CustomGrammarLesson } from '../grammar/customGrammar';
+import type { BuiltInEdits } from '../lessons/builtInEditsSchema';
 
 export type TeacherLesson = {
   id: string;
@@ -45,6 +47,10 @@ export type PackDraft = {
   hiddenGrammarTopics: string[];
   // Single grammar lessons switched off inside topics that stay on (by lesson id).
   hiddenGrammarLessons: string[];
+  // The original Ellie only (the owner): grammar lessons written in Studio, and the edits made to what is
+  // built into the app (hidden, renamed, words fixed, chapters re-linked).
+  grammarLessons?: CustomGrammarLesson[];
+  builtInEdits?: BuiltInEdits;
 };
 
 // One word per line; the translation follows a tab (spreadsheet paste), a semicolon or a comma.
@@ -206,6 +212,14 @@ export const lessonWordGroups = (lesson: { flashcards?: any[] } | null | undefin
 
 const sorted = (values: string[]) => [...values].sort();
 
+// JSON with the keys in a fixed order, so the same content always compares equal.
+const stableJson = (value: unknown): string =>
+  JSON.stringify(value, (_key, item) =>
+    item && typeof item === 'object' && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item as Record<string, unknown>).sort(([x], [y]) => x.localeCompare(y)))
+      : item
+  );
+
 export const sameContent = (a: PackDraft, b: PackDraft) =>
   a.name === b.name &&
   a.welcome === b.welcome &&
@@ -215,7 +229,9 @@ export const sameContent = (a: PackDraft, b: PackDraft) =>
   JSON.stringify(sorted(a.hiddenGrammarTopics)) === JSON.stringify(sorted(b.hiddenGrammarTopics)) &&
   JSON.stringify(sorted(a.hiddenGrammarLessons)) === JSON.stringify(sorted(b.hiddenGrammarLessons)) &&
   JSON.stringify(a.lessons) === JSON.stringify(b.lessons) &&
-  JSON.stringify(a.chapters) === JSON.stringify(b.chapters);
+  JSON.stringify(a.chapters) === JSON.stringify(b.chapters) &&
+  stableJson(a.grammarLessons ?? []) === stableJson(b.grammarLessons ?? []) &&
+  stableJson(a.builtInEdits ?? null) === stableJson(b.builtInEdits ?? null);
 
 // Where one of the owner's lessons stands compared with the copy inside the app (the lessons promoted with
 // `npm run promote`, as they were when this Studio was built):
