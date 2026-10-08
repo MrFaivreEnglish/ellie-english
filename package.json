@@ -19,8 +19,6 @@
     "test": "jest",
     "studio": "node scripts/studio.js start",
     "build:studio": "node scripts/studio.js build",
-    "studio:owner": "node scripts/studio.js start-owner",
-    "build:studio:owner": "node scripts/studio.js build-owner",
     "build:web": "npx expo export --platform web --clear && node scripts/fix-web-base-path.js",
     "build:web:test": "node scripts/web-test.js build",
     "deploy:test": "node scripts/web-test.js deploy",

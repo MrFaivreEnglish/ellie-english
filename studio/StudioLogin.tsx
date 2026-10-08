@@ -7,7 +7,6 @@ import {
   signInWithSupabase,
   type AccountSession,
 } from '../features/account/accountStorage';
-import { studioOwnerOnly } from '../lib/config';
 import { useStudioText } from '../features/packs/studioText';
 import { LanguageSwitch, ThemeToggle, useStudioTones } from '../features/packs/StudioParts';
 
@@ -89,20 +88,18 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
         >
           {isBusy ? <ActivityIndicator color="#FFFFFF" /> : <Text style={styles.buttonText}>{mode === 'signin' ? t('signIn') : t('createAccount')}</Text>}
         </Pressable>
-        {!studioOwnerOnly && (
-          <Pressable
-            onPress={() => {
-              setMode(mode === 'signin' ? 'create' : 'signin');
-              setError('');
-            }}
-            style={styles.switch}
-            accessibilityRole="button"
-          >
-            <Text style={[styles.switchText, { color: colors.primary }]}>
-              {mode === 'signin' ? t('noAccount') : t('haveAccount')}
-            </Text>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={() => {
+            setMode(mode === 'signin' ? 'create' : 'signin');
+            setError('');
+          }}
+          style={styles.switch}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.switchText, { color: colors.primary }]}>
+            {mode === 'signin' ? t('noAccount') : t('haveAccount')}
+          </Text>
+        </Pressable>
       </View>
     </View>
   );
