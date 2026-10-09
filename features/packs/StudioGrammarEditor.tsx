@@ -18,7 +18,7 @@ import {
 } from '../grammar/grammarDraft';
 import { LESSON_IMAGE_MAX_SIDE } from './teacherImages';
 import { moveItem, type PackDraft } from './teacherPackLogic';
-import { ImageSlot, SectionHeader, useStudioTones } from './StudioParts';
+import { ImageSlot, LessonThumb, lessonImageSource, SectionHeader, useStudioTones } from './StudioParts';
 import { useStudioText } from './studioText';
 import { styles } from './studioStyles';
 
@@ -80,6 +80,7 @@ export function OwnerGrammar({ draft, onChange, accent, onEditStart }: { draft: 
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             {lessons.map((lesson, index) => (
               <View key={lesson.id} style={[styles.ownRow, { borderColor: colors.border }]}>
+                <LessonThumb source={lessonImageSource(lesson.imageUrl)} icon="spellcheck" />
                 <View style={styles.lessonText}>
                   <Pressable onPress={() => setForm(lessonToForm(lesson))} accessible={false}>
                     <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>

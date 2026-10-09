@@ -18,6 +18,27 @@ export const GRAMMAR_TOPIC_COUNT = new Set(
 ).size;
 export const LIBRARY_LESSON_COUNT = vocabularyCategories.reduce((sum, category) => sum + category.lessons.length, 0);
 
+// A hosted picture link (or a picture bundled in the app) as an image source; nothing when there is none.
+export const lessonImageSource = (value: unknown): any => {
+  if (!value) return undefined;
+  if (typeof value === 'string') return value.trim() ? { uri: value.trim() } : undefined;
+  return value;
+};
+
+// The small picture of a lesson in a list, or an icon when it has none.
+export function LessonThumb({ source, icon = 'style', size = 44 }: { source?: any; icon?: string; size?: number }) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.ownThumb, { width: size, height: size, backgroundColor: colors.surface }]}>
+      {source ? (
+        <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" />
+      ) : (
+        <MaterialIcons name={icon as any} size={Math.round(size / 2.2)} color={colors.secondaryText} />
+      )}
+    </View>
+  );
+}
+
 // Brings what it holds into view when it appears: on the web the page does not move by itself, so an editor
 // that opens far down a list would otherwise sit out of sight.
 export function ScrollToMe({ children, style }: { children: ReactNode; style?: object }) {

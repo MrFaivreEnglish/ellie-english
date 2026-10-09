@@ -42,9 +42,12 @@ import {
   LIBRARY_LESSON_COUNT,
   LessonCard,
   LessonPreviewModal,
+  LessonThumb,
+  lessonImageSource,
   SectionHeader,
   useStudioTones,
 } from './StudioParts';
+import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
 
 export type Section =
   | 'home'
@@ -767,7 +770,7 @@ export function OwnLessons({
 // ---- Chapters ------------------------------------------------------------------------------
 
 export type StudioLink = NonNullable<TeacherChapter['appLinks']>[number];
-export type LinkOption = { id: string; title: string; hint: string };
+export type LinkOption = { id: string; title: string; hint: string; thumb?: any };
 
 // The same colours the student's chapter card uses for its Vocabulary and Grammar columns.
 const VOCAB_CHIP = { fill: '#FDE8E2', border: '#F2B8A8', text: '#9A3B26' };
@@ -844,6 +847,7 @@ export function LessonLinkPicker({
               accessibilityLabel={`${t('addLink')}: ${option.title}`}
             >
               <MaterialIcons name="add-circle-outline" size={20} color={accent} />
+              <LessonThumb source={option.thumb} icon={target === 'vocabulary' ? 'style' : 'spellcheck'} size={32} />
               <Text style={[styles.lessonTitle, { color: colors.text, flex: 1 }]} numberOfLines={1}>{option.title}</Text>
               <Text style={[styles.lessonDesc, { color: colors.secondaryText, marginTop: 0 }]} numberOfLines={1}>{option.hint}</Text>
             </Pressable>
@@ -894,8 +898,8 @@ export function ChaptersEditor({
     const library = vocabularyCategories
       .flatMap((category) => category.lessons)
       .filter((lesson: any) => ownerMode || draft.libraryIds.includes(String(lesson.id)))
-      .map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title), hint: String(lesson.description ?? '') }));
-    return [...draft.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.category })), ...library];
+      .map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title), hint: String(lesson.description ?? ''), thumb: getLessonThumbnailSource(lesson) }));
+    return [...draft.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.category, thumb: lessonImageSource(lesson.thumbnailUrl) })), ...library];
   }, [draft.libraryIds, draft.lessons, ownerMode]);
 
   // Grammar lessons from the topics this Ellie shows (grammar is the same for everyone).
@@ -911,15 +915,15 @@ export function ChaptersEditor({
           const id = String(lesson.id ?? '');
           if (!id || seen.has(id) || lesson.practiceType === 'vocabulary' || hiddenLessons.has(id)) return;
           seen.add(id);
-          options.push({ id, title: String(lesson.title), hint: sub.title });
+          options.push({ id, title: String(lesson.title), hint: sub.title, thumb: lessonImageSource(lesson.imageUrl) });
         });
       })
     );
     // The original Ellie also links the grammar lessons written in Studio, and the ones promoted into the app.
     if (ownerMode) {
       [
-        ...(draft.grammarLessons ?? []).map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.topic })),
-        ...promotedGrammarLessons.map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title), hint: String(lesson.topic ?? '') })),
+        ...(draft.grammarLessons ?? []).map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.topic, thumb: lessonImageSource(lesson.imageUrl) })),
+        ...promotedGrammarLessons.map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title), hint: String(lesson.topic ?? ''), thumb: lessonImageSource(lesson.imageUrl) })),
       ].forEach((option) => {
         if (seen.has(option.id)) return;
         seen.add(option.id);

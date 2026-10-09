@@ -20,7 +20,8 @@ import {
 import { LESSON_IMAGE_MAX_SIDE, THUMBNAIL_MAX_SIDE } from './teacherImages';
 import { isWebUrl, parseWordList, wordsToText, type PackDraft } from './teacherPackLogic';
 import { LessonLinkPicker, type LinkOption, type StudioLink } from './StudioSections';
-import { ImageSlot, ScrollToMe, SectionHeader, useStudioTones } from './StudioParts';
+import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
+import { ImageSlot, LessonThumb, lessonImageSource, ScrollToMe, SectionHeader, useStudioTones } from './StudioParts';
 import { useStudioText } from './studioText';
 import { styles } from './studioStyles';
 
@@ -40,6 +41,8 @@ const withoutEmpty = <T extends Record<string, unknown>>(record: T, id: string, 
 function BuiltInRow({
   title,
   meta,
+  thumb,
+  icon,
   edited,
   hidden,
   onEdit,
@@ -50,6 +53,9 @@ function BuiltInRow({
 }: {
   title: string;
   meta?: string;
+  // The lesson's own picture, shown small at the start of the row.
+  thumb?: any;
+  icon?: string;
   edited: boolean;
   hidden: boolean;
   onEdit: () => void;
@@ -62,6 +68,7 @@ function BuiltInRow({
   const { t } = useStudioText();
   return (
     <View style={[styles.ownRow, { borderColor: colors.border, opacity: hidden ? 0.6 : 1 }]}>
+      {(thumb !== undefined || icon !== undefined) && <LessonThumb source={thumb} icon={icon} />}
       <View style={styles.lessonText}>
         <Pressable onPress={onEdit} accessible={false}>
           <Text style={[styles.lessonTitle, { color: colors.text }]}>{title}</Text>
@@ -132,22 +139,22 @@ export function BuiltInChapters({ draft, onChange, accent }: { draft: Draft; onC
 
   const vocabOptions = useMemo<LinkOption[]>(
     () => [
-      ...draft.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.category })),
+      ...draft.lessons.map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.category, thumb: lessonImageSource(lesson.thumbnailUrl) })),
       ...vocabularyCategories
         .flatMap((category) => category.lessons)
-        .map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title), hint: String(lesson.description ?? '') })),
+        .map((lesson: any) => ({ id: String(lesson.id), title: String(lesson.title), hint: String(lesson.description ?? ''), thumb: getLessonThumbnailSource(lesson) })),
     ],
     [draft.lessons]
   );
   const grammarOptions = useMemo<LinkOption[]>(() => {
     const seen = new Set<string>();
-    const options: LinkOption[] = (draft.grammarLessons ?? []).map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.topic }));
+    const options: LinkOption[] = (draft.grammarLessons ?? []).map((lesson) => ({ id: lesson.id, title: lesson.title, hint: lesson.topic, thumb: lessonImageSource(lesson.imageUrl) }));
     options.forEach((option) => seen.add(option.id));
     promotedGrammarLessons.forEach((lesson: any) => {
       const id = String(lesson.id);
       if (seen.has(id)) return;
       seen.add(id);
-      options.push({ id, title: String(lesson.title), hint: String(lesson.topic ?? '') });
+      options.push({ id, title: String(lesson.title), hint: String(lesson.topic ?? ''), thumb: lessonImageSource(lesson.imageUrl) });
     });
     grammarCategories.forEach((level) =>
       level.subcategories.forEach((sub) =>
@@ -155,7 +162,7 @@ export function BuiltInChapters({ draft, onChange, accent }: { draft: Draft; onC
           const id = String(lesson.id ?? '');
           if (!id || seen.has(id) || lesson.practiceType === 'vocabulary') return;
           seen.add(id);
-          options.push({ id, title: String(lesson.title), hint: sub.title });
+          options.push({ id, title: String(lesson.title), hint: sub.title, thumb: lessonImageSource(lesson.imageUrl) });
         })
       )
     );
@@ -399,7 +406,20 @@ export function BuiltInLessons({ draft, onChange, accent, kind }: { draft: Draft
 
   const editor = editingLesson ? (
         <ScrollToMe style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.cardTitle, { color: colors.text }]}>{(editingLesson as any).title}</Text>
+          <View style={styles.pageHeading}>
+            <LessonThumb
+              size={64}
+              icon={tab === 'vocabulary' ? 'style' : 'spellcheck'}
+              source={
+                tab === 'vocabulary'
+                  ? thumbnailUrl
+                    ? { uri: thumbnailUrl }
+                    : getLessonThumbnailSource(editingLesson)
+                  : lessonImageSource(imageUrl || (editingLesson as any).imageUrl)
+              }
+            />
+            <Text style={[styles.cardTitle, { color: colors.text, flex: 1 }]}>{(editingLesson as any).title}</Text>
+          </View>
           <TextInput
             value={title}
             onChangeText={setTitle}
@@ -547,6 +567,14 @@ export function BuiltInLessons({ draft, onChange, accent, kind }: { draft: Draft
               return (
                 <View key={id} style={{ gap: 10 }}>
                 <BuiltInRow
+                  thumb={
+                    tab === 'vocabulary'
+                      ? (edit as VocabularyEdit | undefined)?.thumbnailUrl
+                        ? { uri: (edit as VocabularyEdit).thumbnailUrl }
+                        : getLessonThumbnailSource(lesson)
+                      : lessonImageSource((edit as GrammarEdit | undefined)?.imageUrl || lesson.imageUrl)
+                  }
+                  icon={tab === 'vocabulary' ? 'style' : 'spellcheck'}
                   title={(edit as { title?: string } | undefined)?.title ?? String(lesson.title)}
                   edited={isEdited}
                   hidden={!!edit?.hidden}
