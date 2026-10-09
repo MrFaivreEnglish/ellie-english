@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import Text from '../shared/ThemedText';
+import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { lessonCategories } from '../../content/lessons/chapterData';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
@@ -19,7 +20,7 @@ import {
 import { LESSON_IMAGE_MAX_SIDE, THUMBNAIL_MAX_SIDE } from './teacherImages';
 import { isWebUrl, parseWordList, wordsToText, type PackDraft } from './teacherPackLogic';
 import { LessonLinkPicker, type LinkOption, type StudioLink } from './StudioSections';
-import { ImageSlot, SectionHeader, useStudioTones } from './StudioParts';
+import { ImageSlot, ScrollToMe, SectionHeader, useStudioTones } from './StudioParts';
 import { useStudioText } from './studioText';
 import { styles } from './studioStyles';
 
@@ -62,7 +63,9 @@ function BuiltInRow({
   return (
     <View style={[styles.ownRow, { borderColor: colors.border, opacity: hidden ? 0.6 : 1 }]}>
       <View style={styles.lessonText}>
-        <Text style={[styles.lessonTitle, { color: colors.text }]}>{title}</Text>
+        <Pressable onPress={onEdit} accessible={false}>
+          <Text style={[styles.lessonTitle, { color: colors.text }]}>{title}</Text>
+        </Pressable>
         <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>
           {[meta, edited ? t('editedPill') : '', hidden ? t('hiddenPill') : ''].filter(Boolean).join(' · ')}
         </Text>
@@ -183,12 +186,8 @@ export function BuiltInChapters({ draft, onChange, accent }: { draft: Draft; onC
     setEditing(null);
   };
 
-  return (
-    <>
-      <SectionHeader title={t('builtInChaptersTitle')} subtitle={t('builtInChaptersSubtitle')} />
-
-      {editing && (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+  const editor = editing ? (
+        <ScrollToMe style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{editing.chapter.title}</Text>
           <Text style={[styles.label, { color: colors.secondaryText }]}>{t('chapterTitleLabel')}</Text>
           <TextInput
@@ -217,8 +216,12 @@ export function BuiltInChapters({ draft, onChange, accent }: { draft: Draft; onC
               <Text style={[styles.buttonText, { color: colors.text }]}>{t('cancel')}</Text>
             </Pressable>
           </View>
-        </View>
-      )}
+        </ScrollToMe>
+  ) : null;
+
+  return (
+    <>
+      <SectionHeader title={t('builtInChaptersTitle')} subtitle={t('builtInChaptersSubtitle')} />
 
       {lessonCategories.map((level) => {
         const chapters = level.lessons.filter((lesson) => !lesson.isCustom);
@@ -239,18 +242,23 @@ export function BuiltInChapters({ draft, onChange, accent }: { draft: Draft; onC
               accessibilityState={{ expanded: isOpen }}
               accessibilityLabel={level.title}
             >
-              <Text style={[styles.cardTitle, { color: colors.text }]}>
-                {level.icon} {level.title}
-              </Text>
-              <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('levelCount', { count: chapters.length })}</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                <View style={styles.lessonText}>
+                  <Text style={[styles.cardTitle, { color: colors.text }]}>
+                    {level.icon} {level.title}
+                  </Text>
+                  <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('levelCount', { count: chapters.length })}</Text>
+                </View>
+                <MaterialIcons name={isOpen ? 'expand-less' : 'expand-more'} size={28} color={colors.secondaryText} />
+              </View>
             </Pressable>
             {isOpen &&
               chapters.map((chapter) => {
                 const id = makeChapterEditId(level.title, chapter.title);
                 const edit = edits.chapters[id];
                 return (
+                  <View key={id} style={{ gap: 10 }}>
                   <BuiltInRow
-                    key={id}
                     title={edit?.title ?? chapter.title}
                     edited={!!edit && (!!edit.title || !!edit.url || !!edit.appLinks)}
                     hidden={!!edit?.hidden}
@@ -263,6 +271,8 @@ export function BuiltInChapters({ draft, onChange, accent }: { draft: Draft; onC
                       setEdit(id, null);
                     }}
                   />
+                  {editing?.id === id && editor}
+                  </View>
                 );
               })}
           </View>
@@ -387,29 +397,8 @@ export function BuiltInLessons({ draft, onChange, accent, kind }: { draft: Draft
   const editingLesson = editingId ? groups.flatMap((group) => group.lessons).find((lesson: any) => String(lesson.id) === editingId) : null;
   const canSaveVocabulary = title.trim().length > 0 && words.length > 0;
 
-  return (
-    <>
-      <SectionHeader title={t('builtInLessonsTitle')} subtitle={t('builtInLessonsSubtitle')} />
-
-      <View style={styles.chipRow}>
-        {(kind ? [] : (['vocabulary', 'grammar'] as const)).map((name) => (
-          <Pressable
-            key={name}
-            onPress={() => {
-              setTab(name);
-              setEditingId(null);
-            }}
-            style={[styles.chip, { borderColor: tab === name ? accent : colors.border, backgroundColor: tab === name ? colors.primarySoft : colors.surface }]}
-            accessibilityRole="button"
-            accessibilityState={{ selected: tab === name }}
-          >
-            <Text style={[styles.chipText, { color: colors.text }]}>{name === 'vocabulary' ? t('vocabularyTab') : t('grammarTab')}</Text>
-          </Pressable>
-        ))}
-      </View>
-
-      {editingLesson && (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+  const editor = editingLesson ? (
+        <ScrollToMe style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Text style={[styles.cardTitle, { color: colors.text }]}>{(editingLesson as any).title}</Text>
           <TextInput
             value={title}
@@ -498,8 +487,29 @@ export function BuiltInLessons({ draft, onChange, accent, kind }: { draft: Draft
               <Text style={[styles.buttonText, { color: colors.text }]}>{t('cancel')}</Text>
             </Pressable>
           </View>
-        </View>
-      )}
+        </ScrollToMe>
+  ) : null;
+
+  return (
+    <>
+      <SectionHeader title={t('builtInLessonsTitle')} subtitle={t('builtInLessonsSubtitle')} />
+
+      <View style={styles.chipRow}>
+        {(kind ? [] : (['vocabulary', 'grammar'] as const)).map((name) => (
+          <Pressable
+            key={name}
+            onPress={() => {
+              setTab(name);
+              setEditingId(null);
+            }}
+            style={[styles.chip, { borderColor: tab === name ? accent : colors.border, backgroundColor: tab === name ? colors.primarySoft : colors.surface }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: tab === name }}
+          >
+            <Text style={[styles.chipText, { color: colors.text }]}>{name === 'vocabulary' ? t('vocabularyTab') : t('grammarTab')}</Text>
+          </Pressable>
+        ))}
+      </View>
 
       <View style={styles.chipRow}>
         {[false, true].map((az) => (
@@ -535,8 +545,8 @@ export function BuiltInLessons({ draft, onChange, accent, kind }: { draft: Draft
               const edit = tab === 'vocabulary' ? edits.vocabulary[id] : edits.grammar[id];
               const isEdited = !!edit && Object.keys(edit).some((key) => key !== 'hidden');
               return (
+                <View key={id} style={{ gap: 10 }}>
                 <BuiltInRow
-                  key={id}
                   title={(edit as { title?: string } | undefined)?.title ?? String(lesson.title)}
                   edited={isEdited}
                   hidden={!!edit?.hidden}
@@ -554,6 +564,8 @@ export function BuiltInLessons({ draft, onChange, accent, kind }: { draft: Draft
                     else setGrammarEdit(id, null);
                   }}
                 />
+                {editingId === id && editor}
+                </View>
               );
             })}
           </View>

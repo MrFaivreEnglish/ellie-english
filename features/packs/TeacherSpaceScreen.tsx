@@ -632,9 +632,9 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
           )}
           {section === 'mine' && ownerTab === 'yours' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
           {section === 'mine' && ownerTab === 'app' && <BuiltInLessons kind="vocabulary" draft={current} onChange={updateActive} accent={accent} />}
-          {section === 'ownerGrammar' && ownerTab === 'yours' && <OwnerGrammar draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'ownerGrammar' && ownerTab === 'yours' && <OwnerGrammar draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
           {section === 'ownerGrammar' && ownerTab === 'app' && <BuiltInLessons kind="grammar" draft={current} onChange={updateActive} accent={accent} />}
-          {section === 'chapters' && ownerTab === 'yours' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'chapters' && ownerTab === 'yours' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
           {section === 'chapters' && ownerTab === 'app' && <BuiltInChapters draft={current} onChange={updateActive} accent={accent} />}
           {section === 'teachers' && <AdminTeachers />}
         </>
@@ -646,7 +646,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
             )}
             {section === 'library' && <LibraryPicker draft={current} onChange={updateActive} accent={accent} />}
             {section === 'mine' && <OwnLessons draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
-            {section === 'chapters' && <ChaptersEditor draft={current} onChange={updateActive} accent={accent} />}
+            {section === 'chapters' && <ChaptersEditor draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
             {section === 'grammar' && <GrammarTopics draft={current} onChange={updateActive} accent={accent} />}
             {section === 'teachers' && isAdmin && <AdminTeachers />}
           </>

@@ -701,7 +701,9 @@ export function OwnLessons({
                 )}
               </View>
               <View style={styles.lessonText}>
-                <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
+                <Pressable onPress={() => startEdit(lesson)} accessible={false}>
+                  <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
+                </Pressable>
                 <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>
                   {ownerMode ? `${lesson.category} · ` : ''}
                   {t('words', { count: lesson.flashcards.length })}
@@ -858,12 +860,15 @@ export function ChaptersEditor({
   onChange,
   accent,
   ownerMode = false,
+  onEditStart,
 }: {
   draft: Draft;
   onChange: OnChange;
   accent: string;
   // The original Ellie: new chapters go to the end of their level, and every lesson can be linked.
   ownerMode?: boolean;
+  // Called when a chapter is opened for editing, so the page can scroll to the form.
+  onEditStart?: () => void;
 }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
@@ -941,6 +946,7 @@ export function ChaptersEditor({
     setTitle(chapter.title);
     setUrl(chapter.url);
     setLinks(chapter.appLinks ?? []);
+    onEditStart?.();
   };
 
   const save = () => {

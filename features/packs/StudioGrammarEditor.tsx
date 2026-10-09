@@ -34,12 +34,17 @@ const ACCENT_COLOURS: Record<GrammarTextAccent, string> = {
 };
 
 // The grammar lessons the owner writes in Studio: explanation cards and exercises, typed as text.
-export function OwnerGrammar({ draft, onChange, accent }: { draft: Draft; onChange: OnChange; accent: string }) {
+export function OwnerGrammar({ draft, onChange, accent, onEditStart }: { draft: Draft; onChange: OnChange; accent: string; onEditStart?: () => void }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
   const tones = useStudioTones();
   const lessons = draft.grammarLessons ?? [];
-  const [form, setForm] = useState<GrammarForm | null>(null);
+  const [form, setFormState] = useState<GrammarForm | null>(null);
+  // Opening the editor starts at its top, not wherever the list was scrolled to.
+  const setForm: typeof setFormState = (next) => {
+    setFormState(next);
+    if (next) onEditStart?.();
+  };
 
   const topicChoices = useMemo(() => {
     const builtIn = grammarCategories.filter((level) => level.group === form?.level).flatMap((level) => level.subcategories.map((sub) => sub.title));
@@ -76,7 +81,9 @@ export function OwnerGrammar({ draft, onChange, accent }: { draft: Draft; onChan
             {lessons.map((lesson, index) => (
               <View key={lesson.id} style={[styles.ownRow, { borderColor: colors.border }]}>
                 <View style={styles.lessonText}>
-                  <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
+                  <Pressable onPress={() => setForm(lessonToForm(lesson))} accessible={false}>
+                    <Text style={[styles.lessonTitle, { color: colors.text }]}>{lesson.title}</Text>
+                  </Pressable>
                   <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>
                     {lesson.level} · {lesson.topic} · {t('exercisesUnderstood', { count: lesson.exercises.length + lesson.translateExercises.length })}
                   </Text>

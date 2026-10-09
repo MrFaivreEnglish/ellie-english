@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from '../shared/ThemedText';
@@ -17,6 +17,21 @@ export const GRAMMAR_TOPIC_COUNT = new Set(
   grammarCategories.flatMap((level) => level.subcategories.map((sub) => sub.title))
 ).size;
 export const LIBRARY_LESSON_COUNT = vocabularyCategories.reduce((sum, category) => sum + category.lessons.length, 0);
+
+// Brings what it holds into view when it appears: on the web the page does not move by itself, so an editor
+// that opens far down a list would otherwise sit out of sight.
+export function ScrollToMe({ children, style }: { children: ReactNode; style?: object }) {
+  const ref = useRef<View>(null);
+  useEffect(() => {
+    const node = ref.current as unknown as { scrollIntoView?: (options: object) => void } | null;
+    node?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+  }, []);
+  return (
+    <View ref={ref} style={style}>
+      {children}
+    </View>
+  );
+}
 
 export function SectionHeader({ title, subtitle }: { title: string; subtitle: string }) {
   const { colors } = useTheme();
