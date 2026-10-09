@@ -1,5 +1,9 @@
 import { Platform, StyleSheet } from 'react-native';
 
+// A soft lift on the web; the phone app keeps flat cards.
+const softShadow = Platform.OS === 'web' ? ({ boxShadow: '0 1px 2px rgba(15,23,42,0.06), 0 6px 18px rgba(15,23,42,0.05)' } as object) : {};
+const upShadow = Platform.OS === 'web' ? ({ boxShadow: '0 -4px 18px rgba(15,23,42,0.08)' } as object) : {};
+
 export const styles = StyleSheet.create({
   root: { flex: 1 },
   scroll: { width: '100%', maxWidth: 1400, alignSelf: 'center', paddingHorizontal: 16, paddingTop: 16 },
@@ -8,12 +12,13 @@ export const styles = StyleSheet.create({
   errorScroll: { paddingBottom: 24 },
 
   // Top bar
-  topBar: { borderBottomWidth: 1, paddingBottom: 8, paddingHorizontal: 16 },
+  topBar: { borderBottomWidth: 1, paddingBottom: 10, paddingHorizontal: 16, ...softShadow },
   topBarRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap', maxWidth: '100%' },
   brand: { fontSize: 24, fontWeight: '800' },
   brandSub: { fontSize: 14, fontWeight: '600' },
   topName: { fontSize: 14, fontWeight: '700' },
+  topLink: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   codePill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   codePillText: { fontSize: 13, fontWeight: '700', letterSpacing: 1 },
   langSwitch: { flexDirection: 'row', borderWidth: 1.5, borderRadius: 999, overflow: 'hidden' },
@@ -23,8 +28,10 @@ export const styles = StyleSheet.create({
   layout: { gap: 20 },
   layoutWide: { flexDirection: 'row', alignItems: 'flex-start' },
   nav: { gap: 6, flexDirection: 'row', flexWrap: 'wrap' },
-  navWide: { flexDirection: 'column', flexWrap: 'nowrap', width: 220 },
-  navItem: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 10, minHeight: 44 },
+  navWide: { flexDirection: 'column', flexWrap: 'nowrap', width: 250 },
+  navItem: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  navIcon: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  navText: { flex: 1, minWidth: 0 },
   navItemWide: { width: '100%' },
   navItemNarrow: { flexGrow: 1, flexBasis: 150 },
   navLabel: { fontSize: 15, fontWeight: '700' },
@@ -32,8 +39,18 @@ export const styles = StyleSheet.create({
   main: { flex: 1, minWidth: 0, gap: 16 },
 
   // Text
-  pageTitle: { fontSize: 28, fontWeight: '800' },
+  pageTitle: { fontSize: 32, fontWeight: '800', letterSpacing: -0.5 },
+  sectionTitle: { fontSize: 22, fontWeight: '800' },
   sectionHeader: { gap: 4 },
+  pageHeader: { gap: 14 },
+  pageHeading: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  pageIcon: { width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tabs: { flexDirection: 'row', padding: 4, borderRadius: 14, gap: 4, alignSelf: 'flex-start', flexWrap: 'wrap' },
+  tab: { paddingHorizontal: 18, minHeight: 40, borderRadius: 11, justifyContent: 'center' },
+  tabText: { fontSize: 14, fontWeight: '700' },
+  statTiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  statTile: { flexGrow: 1, flexBasis: 150, borderWidth: 1, borderRadius: 14, padding: 14, gap: 2 },
+  statNumber: { fontSize: 32, fontWeight: '800' },
   sectionSubtitle: { fontSize: 15, lineHeight: 22 },
   cardTitle: { fontSize: 17, fontWeight: '800', marginBottom: 2 },
   body: { fontSize: 14, lineHeight: 20 },
@@ -43,19 +60,19 @@ export const styles = StyleSheet.create({
   divider: { height: 1, marginVertical: 10 },
 
   // Cards and inputs
-  card: { borderWidth: 1.5, borderRadius: 14, padding: 16, gap: 10 },
-  input: { borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, minHeight: 44 },
+  card: { borderWidth: 1, borderRadius: 16, padding: 18, gap: 12, ...softShadow },
+  input: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, minHeight: 44 },
   nameInput: { fontSize: 18, fontWeight: '700', minHeight: 50 },
   multiline: { minHeight: 160, textAlignVertical: 'top' },
   shortMultiline: { minHeight: 80, textAlignVertical: 'top' },
   search: { flexGrow: 1, flexBasis: 240, minWidth: 200 },
 
   // Buttons
-  button: { minHeight: 44, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 },
+  button: { minHeight: 46, borderRadius: 12, borderWidth: 1, borderColor: 'rgba(15,23,42,0.1)', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
   buttonAuto: { alignSelf: 'flex-start' },
   buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '700' },
   disabled: { opacity: 0.45 },
-  smallButton: { minHeight: 40, borderWidth: 1.5, borderRadius: 10, paddingHorizontal: 12, justifyContent: 'center' },
+  smallButton: { minHeight: 40, borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, justifyContent: 'center' },
   iconButton: { width: 40, height: 40, borderWidth: 1.5, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { borderWidth: 1.5, borderRadius: 999, paddingHorizontal: 14, minHeight: 40, justifyContent: 'center' },
@@ -131,8 +148,10 @@ export const styles = StyleSheet.create({
   groupHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
 
   // Publish bar
-  publishBar: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
-  publishText: { flex: 1, minWidth: 220, fontSize: 14, fontWeight: '700' },
+  publishBar: { borderTopWidth: 1, paddingTop: 12, paddingHorizontal: 16, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, ...upShadow },
+  publishStatus: { flex: 1, minWidth: 220, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  publishDot: { width: 10, height: 10, borderRadius: 5 },
+  publishText: { flexShrink: 1, fontSize: 14, fontWeight: '700' },
   publishButton: { minHeight: 48 },
 
   // Phone preview

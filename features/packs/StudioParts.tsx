@@ -22,7 +22,7 @@ export function SectionHeader({ title, subtitle }: { title: string; subtitle: st
   const { colors } = useTheme();
   return (
     <View style={styles.sectionHeader}>
-      <Text style={[styles.pageTitle, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.sectionTitle, { color: colors.text }]}>{title}</Text>
       <Text style={[styles.sectionSubtitle, { color: colors.secondaryText }]}>{subtitle}</Text>
     </View>
   );

@@ -353,14 +353,17 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
             </>
           )}
           {(isOriginal || pack) && (
-            <Pressable onPress={seeAsStudent} style={[styles.smallButton, { borderColor: colors.border }]} accessibilityRole="link">
+            <Pressable onPress={seeAsStudent} style={[styles.smallButton, styles.topLink, { borderColor: colors.border }]} accessibilityRole="link">
+              <MaterialIcons name="open-in-new" size={17} color={colors.text} />
               <Text style={[styles.chipText, { color: colors.text }]}>{isOriginal ? t('originalOpen') : t('seeAsStudent')}</Text>
             </Pressable>
           )}
           <LanguageSwitch />
           <ThemeToggle />
-          <Pressable onPress={signOut} style={[styles.smallButton, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel={t('signOut')}>
-            <Text style={[styles.chipText, { color: colors.text }]}>{username ? t('signOutAs', { username }) : t('signOut')}</Text>
+          {!!username && isWide && <Text style={[styles.topName, { color: colors.secondaryText }]}>{username}</Text>}
+          <Pressable onPress={signOut} style={[styles.smallButton, styles.topLink, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel={username ? t('signOutAs', { username }) : t('signOut')}>
+            <MaterialIcons name="logout" size={17} color={colors.text} />
+            <Text style={[styles.chipText, { color: colors.text }]}>{t('signOut')}</Text>
           </Pressable>
         </View>
       </View>
@@ -494,21 +497,21 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const activeRestorable = isOriginal ? liveRestorable : restorable;
 
   const hiddenCount = current.hiddenGrammarTopics.length + current.hiddenGrammarLessons.length;
-  const navItems: { id: Section; label: string; hint: string }[] = isOriginal
+  const navItems: { id: Section; label: string; hint: string; icon: string }[] = isOriginal
     ? [
-        { id: 'home', label: t('navOriginal'), hint: t('navOriginalHint') },
-        { id: 'mine', label: t('navOwnerVocab'), hint: t('navOwnerPageHint') },
-        { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: t('navOwnerPageHint') },
-        { id: 'chapters', label: t('navOwnerChapters'), hint: t('navOwnerPageHint') },
-        { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint') },
+        { id: 'home', label: t('navOriginal'), hint: t('navOriginalHint'), icon: 'dashboard' },
+        { id: 'mine', label: t('navOwnerVocab'), hint: current.lessons.length ? t('navMineOwner', { count: current.lessons.length }) : t('navMineOwnerEmpty'), icon: 'style' },
+        { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: current.grammarLessons?.length ? t('navOwnerGrammarHint', { count: current.grammarLessons.length }) : t('navOwnerGrammarEmpty'), icon: 'spellcheck' },
+        { id: 'chapters', label: t('navOwnerChapters'), hint: current.chapters.length ? t('navChaptersOwner', { count: current.chapters.length }) : t('navChaptersOwnerEmpty'), icon: 'bookmarks' },
+        { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' },
       ]
     : [
-        { id: 'home', label: t('navHome'), hint: t('navHomeHint') },
-        { id: 'library', label: t('navLibrary'), hint: t('navLibraryHint', { count: current.libraryIds.length, total: LIBRARY_LESSON_COUNT }) },
-        { id: 'mine', label: t('navMine'), hint: current.lessons.length ? t('navMineHint', { count: current.lessons.length }) : t('navMineEmpty') },
-        { id: 'chapters', label: t('navChapters'), hint: current.chapters.length ? t('navChaptersHint', { count: current.chapters.length }) : t('navChaptersEmpty') },
-        { id: 'grammar', label: t('navGrammar'), hint: hiddenCount ? t('navGrammarHidden', { count: hiddenCount }) : t('navGrammarAll') },
-        ...(isAdmin ? [{ id: 'teachers' as Section, label: t('navTeachers'), hint: t('navTeachersHint') }] : []),
+        { id: 'home', label: t('navHome'), hint: t('navHomeHint'), icon: 'dashboard' },
+        { id: 'library', label: t('navLibrary'), hint: t('navLibraryHint', { count: current.libraryIds.length, total: LIBRARY_LESSON_COUNT }), icon: 'collections-bookmark' },
+        { id: 'mine', label: t('navMine'), hint: current.lessons.length ? t('navMineHint', { count: current.lessons.length }) : t('navMineEmpty'), icon: 'style' },
+        { id: 'chapters', label: t('navChapters'), hint: current.chapters.length ? t('navChaptersHint', { count: current.chapters.length }) : t('navChaptersEmpty'), icon: 'bookmarks' },
+        { id: 'grammar', label: t('navGrammar'), hint: hiddenCount ? t('navGrammarHidden', { count: hiddenCount }) : t('navGrammarAll'), icon: 'spellcheck' },
+        ...(isAdmin ? [{ id: 'teachers' as Section, label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' }] : []),
       ];
 
   const nav = (
@@ -523,8 +526,13 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
             accessibilityRole="button"
             accessibilityState={{ selected }}
           >
-            <Text style={[styles.navLabel, { color: colors.text }]}>{item.label}</Text>
-            <Text style={[styles.navHint, { color: colors.secondaryText }]}>{item.hint}</Text>
+            <View style={[styles.navIcon, { backgroundColor: selected ? accent : colors.surface }]}>
+              <MaterialIcons name={item.icon as any} size={21} color={selected ? '#FFFFFF' : colors.secondaryText} />
+            </View>
+            <View style={styles.navText}>
+              <Text style={[styles.navLabel, { color: colors.text }]}>{item.label}</Text>
+              <Text style={[styles.navHint, { color: colors.secondaryText }]}>{item.hint}</Text>
+            </View>
           </Pressable>
         );
       })}
@@ -600,18 +608,26 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         <>
           {section === 'home' && <OriginalHome draft={current} onGo={setSection} accent={accent} stats={originalStats} />}
           {(section === 'mine' || section === 'ownerGrammar' || section === 'chapters') && (
-            <View style={styles.chipRow}>
-              {(['yours', 'app'] as const).map((name) => (
-                <Pressable
-                  key={name}
-                  onPress={() => setOwnerTab(name)}
-                  style={[styles.chip, { borderColor: ownerTab === name ? accent : colors.border, backgroundColor: ownerTab === name ? colors.primarySoft : colors.surface }]}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: ownerTab === name }}
-                >
-                  <Text style={[styles.chipText, { color: colors.text }]}>{name === 'yours' ? t('tabYours') : t('tabInApp')}</Text>
-                </Pressable>
-              ))}
+            <View style={styles.pageHeader}>
+              <View style={styles.pageHeading}>
+                <View style={[styles.pageIcon, { backgroundColor: colors.primarySoft }]}>
+                  <MaterialIcons name={(navItems.find((item) => item.id === section)?.icon ?? 'style') as any} size={26} color={accent} />
+                </View>
+                <Text style={[styles.pageTitle, { color: colors.text }]}>{navItems.find((item) => item.id === section)?.label}</Text>
+              </View>
+              <View style={[styles.tabs, { backgroundColor: colors.surface }]}>
+                {(['yours', 'app'] as const).map((name) => (
+                  <Pressable
+                    key={name}
+                    onPress={() => setOwnerTab(name)}
+                    style={[styles.tab, ownerTab === name && { backgroundColor: colors.card, borderColor: accent, borderWidth: 1.5 }]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: ownerTab === name }}
+                  >
+                    <Text style={[styles.tabText, { color: ownerTab === name ? colors.text : colors.secondaryText }]}>{name === 'yours' ? t('tabYours') : t('tabInApp')}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           )}
           {section === 'mine' && ownerTab === 'yours' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
@@ -663,7 +679,10 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
       </ScrollView>
 
       <View style={[styles.publishBar, { backgroundColor: colors.card, borderColor: colors.border, paddingBottom: insets.bottom + 12 }]}>
-        <Text style={[styles.publishText, { color: colors.text }]}>{barText}</Text>
+        <View style={styles.publishStatus}>
+          <View style={[styles.publishDot, { backgroundColor: activeDirty ? '#E8A317' : '#2E9E5B' }]} />
+          <Text style={[styles.publishText, { color: colors.text }]}>{barText}</Text>
+        </View>
         <Pressable
           onPress={requestPublish}
           disabled={isBusy || !activeDirty}

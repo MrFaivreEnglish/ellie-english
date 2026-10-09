@@ -422,6 +422,7 @@ export function OwnLessons({
   const { t } = useStudioText();
   const tones = useStudioTones();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
@@ -433,6 +434,8 @@ export function OwnLessons({
   const [importNote, setImportNote] = useState<{ text: string; error: boolean } | null>(null);
   const words = useMemo(() => parseWordList(text), [text]);
   const canAdd = title.trim().length > 0 && words.length > 0;
+  // With lessons already written the page opens on the list; the form opens with "New lesson" or "Edit".
+  const showForm = formOpen || !!editingId || draft.lessons.length === 0;
   // Owner mode: how many of the live lessons the app already holds word for word.
   const lessonsInApp = useMemo(
     () => (ownerMode ? withoutLessonsInApp(draft.lessons, promotedVocabularyLessons).removed : 0),
@@ -447,6 +450,7 @@ export function OwnLessons({
 
   const clearForm = () => {
     setEditingId(null);
+    setFormOpen(false);
     setTitle('');
     setCategory('');
     setDescription('');
@@ -459,6 +463,7 @@ export function OwnLessons({
 
   const startEdit = (lesson: Draft['lessons'][number]) => {
     setEditingId(lesson.id);
+    setFormOpen(true);
     setTitle(lesson.title);
     setCategory(ownerMode ? lesson.category : '');
     setDifficulty(lesson.difficulty ?? 0);
@@ -532,6 +537,17 @@ export function OwnLessons({
   return (
     <>
       <SectionHeader title={t('mineTitle')} subtitle={t('mineSubtitle')} />
+      {!showForm && (
+        <Pressable
+          onPress={() => setFormOpen(true)}
+          style={[styles.button, styles.buttonAuto, { backgroundColor: accent, flexDirection: 'row', gap: 8 }]}
+          accessibilityRole="button"
+        >
+          <MaterialIcons name="add" size={20} color="#FFFFFF" />
+          <Text style={styles.buttonText}>{t('newLesson')}</Text>
+        </Pressable>
+      )}
+      {showForm && (
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>{editingId ? t('editLesson') : t('newLesson')}</Text>
         <TextInput
@@ -649,13 +665,14 @@ export function OwnLessons({
           >
             <Text style={styles.buttonText}>{editingId ? t('saveChanges') : t('addToEllie')}</Text>
           </Pressable>
-          {!!editingId && (
+          {(!!editingId || draft.lessons.length > 0) && (
             <Pressable onPress={clearForm} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="button">
               <Text style={[styles.buttonText, { color: colors.text }]}>{t('cancel')}</Text>
             </Pressable>
           )}
         </View>
       </View>
+      )}
 
       {draft.lessons.length > 0 && (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -966,7 +983,7 @@ export function ChaptersEditor({
 
   return (
     <>
-      <SectionHeader title={t('chaptersTitle')} subtitle={t('chaptersSubtitle')} />
+      <SectionHeader title={ownerMode ? t('chaptersYoursTitle') : t('chaptersTitle')} subtitle={t('chaptersSubtitle')} />
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>{editingId ? t('editChapter') : t('addChapterTitle')}</Text>
 
@@ -1208,7 +1225,13 @@ export function OriginalHome({
   const { colors } = useTheme();
   const { t } = useStudioText();
   const cardStyle = { backgroundColor: colors.card, borderColor: colors.border };
-  const nothing = draft.lessons.length + draft.chapters.length === 0;
+  const grammarCount = draft.grammarLessons?.length ?? 0;
+  const nothing = draft.lessons.length + draft.chapters.length + grammarCount === 0;
+  const tiles: { go: Section; label: string; count: number; icon: string }[] = [
+    { go: 'mine', label: t('navOwnerVocab'), count: draft.lessons.length, icon: 'style' },
+    { go: 'ownerGrammar', label: t('navOwnerGrammar'), count: grammarCount, icon: 'spellcheck' },
+    { go: 'chapters', label: t('navOwnerChapters'), count: draft.chapters.length, icon: 'bookmarks' },
+  ];
   const hows = [t('originalHow1'), t('originalHow2'), t('originalHow3')];
 
   return (
@@ -1219,20 +1242,21 @@ export function OriginalHome({
 
       <View style={[styles.card, cardStyle]}>
         <Text style={[styles.cardTitle, { color: colors.text }]}>{t('originalAddedTitle')}</Text>
-        <Text style={[styles.linkText, { color: colors.text }]}>
-          {t('originalCounts', { lessons: draft.lessons.length, chapters: draft.chapters.length })}
-        </Text>
         {nothing && <Text style={[styles.body, { color: colors.secondaryText }]}>{t('originalNothing')}</Text>}
-        <View style={styles.buttonRow}>
-          <Pressable onPress={() => onGo('mine')} style={[styles.button, { backgroundColor: accent }]} accessibilityRole="button">
-            <Text style={styles.buttonText}>{t('navMine')}</Text>
-          </Pressable>
-          <Pressable onPress={() => onGo('chapters')} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="button">
-            <Text style={[styles.buttonText, { color: colors.text }]}>{t('navChapters')}</Text>
-          </Pressable>
-          <Pressable onPress={() => Linking.openURL(studentAppUrl)} style={[styles.button, { backgroundColor: colors.surface }]} accessibilityRole="link">
-            <Text style={[styles.buttonText, { color: colors.text }]}>{t('originalOpen')}</Text>
-          </Pressable>
+        <View style={styles.statTiles}>
+          {tiles.map((tile) => (
+            <Pressable
+              key={tile.go}
+              onPress={() => onGo(tile.go)}
+              style={[styles.statTile, { backgroundColor: colors.surface, borderColor: colors.border }]}
+              accessibilityRole="button"
+              accessibilityLabel={`${tile.label}: ${tile.count}`}
+            >
+              <MaterialIcons name={tile.icon as any} size={22} color={accent} />
+              <Text style={[styles.statNumber, { color: colors.text }]}>{tile.count}</Text>
+              <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{tile.label}</Text>
+            </Pressable>
+          ))}
         </View>
       </View>
 
