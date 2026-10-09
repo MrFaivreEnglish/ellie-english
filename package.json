@@ -28,7 +28,8 @@
     "ota:check": "node scripts/mark-lesson-changes.js --check",
     "promote": "node scripts/promote-live-content.js",
     "promote:check": "node scripts/promote-live-content.js --check",
-    "promote:remove": "node scripts/promote-live-content.js --remove"
+    "promote:remove": "node scripts/promote-live-content.js --remove",
+    "backup:live": "node scripts/backup-live-content.js"
   },
   "overrides": {
     "shell-quote": "^1.8.4",

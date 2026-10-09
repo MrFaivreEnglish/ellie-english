@@ -22,6 +22,7 @@ What to run, and when. Run everything from `C:\Ellie`.
 | `npm run check` | Typecheck, content checks, all tests | Before every `ota`, and after `promote`. If it fails, do not ship. |
 | `npm run promote:check` | Shows what Studio content would be copied into the app, writes nothing | Before `promote`. |
 | `npm run promote` | Copies what you wrote in Studio into the app: vocabulary lessons (one file each in `content/vocabulary/`, card picture saved in `assets/thumbnails/promoted/`), grammar lessons (one file each in `content/grammar/`), chapters (`content/lessons/promotedChapters.json`) | After you publish things you want permanent. Only reads Supabase. |
+| `npm run backup:live` | Saves a copy of everything published in Studio (including your edits to existing lessons, which promote does not copy) into `backups/live/`, with a `.sql` file that puts it back. Writes nothing if unchanged | After each working session in Studio, then `git add backups` and commit. Only reads Supabase. |
 | `npm run promote:remove -- Hello` | Deletes a promoted vocabulary or grammar lesson (title, file name such as `HelloVocab`, or id), with its picture. Add `--check` to preview | To delete a promoted lesson. |
 | `npm run ota:check` | Previews which lessons get a New/Updated badge | Optional, before `ota`. |
 | `npm run ota -- --message "what changed"` | Sets the badges, then sends the update to the Android app (channel `preview`) | After `check` passes. **Always use this, never a bare `eas update`**, which skips the badges. |
@@ -81,6 +82,10 @@ where id = 'live';
 ```
 
 Students get it the next time they open Ellie. Then reload Studio so it shows the restored content. This covers the original Ellie only, not a teacher's class. Also check the Supabase dashboard, Database, Backups: whether you get daily backups depends on your plan.
+
+### Put back a saved backup
+
+Open the newest (or the right) file in `backups/live/`, the one ending in `.sql`, paste all of it into the Supabase SQL editor and run it. Then reload Studio. This also works if the live row was emptied or the project was recreated (run the migrations first).
 
 ## 8. If Ellie grows (storage and cost)
 
