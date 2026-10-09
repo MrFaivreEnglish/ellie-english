@@ -61,6 +61,7 @@ $$;
 
 revoke all on function public.teacher_image_count() from public;
 grant execute on function public.teacher_image_count() to authenticated;
+revoke execute on function public.teacher_image_count() from anon;
 
 drop policy if exists "Teachers upload to their own folder" on storage.objects;
 create policy "Teachers upload to their own folder"
