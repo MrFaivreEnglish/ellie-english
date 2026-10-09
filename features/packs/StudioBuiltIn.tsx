@@ -286,11 +286,14 @@ const wordsOf = (lesson: any) => {
 
 const promotedIds = new Set(promotedVocabularyLessons.map((lesson: any) => String(lesson.id)));
 
-export function BuiltInLessons({ draft, onChange, accent }: { draft: Draft; onChange: OnChange; accent: string }) {
+// `kind` shows only vocabulary or only grammar (the owner's Vocabulary and Grammar pages); without it both are offered.
+export function BuiltInLessons({ draft, onChange, accent, kind }: { draft: Draft; onChange: OnChange; accent: string; kind?: 'vocabulary' | 'grammar' }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
   const edits: BuiltInEdits = draft.builtInEdits ?? emptyBuiltInEdits();
-  const [tab, setTab] = useState<'vocabulary' | 'grammar'>('vocabulary');
+  const [chosenTab, setTab] = useState<'vocabulary' | 'grammar'>('vocabulary');
+  const tab = kind ?? chosenTab;
+  const [sortAZ, setSortAZ] = useState(false);
   const [query, setQuery] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -368,7 +371,19 @@ export function BuiltInLessons({ draft, onChange, accent }: { draft: Draft; onCh
     setEditingId(null);
   };
 
-  const groups = tab === 'vocabulary' ? vocabulary : grammar;
+  const byCategory = tab === 'vocabulary' ? vocabulary : grammar;
+  const groups = useMemo(
+    () =>
+      sortAZ
+        ? [
+            {
+              title: t('sortAZ'),
+              lessons: byCategory.flatMap((group) => group.lessons).sort((a: any, b: any) => String(a.title).localeCompare(String(b.title), undefined, { sensitivity: 'base' })),
+            },
+          ]
+        : byCategory,
+    [byCategory, sortAZ, t]
+  );
   const editingLesson = editingId ? groups.flatMap((group) => group.lessons).find((lesson: any) => String(lesson.id) === editingId) : null;
   const canSaveVocabulary = title.trim().length > 0 && words.length > 0;
 
@@ -377,7 +392,7 @@ export function BuiltInLessons({ draft, onChange, accent }: { draft: Draft; onCh
       <SectionHeader title={t('builtInLessonsTitle')} subtitle={t('builtInLessonsSubtitle')} />
 
       <View style={styles.chipRow}>
-        {(['vocabulary', 'grammar'] as const).map((name) => (
+        {(kind ? [] : (['vocabulary', 'grammar'] as const)).map((name) => (
           <Pressable
             key={name}
             onPress={() => {
@@ -485,6 +500,20 @@ export function BuiltInLessons({ draft, onChange, accent }: { draft: Draft; onCh
           </View>
         </View>
       )}
+
+      <View style={styles.chipRow}>
+        {[false, true].map((az) => (
+          <Pressable
+            key={String(az)}
+            onPress={() => setSortAZ(az)}
+            style={[styles.chip, { borderColor: sortAZ === az ? accent : colors.border, backgroundColor: sortAZ === az ? colors.primarySoft : colors.surface }]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: sortAZ === az }}
+          >
+            <Text style={[styles.chipText, { color: colors.text }]}>{az ? t('sortAZ') : t('sortByCategory')}</Text>
+          </Pressable>
+        ))}
+      </View>
 
       <TextInput
         value={query}

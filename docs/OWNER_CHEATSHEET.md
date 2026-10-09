@@ -7,7 +7,7 @@ What to run, and when. Run everything from `C:\Ellie`.
 | I did this | Then do this |
 | --- | --- |
 | Added or fixed a **vocabulary lesson, grammar lesson or chapter in Studio** (Original Ellie mode) | Click **Publish**. Students get it right away, no command. |
-| **Fixed, renamed or hid something already in Ellie** (Studio: Existing lessons / Existing chapters) | Click **Publish**. Same, no command. It lives in the live content and is applied on top of the app. |
+| **Fixed, renamed or hid something already in Ellie** (Studio: the Vocabulary, Grammar or Chapters page, tab "Already in Ellie") | Click **Publish**. Same, no command. It lives in the live content and is applied on top of the app. |
 | Want what I wrote in Studio to be **permanent** in the app | Section 3 (promote). |
 | Want to **delete a promoted lesson** | Section 3, "Delete". |
 | Changed **app code or content by hand** (`features/`, `content/`, `assets/`) | Section 4 (ship to students). |
@@ -125,7 +125,7 @@ order by sum((metadata->>'size')::bigint) desc;
 - Pictures stay hosted (Supabase storage). Promote saves only a vocabulary lesson's **card picture** inside the app. Never delete the old imgbb images: old installs still use them.
 - Promote never deletes. A lesson you delete in Studio stays in the app until you run `promote:remove`.
 - A Studio lesson cannot reuse the title of one already in Ellie (`npm run check` refuses it). A promoted lesson never takes the file name of a built-in one.
-- You cannot edit the **text inside** a built-in grammar lesson in Studio, only its title, picture and whether it shows. Write a new one in "Grammar lessons" if you need different text.
+- You cannot edit the **text inside** a built-in grammar lesson in Studio, only its title, picture and whether it shows. Write a new one on the Grammar page, tab "Written in Studio" if you need different text.
 - Your Studio account is the owner account `skadouille`. Only it sees **Original Ellie** and the Teachers page.
 - Counts of openings only include students on the version with the counter, so they start low and grow as students update.
 - Teacher features are off on the real student site. Teachers' own pages still work in Studio.

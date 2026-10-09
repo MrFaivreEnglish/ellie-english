@@ -117,7 +117,13 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const [liveError, setLiveError] = useState('');
 
   const [review, setReview] = useState<PreflightWarning[] | null>(null);
-  const [section, setSection] = useState<Section>('home');
+  const [section, setSectionOnly] = useState<Section>('home');
+  // The owner's Vocabulary, Grammar and Chapters pages each have two tabs: what he wrote, and what is already in the app.
+  const [ownerTab, setOwnerTab] = useState<'yours' | 'app'>('yours');
+  const setSection = (next: Section) => {
+    setSectionOnly(next);
+    setOwnerTab('yours');
+  };
   const [isBusy, setIsBusy] = useState(false);
   const [newName, setNewName] = useState('');
   const scrollRef = useRef<ScrollView>(null);
@@ -491,11 +497,9 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const navItems: { id: Section; label: string; hint: string }[] = isOriginal
     ? [
         { id: 'home', label: t('navOriginal'), hint: t('navOriginalHint') },
-        { id: 'mine', label: t('navMine'), hint: current.lessons.length ? t('navMineHint', { count: current.lessons.length }) : t('navMineEmpty') },
-        { id: 'chapters', label: t('navChapters'), hint: current.chapters.length ? t('navChaptersHint', { count: current.chapters.length }) : t('navChaptersEmpty') },
-        { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: current.grammarLessons?.length ? t('navOwnerGrammarHint', { count: current.grammarLessons.length }) : t('navOwnerGrammarEmpty') },
-        { id: 'builtInLessons', label: t('navBuiltInLessons'), hint: t('navBuiltInLessonsHint') },
-        { id: 'builtInChapters', label: t('navBuiltInChapters'), hint: t('navBuiltInChaptersHint') },
+        { id: 'mine', label: t('navOwnerVocab'), hint: t('navOwnerPageHint') },
+        { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: t('navOwnerPageHint') },
+        { id: 'chapters', label: t('navOwnerChapters'), hint: t('navOwnerPageHint') },
         { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint') },
       ]
     : [
@@ -595,11 +599,27 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
       {isOriginal ? (
         <>
           {section === 'home' && <OriginalHome draft={current} onGo={setSection} accent={accent} stats={originalStats} />}
-          {section === 'mine' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
-          {section === 'chapters' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} />}
-          {section === 'ownerGrammar' && <OwnerGrammar draft={current} onChange={updateActive} accent={accent} />}
-          {section === 'builtInLessons' && <BuiltInLessons draft={current} onChange={updateActive} accent={accent} />}
-          {section === 'builtInChapters' && <BuiltInChapters draft={current} onChange={updateActive} accent={accent} />}
+          {(section === 'mine' || section === 'ownerGrammar' || section === 'chapters') && (
+            <View style={styles.chipRow}>
+              {(['yours', 'app'] as const).map((name) => (
+                <Pressable
+                  key={name}
+                  onPress={() => setOwnerTab(name)}
+                  style={[styles.chip, { borderColor: ownerTab === name ? accent : colors.border, backgroundColor: ownerTab === name ? colors.primarySoft : colors.surface }]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: ownerTab === name }}
+                >
+                  <Text style={[styles.chipText, { color: colors.text }]}>{name === 'yours' ? t('tabYours') : t('tabInApp')}</Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
+          {section === 'mine' && ownerTab === 'yours' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
+          {section === 'mine' && ownerTab === 'app' && <BuiltInLessons kind="vocabulary" draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'ownerGrammar' && ownerTab === 'yours' && <OwnerGrammar draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'ownerGrammar' && ownerTab === 'app' && <BuiltInLessons kind="grammar" draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'chapters' && ownerTab === 'yours' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'chapters' && ownerTab === 'app' && <BuiltInChapters draft={current} onChange={updateActive} accent={accent} />}
           {section === 'teachers' && <AdminTeachers />}
         </>
       ) : (

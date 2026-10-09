@@ -1,4 +1,4 @@
-import { render, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 
 jest.mock('../lib/config', () => ({
   teacherFeaturesEnabled: true,
@@ -62,11 +62,32 @@ describe('the one Ellie Studio', () => {
       stats: [],
     });
     const { findAllByText, getAllByText } = open();
-    expect((await findAllByText('Existing lessons')).length).toBeGreaterThan(0);
-    expect(getAllByText('Existing chapters').length).toBeGreaterThan(0);
-    expect(getAllByText('Grammar lessons').length).toBeGreaterThan(0);
+    // One page each for vocabulary, grammar and chapters, instead of a separate screen for what is already in the app.
+    expect((await findAllByText('Vocabulary')).length).toBeGreaterThan(0);
+    expect(getAllByText('Grammar').length).toBeGreaterThan(0);
+    expect(getAllByText('Chapters').length).toBeGreaterThan(0);
     expect(getAllByText('My teacher version').length).toBeGreaterThan(0);
     await waitFor(() => expect(fetchLiveContent).toHaveBeenCalled());
+  });
+
+  it('shows what is already in the app on the same page, in a second tab, and can sort it A to Z', async () => {
+    jest.mocked(fetchTeacherSpace).mockResolvedValue(space({ isAdmin: true }) as any);
+    jest.mocked(fetchLiveContent).mockResolvedValue({
+      version: 1,
+      publishedAt: '',
+      lessons: [],
+      chapters: [],
+      grammarLessons: [],
+      edits: { chapters: {}, vocabulary: {}, grammar: {} },
+      stats: [],
+    });
+    const { findAllByText, getAllByText, getByText, queryByText } = open();
+    fireEvent.press((await findAllByText('Vocabulary'))[0]);
+    expect(queryByText('Lessons already in Ellie')).toBeNull();
+    fireEvent.press(getByText('Already in Ellie'));
+    expect(getByText('Lessons already in Ellie')).toBeTruthy();
+    fireEvent.press(getByText('A to Z'));
+    expect(getAllByText('A to Z').length).toBeGreaterThan(1);
   });
 
   it('shows a teacher their own Ellie only: no owner screens, no way to the original Ellie', async () => {

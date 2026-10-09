@@ -53,9 +53,7 @@ export type Section =
   | 'chapters'
   | 'grammar'
   | 'teachers'
-  // The owner's: edit what is already in Ellie, and write grammar lessons.
-  | 'builtInChapters'
-  | 'builtInLessons'
+  // The owner's grammar page.
   | 'ownerGrammar';
 type Draft = PackDraft;
 type OnChange = (patch: Partial<Draft>) => void;
