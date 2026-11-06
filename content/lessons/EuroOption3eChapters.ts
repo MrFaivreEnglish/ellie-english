@@ -13,7 +13,7 @@ export const euroOption3eChapters: ChapterCategory = {
       ],
     },
     {
-      title: 'Project 2: Heroines of the Resistance',
+      title: 'Project 2: WW2 Propaganda',
       url: 'https://digipad.app/p/1789387/82adbc1e3731',
     },
     {

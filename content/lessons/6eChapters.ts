@@ -18,7 +18,7 @@ export const sixthGradeChapters: ChapterCategory = {
       ],
     },
     {
-      title: "Chapter 1 : That's me!",
+      title: "Chapter 1 : Dear Diary...",
       url: 'https://digipad.app/p/1212468/a0fed9d2764f5',
       appLinks: [
         { label: 'Personality', target: 'vocabulary', lessonTitle: 'Physical Description' },
