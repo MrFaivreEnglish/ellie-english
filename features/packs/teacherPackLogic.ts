@@ -78,6 +78,39 @@ export const parseWordList = (text: string): Word[] => {
   return words;
 };
 
+// A line of a word list that will not be shown to students, and why.
+export type WordLineProblem = { line: number; text: string; reason: 'noFrench' | 'noEnglish' };
+
+// The lines parseWordList drops without a word: no separator, or nothing on one side of it. Titled-group lines
+// (# ...) and blank lines are fine. Line numbers start at 1, like the text box's own.
+export const wordListProblems = (text: string): WordLineProblem[] => {
+  const problems: WordLineProblem[] = [];
+  text.split(/\r?\n/).forEach((line, index) => {
+    if (!line.trim() || /^\s*#+/.test(line)) return;
+    const separator = line.includes('\t') ? '\t' : line.includes(';') ? ';' : ',';
+    const at = line.indexOf(separator);
+    const english = at < 0 ? line.trim() : line.slice(0, at).trim();
+    const french = at < 0 ? '' : line.slice(at + 1).trim();
+    if (english && french) return;
+    problems.push({ line: index + 1, text: (english || line).trim().slice(0, 40), reason: english ? 'noFrench' : 'noEnglish' });
+  });
+  return problems;
+};
+
+// The words in the order and groups the students see them: titled groups first as written, words with no group
+// together (under "" when there is no titled group at all).
+export const groupWords = (words: Word[]): Array<{ name: string; words: Word[] }> => {
+  const groups = new Map<string, Word[]>();
+  words.forEach((word) => {
+    const name = word.group ?? '';
+    groups.set(name, [...(groups.get(name) ?? []), word]);
+  });
+  return [...groups.entries()].map(([name, list]) => ({ name, words: list }));
+};
+
+// The most lessons one chapter can link to: the server keeps this many and drops the rest.
+export const MAX_CHAPTER_LINKS = 12;
+
 // The reverse, for editing a lesson: tab-separated so nothing in a word is ever misread.
 // Groups come back as # lines, so editing a lesson shows the same text that made it.
 export const wordsToText = (words: Word[]): string => {
@@ -293,4 +326,52 @@ export const lessonAppStatus = (lesson: TeacherLesson, inApp: ComparableLesson[]
 export const withoutLessonsInApp = (lessons: TeacherLesson[], inApp: ComparableLesson[]) => {
   const kept = lessons.filter((lesson) => lessonAppStatus(lesson, inApp) !== 'inApp');
   return { lessons: kept, removed: lessons.length - kept.length };
+};
+
+// ---- What changed since the last publish -------------------------------------------------
+
+export type ChangeCounts = { added: number; edited: number; removed: number };
+
+export type ChangeSummary = {
+  vocabulary: ChangeCounts;
+  chapters: ChangeCounts;
+  grammar: ChangeCounts;
+  // Lessons picked from or taken off the library (a teacher's Ellie only).
+  library: ChangeCounts;
+  // The name, welcome message or credit.
+  details: boolean;
+  // Edits to the lessons that are built into the app (the original Ellie only).
+  builtIn: boolean;
+};
+
+const countChanges = <T extends { id: string }>(before: T[], after: T[]): ChangeCounts => {
+  const previous = new Map(before.map((item) => [item.id, stableJson(item)]));
+  const counts: ChangeCounts = { added: 0, edited: 0, removed: 0 };
+  after.forEach((item) => {
+    const old = previous.get(item.id);
+    if (old === undefined) counts.added += 1;
+    else if (old !== stableJson(item)) counts.edited += 1;
+  });
+  const kept = new Set(after.map((item) => item.id));
+  before.forEach((item) => {
+    if (!kept.has(item.id)) counts.removed += 1;
+  });
+  return counts;
+};
+
+export const summariseChanges = (saved: PackDraft, draft: PackDraft): ChangeSummary => {
+  const savedLibrary = new Set(saved.libraryIds);
+  const draftLibrary = new Set(draft.libraryIds);
+  return {
+    vocabulary: countChanges(saved.lessons, draft.lessons),
+    chapters: countChanges(saved.chapters, draft.chapters),
+    grammar: countChanges(saved.grammarLessons ?? [], draft.grammarLessons ?? []),
+    library: {
+      added: draft.libraryIds.filter((id) => !savedLibrary.has(id)).length,
+      edited: 0,
+      removed: saved.libraryIds.filter((id) => !draftLibrary.has(id)).length,
+    },
+    details: saved.name !== draft.name || saved.welcome !== draft.welcome || saved.showCredit !== draft.showCredit || saved.creditName !== draft.creditName,
+    builtIn: stableJson(saved.builtInEdits ?? null) !== stableJson(draft.builtInEdits ?? null),
+  };
 };

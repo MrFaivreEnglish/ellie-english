@@ -5,6 +5,7 @@ import { vocabRushColorsForTheme } from './vocabRushColors';
 import { getXP } from '../../progress/xpStorage';
 import { getXPLevel } from '../../progress/xpLevels';
 import LevelUpModal from '../../progress/LevelUpModal';
+import { useAccount } from '../../account/AccountContext';
 import SessionResultCard, {
   SessionResultActions,
   SessionResultStats,
@@ -28,7 +29,7 @@ type Props = {
   themeColors: ThemeColors;
   onPlayAgain: () => void;
   onBack: () => void;
-  onGoToAccount?: () => void;
+  onGoToAccount?: (destination?: 'leaderboard') => void;
 };
 
 export default function VocabRushGameOverCard({
@@ -45,6 +46,7 @@ export default function VocabRushGameOverCard({
   onBack,
   onGoToAccount,
 }: Props) {
+  const { session } = useAccount();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const desktopScale = getDesktopTypographyScale(windowWidth, windowHeight, 'fit');
   const colors = vocabRushColorsForTheme(isDarkMode, themeColors);
@@ -159,6 +161,9 @@ export default function VocabRushGameOverCard({
                   isDarkMode={isDarkMode}
                   primaryLabel={`Claim ${sessionXp} XP`}
                   onPrimary={() => continueAfterClaim(onPlayAgain)}
+                  // Banks the XP first, so the board already counts this round.
+                  leaderboardLabel="Claim XP and see the leaderboard"
+                  onLeaderboard={session && onGoToAccount ? () => continueAfterClaim(() => { setTimeout(() => onGoToAccount('leaderboard'), 220); }) : undefined}
                 />
               </SessionResultCard>
             </View>

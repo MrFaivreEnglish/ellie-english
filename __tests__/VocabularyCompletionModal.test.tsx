@@ -17,8 +17,9 @@ jest.mock('../features/shared/useReducedMotion', () => ({
 }));
 
 const mockUpdateAccountAvatar = jest.fn(() => Promise.resolve());
+const mockSession: { current: unknown } = { current: null };
 jest.mock('../features/account/AccountContext', () => ({
-  useAccount: () => ({ updateAccountAvatar: mockUpdateAccountAvatar }),
+  useAccount: () => ({ updateAccountAvatar: mockUpdateAccountAvatar, session: mockSession.current }),
 }));
 
 import VocabularyCompletionModal from '../features/vocabulary/VocabularyCompletionModal';
@@ -61,6 +62,7 @@ const flush = async () => {
 describe('VocabularyCompletionModal', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockSession.current = null;
   });
 
   it('holds the XP behind a claim tap instead of filling on open', async () => {
@@ -193,6 +195,80 @@ describe('VocabularyCompletionModal', () => {
     expect(screen.getByText('Play Again')).toBeTruthy();
     fireEvent.press(screen.getByText('Play Again'));
     expect(onPrimaryAction).toHaveBeenCalledTimes(1);
+  });
+
+  describe('leaderboard link', () => {
+    const renderClaimable = async (onGoToAccount = jest.fn()) => {
+      const { getXP } = require('../features/progress/xpStorage');
+      getXP.mockResolvedValueOnce(30);
+      const onPrimaryAction = jest.fn();
+      const screen = render(
+        <VocabularyCompletionModal
+          {...baseProps}
+          matchingSessionXp={10}
+          primaryActionLabel="Play Again"
+          onPrimaryAction={onPrimaryAction}
+          onGoToAccount={onGoToAccount}
+          statsItems={[{ emoji: '✨', value: 10, label: 'XP Earned' }]}
+        />
+      );
+      await flush();
+      return { screen, onPrimaryAction, onGoToAccount };
+    };
+
+    it('is offered to a signed-in student once the XP is claimed, not before', async () => {
+      mockSession.current = { user: { id: 'me' } };
+      const { screen } = await renderClaimable();
+
+      expect(screen.queryByLabelText('See the leaderboard')).toBeNull();
+      await act(async () => {
+        fireEvent.press(screen.getByText('Claim 10 XP'));
+      });
+      expect(screen.getByLabelText('See the leaderboard')).toBeTruthy();
+    });
+
+    it('opens the leaderboard without replaying the exercise', async () => {
+      jest.useFakeTimers();
+      mockSession.current = { user: { id: 'me' } };
+      const { screen, onPrimaryAction, onGoToAccount } = await renderClaimable();
+
+      await act(async () => {
+        fireEvent.press(screen.getByText('Claim 10 XP'));
+      });
+      fireEvent.press(screen.getByLabelText('See the leaderboard'));
+
+      expect(onGoToAccount).not.toHaveBeenCalled();
+      act(() => {
+        jest.runOnlyPendingTimers();
+      });
+      expect(onGoToAccount).toHaveBeenCalledWith('leaderboard');
+      expect(onPrimaryAction).not.toHaveBeenCalled();
+      jest.useRealTimers();
+    });
+
+    it('is not shown without an account', async () => {
+      const { screen } = await renderClaimable();
+
+      await act(async () => {
+        fireEvent.press(screen.getByText('Claim 10 XP'));
+      });
+      expect(screen.getByText('Play Again')).toBeTruthy();
+      expect(screen.queryByLabelText('See the leaderboard')).toBeNull();
+    });
+
+    it('is not shown on a screen that cannot leave for another page', async () => {
+      mockSession.current = { user: { id: 'me' } };
+      const { getXP } = require('../features/progress/xpStorage');
+      getXP.mockResolvedValueOnce(30);
+      const screen = render(
+        <VocabularyCompletionModal {...baseProps} matchingSessionXp={10} statsItems={[{ emoji: '✨', value: 10, label: 'XP Earned' }]} />
+      );
+      await flush();
+      await act(async () => {
+        fireEvent.press(screen.getByText('Claim 10 XP'));
+      });
+      expect(screen.queryByLabelText('See the leaderboard')).toBeNull();
+    });
   });
 
   it('keeps the time and the time to beat on a timer-mode result', async () => {

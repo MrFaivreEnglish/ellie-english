@@ -1,6 +1,6 @@
 import { GRAMMAR_LEVELS, createMixedGrammarLesson, prepareCustomGrammarLesson } from '../../content/lessons/grammarRegistry';
 import type { GrammarTextAccent, GrammarTextCard } from '../../types/lessonTypes';
-import { isFillExercise, normalizeAnswer, tokenizeTranslateAnswer } from './grammarExercises/GrammarExerciseUtils';
+import { isFillExercise, isQuizExercise, normalizeAnswer, tokenizeTranslateAnswer } from './grammarExercises/GrammarExerciseUtils';
 
 // A grammar lesson written in Studio (no code). The same limits are applied by the class-packs edge
 // function when it is published, so keep the two in step.
@@ -13,6 +13,7 @@ export const GRAMMAR_LIMITS = {
   text: 600,
   columns: 4,
   rows: 20,
+  cells: 4,
   examples: 20,
   exercises: 80,
   options: 8,
@@ -27,9 +28,11 @@ export type CustomGrammarExercise = {
   question: string;
   answer: string | boolean;
   options?: string[];
-  type?: 'fill' | 'translate';
+  type?: 'fill' | 'translate' | 'reorder';
   prompt?: string;
   wordBank?: string[];
+  // Reorder: the blocks of the sentence, in the right order.
+  words?: string[];
 };
 
 export type CustomGrammarLesson = {
@@ -40,11 +43,15 @@ export type CustomGrammarLesson = {
   // One of GRAMMAR_LEVELS, and the topic (subcategory) it is listed under; a new topic name creates one.
   level: string;
   topic: string;
-  // Practise by putting the translated words in order (derived from the translate answers).
+  // Also practise by putting the words of each translate answer in order (derived, nothing to write).
   reorder: boolean;
   cards: GrammarTextCard[];
   // Quiz (true/false or multiple choice) and fill-the-gap exercises.
   exercises: CustomGrammarExercise[];
+  // Sentences written as blocks (Subject, Verb, ...) to put in order.
+  reorderExercises: CustomGrammarExercise[];
+  // Do not offer Fill, although the lesson has gap sentences (a multiple-choice question with a gap is also a fill).
+  hideFill?: boolean;
   // French sentence to build in English.
   translateExercises: CustomGrammarExercise[];
   isCustom: true;
@@ -118,6 +125,29 @@ const normalizeTranslateExercise = (value: any): CustomGrammarExercise | null =>
   };
 };
 
+// A table row is one line of text, or a few parts shown side by side (["Like", "Do"]).
+const normalizeRow = (raw: unknown): string | string[] => {
+  if (!Array.isArray(raw)) return text(raw, GRAMMAR_LIMITS.text);
+  const cells = raw.map((cell) => text(cell, GRAMMAR_LIMITS.text)).filter(Boolean).slice(0, GRAMMAR_LIMITS.cells);
+  return cells.length > 1 ? cells : cells[0] ?? '';
+};
+
+export const REORDER_QUESTION = 'Put the words in order.';
+
+// The blocks written out as the sentence they make: a block like 's belongs to the one before it.
+export const joinReorderWords = (words: string[]) => words.join(' ').replace(/ +('s)(?=[\s.,!?;:]|$)/gi, '$1');
+
+// The answer is always the blocks in order, so the two can never disagree.
+const normalizeReorderExercise = (value: any): CustomGrammarExercise | null => {
+  const words = (Array.isArray(value?.words) ? value.words : [])
+    .map((word: unknown) => text(word, 80))
+    .filter(Boolean)
+    .slice(0, GRAMMAR_LIMITS.words);
+  if (words.length < 2) return null;
+
+  return { type: 'reorder', question: REORDER_QUESTION, words, answer: joinReorderWords(words) };
+};
+
 const normalizeCard = (value: any): GrammarTextCard | null => {
   if (!value || typeof value !== 'object') return null;
 
@@ -136,11 +166,11 @@ const normalizeCard = (value: any): GrammarTextCard | null => {
       label: text(column?.label, GRAMMAR_LIMITS.text),
       accent: accent(column?.accent),
       rows: (Array.isArray(column?.rows) ? column.rows : [])
-        .map((row: unknown) => text(row, GRAMMAR_LIMITS.text))
-        .filter(Boolean)
+        .map(normalizeRow)
+        .filter((row: string | string[]) => row.length > 0)
         .slice(0, GRAMMAR_LIMITS.rows),
     }))
-    .filter((column: { rows: string[] }) => column.rows.length > 0);
+    .filter((column: { rows: unknown[] }) => column.rows.length > 0);
   if (columns.length) card.columns = columns;
 
   const examples = (Array.isArray(value.examples) ? value.examples : [])
@@ -189,8 +219,12 @@ export const normalizeCustomGrammarLesson = (value: any): CustomGrammarLesson | 
     .slice(0, GRAMMAR_LIMITS.exercises)
     .map(normalizeTranslateExercise)
     .filter((exercise: CustomGrammarExercise | null): exercise is CustomGrammarExercise => !!exercise);
+  const reorderExercises = (Array.isArray(value.reorderExercises) ? value.reorderExercises : [])
+    .slice(0, GRAMMAR_LIMITS.exercises)
+    .map(normalizeReorderExercise)
+    .filter((exercise: CustomGrammarExercise | null): exercise is CustomGrammarExercise => !!exercise);
 
-  if (!cards.length && !exercises.length && !translateExercises.length) return null;
+  if (!cards.length && !exercises.length && !translateExercises.length && !reorderExercises.length) return null;
 
   const now = new Date().toISOString();
 
@@ -204,7 +238,9 @@ export const normalizeCustomGrammarLesson = (value: any): CustomGrammarLesson | 
     reorder: value.reorder === true,
     cards,
     exercises,
+    reorderExercises,
     translateExercises,
+    ...(value.hideFill === true ? { hideFill: true } : {}),
     isCustom: true,
     createdAt: typeof value.createdAt === 'string' ? value.createdAt : now,
     updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : now,
@@ -218,8 +254,9 @@ export const validateCustomGrammarLesson = (lesson: Partial<CustomGrammarLesson>
 
   const exercises = lesson.exercises ?? [];
   const translateExercises = lesson.translateExercises ?? [];
+  const reorderExercises = lesson.reorderExercises ?? [];
   const cards = lesson.cards ?? [];
-  if (!cards.some((card) => normalizeCard(card)) && !exercises.length && !translateExercises.length) problems.push('nothingInside');
+  if (!cards.some((card) => normalizeCard(card)) && !exercises.length && !translateExercises.length && !reorderExercises.length) problems.push('nothingInside');
   if (lesson.imageUrl && !/^https:\/\//i.test(lesson.imageUrl.trim())) problems.push('imageNotHttps');
 
   exercises.forEach((exercise, index) => {
@@ -231,23 +268,36 @@ export const validateCustomGrammarLesson = (lesson: Partial<CustomGrammarLesson>
     if (!String(exercise.prompt ?? '').trim() && !String(exercise.answer ?? '').trim()) return;
     if (!normalizeTranslateExercise(exercise)) problems.push(`translate:${index}`);
   });
+  reorderExercises.forEach((exercise, index) => {
+    if (!(exercise.words ?? []).some((word) => String(word ?? '').trim())) return;
+    if (!normalizeReorderExercise(exercise)) problems.push(`reorder:${index}`);
+  });
   return problems;
 };
 
-// The lesson as the Grammar screens play it, prepared like a built-in lesson.
+// The lesson as the Grammar screens play it, prepared like a built-in lesson. A practice mode is offered
+// only when the lesson has something for it.
 export const toPlayableGrammarLesson = (lesson: CustomGrammarLesson) => {
-  const { cards, reorder, ...rest } = lesson;
+  const { cards, reorder, reorderExercises = [], hideFill, ...rest } = lesson;
+  const reorderFromTranslate = reorder && lesson.translateExercises.length > 0;
+  const hasFill = lesson.exercises.some(isFillExercise) && !hideFill;
+  const hasQuiz = lesson.exercises.some(isQuizExercise);
+  const hasReorder = reorderFromTranslate || reorderExercises.length > 0;
+  const hasTranslate = lesson.translateExercises.length > 0;
   const base = {
     ...rest,
     ...(cards.length ? { textContent: { cards } } : {}),
-    exercises: lesson.exercises,
+    exercises: [...lesson.exercises, ...reorderExercises],
     translateExercises: lesson.translateExercises,
   };
 
   return prepareCustomGrammarLesson(base, {
-    fill: lesson.exercises.some(isFillExercise),
-    reorder: reorder && lesson.translateExercises.length > 0,
-    translate: lesson.translateExercises.length > 0,
+    // A lesson with nothing to practise keeps its Quiz tab, as it always had.
+    quiz: hasQuiz || !(hasFill || hasReorder || hasTranslate),
+    fill: hasFill,
+    reorder: hasReorder,
+    reorderFromTranslate,
+    translate: hasTranslate,
   });
 };
 
@@ -281,7 +331,8 @@ export const mergeCustomGrammar = <T extends Level>(base: T[], custom: any[]): T
       level.subcategories.forEach((sub) => {
         const index = sub.lessons.findIndex((item) => id && String(item?.id ?? '') === id);
         if (index >= 0) {
-          sub.lessons[index] = lesson;
+          // Marked, so the lesson is not taken for a new one: it is the lesson it replaces, edited.
+          sub.lessons[index] = { ...lesson, replacesLesson: true };
           touched.add(`${level.group}::${sub.title}`);
           replaced = true;
         }

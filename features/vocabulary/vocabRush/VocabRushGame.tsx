@@ -104,7 +104,7 @@ export type VocabRushGameProps = {
   startingStreak?: number;
   onBack: () => void;
   onNavigate: (key: NavKey) => void;
-  onGoToAccount?: () => void;
+  onGoToAccount?: (destination?: 'leaderboard') => void;
 };
 
 const clampNum = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -367,7 +367,7 @@ export default function VocabRushGame({
     pendingActivityKeyRef.current = '';
     if (pending <= 0 || !activityKey) return 0;
 
-    const granted = await awardActivityXPOnceToday(activityKey, pending, VOCAB_RUSH_REPLAY_XP_FRACTION);
+    const granted = await awardActivityXPOnceToday(activityKey, pending, VOCAB_RUSH_REPLAY_XP_FRACTION, 'vocabulary');
     setSessionXp(granted);
     return granted;
   }, []);
@@ -819,9 +819,9 @@ export default function VocabRushGame({
         themeColors={themeColors}
         onPlayAgain={() => startGame(mode ?? defaultMode)}
         onBack={onBack}
-        onGoToAccount={onGoToAccount ? () => {
+        onGoToAccount={onGoToAccount ? (destination?: 'leaderboard') => {
           setCompletionAcknowledged(true);
-          onGoToAccount();
+          onGoToAccount(destination);
         } : undefined}
       />
 
@@ -848,9 +848,9 @@ export default function VocabRushGame({
         onPrimaryAction={() => startGame(mode ?? defaultMode)}
         secondaryActionLabel="Back to Vocabulary"
         onSecondaryAction={onBack}
-        onGoToAccount={onGoToAccount ? () => {
+        onGoToAccount={onGoToAccount ? (destination?: 'leaderboard') => {
           setCompletionAcknowledged(true);
-          onGoToAccount();
+          onGoToAccount(destination);
         } : undefined}
       />
 

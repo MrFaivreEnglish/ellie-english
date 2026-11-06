@@ -353,7 +353,7 @@ export const useVocabularyGame = (
       // banks nothing, so it has to carry the running total forward itself to taper the
       // session as one batch rather than restarting from the stored figure each pair.
       totalAwarded += persist
-        ? await awardActivityXPOnceToday(activityKey, finalAmount, replayXpFraction)
+        ? await awardActivityXPOnceToday(activityKey, finalAmount, replayXpFraction, 'vocabulary')
         : await previewActivityXPOnceToday(activityKey, finalAmount, replayXpFraction, totalAwarded);
     }
 

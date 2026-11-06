@@ -1,11 +1,25 @@
+import { promotedVocabularyLessons } from '../../content/lessons/promotedVocabulary';
+
 // A class pack picks bundled vocabulary lessons by id. null = no filter (default Ellie).
 type WithId = { id?: string | number };
 
-export const filterLessonsByLibrary = <T extends WithId>(lessons: T[], libraryIds: string[] | null): T[] => {
+// Lessons that belong to the original Ellie only. The ones promoted from Studio are the owner's own work, so a
+// teacher can neither pick them nor have them reach their class, whatever their pack says.
+export const ownerOnlyLessonIds = (promoted: any[] = promotedVocabularyLessons): Set<string> => new Set(promoted.map((lesson) => String(lesson.id)));
+
+const defaultOwnerOnly = ownerOnlyLessonIds();
+
+export const filterLessonsByLibrary = <T extends WithId>(lessons: T[], libraryIds: string[] | null, ownerOnly: Set<string> = defaultOwnerOnly): T[] => {
   if (libraryIds === null) return lessons;
   const allowed = new Set(libraryIds);
-  return lessons.filter((lesson) => allowed.has(String(lesson.id ?? '')));
+  return lessons.filter((lesson) => allowed.has(String(lesson.id ?? '')) && !ownerOnly.has(String(lesson.id ?? '')));
 };
+
+// What a teacher can choose from: Ellie's vocabulary lessons without the ones kept for the original Ellie.
+export const teacherLibraryCategories = <T extends { lessons: WithId[] }>(categories: T[], ownerOnly: Set<string> = defaultOwnerOnly): T[] =>
+  categories
+    .map((category) => ({ ...category, lessons: category.lessons.filter((lesson) => !ownerOnly.has(String(lesson.id ?? ''))) }))
+    .filter((category) => category.lessons.length > 0);
 
 type GrammarCategoryLike = { subcategories: Array<{ title: string; lessons: any[] }> };
 
@@ -35,10 +49,11 @@ export const flattenGrammarLessons = (levels: GrammarCategoryLike[]): any[] =>
 
 export const filterCategoriesByLibrary = <T extends { lessons: WithId[] }>(
   categories: T[],
-  libraryIds: string[] | null
+  libraryIds: string[] | null,
+  ownerOnly: Set<string> = defaultOwnerOnly
 ): T[] => {
   if (libraryIds === null) return categories;
   return categories
-    .map((category) => ({ ...category, lessons: filterLessonsByLibrary(category.lessons, libraryIds) }))
+    .map((category) => ({ ...category, lessons: filterLessonsByLibrary(category.lessons, libraryIds, ownerOnly) }))
     .filter((category) => category.lessons.length > 0);
 };

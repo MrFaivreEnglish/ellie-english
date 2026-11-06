@@ -33,3 +33,27 @@ describe('the safety-net migration', () => {
     expect(sql).not.toMatch(/drop table|truncate|delete from public\.published_admin_content\b(?!_history)/i);
   });
 });
+
+describe('the teacher-picture policy fix', () => {
+  const fix = fs.readFileSync(path.join(__dirname, '../supabase/migrations/20261030110000_fix_teacher_image_policy.sql'), 'utf8');
+  // Everything but the comments.
+  const code = fix.replace(/^--.*$/gm, '');
+
+  it('never reads the closed publishers table from the policy: a policy runs as the signed-in user', () => {
+    const policy = code.slice(code.indexOf('create policy'));
+    expect(policy).not.toMatch(/admin_content_publishers/);
+    expect(policy).toContain('public.is_admin_content_publisher()');
+    expect(policy).toContain('teacher_image_count() < 400');
+    expect(policy).toMatch(/foldername\(name\)\)\[1\] = auth\.uid\(\)::text\s+and public\.is_class_pack_teacher\(\)/);
+  });
+
+  it('reads it through a security definer function that signed-out visitors cannot call', () => {
+    expect(code).toMatch(/function public\.is_admin_content_publisher\(\)[\s\S]*security definer/);
+    expect(code).toMatch(/revoke execute on function public\.is_admin_content_publisher\(\) from anon/);
+    expect(code).toMatch(/grant execute on function public\.is_admin_content_publisher\(\) to authenticated/);
+  });
+
+  it('only adds: it drops no table and no data', () => {
+    expect(code).not.toMatch(/drop table|truncate|delete from/i);
+  });
+});

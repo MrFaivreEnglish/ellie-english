@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, TextInput, View } from 'react-native';
-import Text from '../shared/ThemedText';
-import { useTheme } from '../settings/ThemeContext';
+import Text from './StudioFontText';
+import { useTheme } from './studioTokens';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { deleteTeacher, fetchAdminTeachers, resetStudentPassword, setTeacherSuspended, type AdminTeacher } from './teacherPackApi';
 import { useStudioText } from './studioText';
 import { styles } from './studioStyles';
 import { Banner, SectionHeader, useStudioTones } from './StudioParts';
+import { UsageStats } from './StudioSections';
 
 // Set a new password for a student who forgot theirs.
 function ResetPasswordCard() {
@@ -43,7 +44,7 @@ function ResetPasswordCard() {
         placeholderTextColor={colors.secondaryText}
         autoCapitalize="none"
         autoCorrect={false}
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+        style={[styles.input, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.surface }]}
         accessibilityLabel={t('resetUsername')}
       />
       {/* Shown as typed on purpose: the owner has to read it out to the student. */}
@@ -55,7 +56,7 @@ function ResetPasswordCard() {
         autoCapitalize="none"
         autoCorrect={false}
         maxLength={72}
-        style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
+        style={[styles.input, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.surface }]}
         accessibilityLabel={t('resetPassword')}
       />
       <Pressable
@@ -146,7 +147,7 @@ export function AdminTeachers() {
               <Text style={[styles.body, { color: colors.secondaryText }]}>
                 {t('adminContent', { library: teacher.pack.libraryCount, own: teacher.pack.lessonCount, chapters: teacher.pack.chapterCount })}
               </Text>
-              <Text style={[styles.body, { color: colors.secondaryText }]}>{t('adminOpens', { count: teacher.opens7d })}</Text>
+              <UsageStats stats={teacher.stats} accent={colors.primary} title="" none={t('adminOpens', { count: 0 })} bare />
             </>
           ) : (
             <Text style={[styles.body, { color: colors.secondaryText }]}>{t('adminNeverPublished')}</Text>

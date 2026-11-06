@@ -9,6 +9,7 @@ export type RootStackParamList = {
   Home: undefined;
   Account: { openAvatarPicker?: boolean } | undefined;
   MyWords: undefined;
+  Leaderboard: undefined;
   Search: undefined;
   FullImageModal: { source?: ImageSourcePropType; uri?: string; creditLabel?: string; showCredit?: boolean };
   MainTabs: NavigatorScreenParams<TabParamList> | undefined;

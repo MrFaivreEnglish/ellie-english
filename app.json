@@ -15,7 +15,7 @@
       "name": "Ellie by MrFaivre",
       "shortName": "Ellie",
       "themeColor": "#1671B6",
-      "backgroundColor": "#ffffff",
+      "backgroundColor": "#1671B6",
       "display": "standalone",
       "scope": "./",
       "startUrl": "./",

@@ -290,3 +290,36 @@ This means Supabase is sending auth emails. For username-only student accounts:
 4. Wait for the email rate limit to reset, then try again.
 
 On the hosted Supabase email service, email sending is rate-limited. You do not need those emails for this setup because students are not using real email addresses.
+
+## Leaderboard
+
+The Leaderboard screen (the trophy on Home, and a button on the Account screen) ranks every student with an account, by XP this week
+and XP this school year. The school year starts on 1 September and the board starts again every year. A student can also reach it
+from an end screen once their XP is claimed.
+
+Run `supabase/migrations/20261029100000_leaderboard.sql` in the SQL editor **before** shipping the app update. Until then the screen
+shows "Not open yet" and nothing else breaks. It is safe to run more than once.
+
+What it adds:
+
+- `student_daily_xp`: one row per student per day. Both boards add days up: the week (Monday, Paris time) or the school year.
+- `get_leaderboard(scope)` (`week` or `year`): the only way a student sees anyone else. It returns display names and XP, never usernames,
+  and only the rows the screen draws (the top 20, plus the student and the two places either side). Only students who earned XP in the period (the week, or the school year) are ranked, so someone who
+  stopped last year does not fill the board; the student looking is always on it. Names that look like an e-mail address are
+  shown as an initial only (`E•••`), and the full name never leaves the database. The app also refuses an e-mail address as a new username or name,
+  and asks a student who already has one to choose a nickname (a card on the leaderboard, explained in French). It also returns the avatar and
+  border colour each student picked (read from their saved settings, nothing else from them); a student whose choice has not been
+  saved online yet shows their initial instead.
+- `hide_from_leaderboard` on `student_profiles`: a student can step out of the board from the screen itself.
+- Anti-cheat. XP is written by the app, so a student could type a bigger number with browser dev tools. The database therefore
+  counts a day as at most 1000 XP (a long revision evening is about 700, and the app pays less and less after that), only accepts
+  days about a week back (so a phone that was offline still catches up, but nobody can fill in last month), and never lowers a
+  day. This limits cheating, it does not make it impossible: someone can still claim a heavy day every day. The daily figure is also
+  in `features/leaderboard/leaderboardLogic.ts`, and `__tests__/leaderboardParity.test.ts` fails if the two disagree.
+
+The school year board counts XP that was saved day by day, which only started with this release. To include what students had earned
+before, run `supabase/migrations/20261030100000_seed_school_year_xp.sql` once, after the leaderboard migration. It puts each student's
+current XP total on 1 September 2026 (minus anything already saved day by day, so nothing counts twice), but only for students whose XP
+was saved on or after 1 September. A student who played both before and after still brings their older XP along; the file says how to
+count only accounts created since. Run it once, soon after the release. The week board cannot be seeded: it needs the day each XP was
+earned, which was never recorded.

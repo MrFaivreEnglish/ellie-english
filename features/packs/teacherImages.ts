@@ -5,7 +5,12 @@ export const TEACHER_IMAGE_BUCKET = 'teacher-images';
 export const MAX_SOURCE_IMAGE_BYTES = 15 * 1024 * 1024;
 // Card pictures are small; the lesson image is a full sheet students read, so it stays large.
 export const THUMBNAIL_MAX_SIDE = 640;
-export const LESSON_IMAGE_MAX_SIDE = 1600;
+// Worksheets are text: 1600 px on the long side of a tall sheet blurred the small print.
+export const LESSON_IMAGE_MAX_SIDE = 2800;
+// The teacher-images bucket refuses files over 5 MB; stay a little under.
+const MAX_UPLOAD_BYTES = 4.8 * 1024 * 1024;
+const UPLOAD_MIMES = ['image/webp', 'image/jpeg', 'image/png'];
+const WEBP_QUALITIES = [0.95, 0.9, 0.82, 0.72];
 
 export const extensionForMime = (mime: string) => (mime === 'image/webp' ? 'webp' : mime === 'image/jpeg' ? 'jpg' : 'png');
 
@@ -58,15 +63,28 @@ export const resizeImage = async (file: File, maxSide: number): Promise<Blob> =>
 
   const bitmap = await createImageBitmap(file);
   const { width, height } = scaleToFit(bitmap.width, bitmap.height, maxSide);
+
+  // Already small enough and in a format the bucket accepts: upload the original bytes, no re-encoding.
+  if (width === bitmap.width && height === bitmap.height && UPLOAD_MIMES.includes(file.type) && file.size <= MAX_UPLOAD_BYTES) {
+    bitmap.close?.();
+    return file;
+  }
+
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Could not process this image.');
+  context.imageSmoothingQuality = 'high';
   context.drawImage(bitmap, 0, 0, width, height);
   bitmap.close?.();
 
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', 0.85));
+  // Start with near-lossless quality and only step down if the bucket's size limit demands it.
+  let blob: Blob | null = null;
+  for (const quality of WEBP_QUALITIES) {
+    blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/webp', quality));
+    if (!blob || blob.size <= MAX_UPLOAD_BYTES) break;
+  }
   if (!blob) throw new Error('Could not process this image.');
   return blob;
 };
@@ -87,8 +105,8 @@ export const uploadTeacherImage = async (file: File, maxSide: number): Promise<s
   const userId = data.session?.user.id;
   if (!userId) throw new Error('Sign in again to upload pictures.');
 
-  // Browsers without WebP encoding hand back PNG; the bucket accepts both.
-  const mime = blob.type === 'image/webp' ? 'image/webp' : 'image/png';
+  // Browsers without WebP encoding hand back PNG; originals kept as-is may also be JPEG.
+  const mime = UPLOAD_MIMES.includes(blob.type) ? blob.type : 'image/png';
   const path = buildTeacherImagePath(userId, mime);
   const { error } = await client.storage.from(TEACHER_IMAGE_BUCKET).upload(path, blob, { contentType: mime, upsert: false });
   if (error) throw new Error(friendlyUploadError(error.message));

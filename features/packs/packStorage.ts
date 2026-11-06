@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { builtInTeacherCode, supabaseAnonKey, supabaseUrl, teacherFeaturesEnabled } from '../../lib/config';
+import { getSignedInAccountIdIfSignedIn } from '../account/accountStorage';
 import {
   ACTIVE_PACK_NAME_KEY,
   fetchPackByCode,
@@ -11,6 +12,7 @@ import {
   setActivePackCode,
 } from '../lessons/liveContentStorage';
 import { clearRemoteChapterLinkCache } from '../lessons/chapterLinkStorage';
+import { getOwnerOnlyLessons, noOwnerOnly } from './ownerOnlyStorage';
 import { clearRemoteVocabularyLessonsCache } from '../lessons/customLessonStorage';
 
 
@@ -39,7 +41,10 @@ export const getActiveLibraryVocabIds = async (): Promise<string[] | null> => {
   if (!code) return null;
   const snapshot = await getLiveContentSnapshot();
   // A joined class whose content is not loaded yet shows nothing from the library, not everything.
-  return snapshot?.payload.libraryVocabIds ?? [];
+  const picked = snapshot?.payload.libraryVocabIds ?? [];
+  // Lessons the owner keeps for the original Ellie never reach a class, even if the teacher had picked them.
+  const { vocabulary: keptBack } = await getOwnerOnlyLessons().catch(() => noOwnerOnly());
+  return keptBack.length ? picked.filter((id) => !keptBack.includes(id)) : picked;
 };
 
 export type ActivePackSettings = PackSettings & { name: string };
@@ -153,12 +158,14 @@ export const recordPackOpenOncePerDay = async (now = new Date()): Promise<void> 
 const LAST_ORIGINAL_OPEN_KEY = '@ellie_original_open_day_v1';
 
 // The same for the original Ellie (no teacher code): "opened today on a device", at most once per
-// device per day. Nothing is sent but the call itself, so the owner's Studio can show a count.
+// device per day. Nothing is sent but whether the device is signed in to an account (yes or no, never
+// which one), so the owner's Studio can show a count split into "with" and "without" an account.
 export const recordOriginalOpenOncePerDay = async (now = new Date()): Promise<void> => {
   try {
     if ((await getActivePackCode()) || !supabaseUrl || !supabaseAnonKey) return;
     const day = now.toISOString().slice(0, 10);
     if ((await AsyncStorage.getItem(LAST_ORIGINAL_OPEN_KEY)) === day) return;
+    const hasAccount = !!(await getSignedInAccountIdIfSignedIn());
 
     const response = await fetch(`${supabaseUrl}/rest/v1/rpc/record_original_open`, {
       method: 'POST',
@@ -167,7 +174,7 @@ export const recordOriginalOpenOncePerDay = async (now = new Date()): Promise<vo
         Authorization: `Bearer ${supabaseAnonKey}`,
         'Content-Type': 'application/json',
       },
-      body: '{}',
+      body: JSON.stringify({ p_account: hasAccount }),
     });
     if (response.ok) await AsyncStorage.setItem(LAST_ORIGINAL_OPEN_KEY, day);
   } catch {}

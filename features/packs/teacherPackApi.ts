@@ -5,7 +5,8 @@ import { parseChapterEdits, parseLessonEdits, type BuiltInEdits } from '../lesso
 import type { PackDraft, TeacherChapter, TeacherLesson } from './teacherPackLogic';
 
 // How many times Ellie was opened on a day (one count per device per day). Nobody is identified.
-export type DailyOpens = { day: string; opens: number };
+// accounts (original Ellie only): how many of those openings were from a device signed in to an account.
+export type DailyOpens = { day: string; opens: number; accounts?: number };
 
 export type TeacherSpace = {
   isTeacher: boolean;
@@ -22,6 +23,7 @@ export type AdminTeacher = {
   createdAt: string;
   isYou: boolean;
   opens7d: number;
+  stats: DailyOpens[];
   pack: {
     code: string;
     name: string;
@@ -158,7 +160,16 @@ export const fetchAdminTeachers = async (): Promise<AdminTeacher[]> => {
     headers: headers(token),
     body: JSON.stringify({ action: 'admin-list' }),
   }));
-  return Array.isArray(payload.teachers) ? payload.teachers : [];
+  return Array.isArray(payload.teachers)
+    ? payload.teachers.map((teacher: any): AdminTeacher => ({
+        ...teacher,
+        stats: Array.isArray(teacher.stats)
+          ? teacher.stats
+              .filter((row: any) => typeof row?.day === 'string')
+              .map((row: any): DailyOpens => ({ day: row.day, opens: Number(row.opens) || 0 }))
+          : [],
+      }))
+    : [];
 };
 
 export const setTeacherSuspended = async (userId: string, suspended: boolean): Promise<void> => {
@@ -271,9 +282,40 @@ export const fetchLiveContent = async (): Promise<LiveContent> => {
       ...parseLessonEdits(payload.lessonEdits),
     },
     stats: Array.isArray(payload.stats)
-      ? payload.stats.map((row: any): DailyOpens => ({ day: String(row.day), opens: Number(row.opens) || 0 }))
+      ? payload.stats.map((row: any): DailyOpens => {
+          const opens = Number(row.opens) || 0;
+          const day: DailyOpens = { day: String(row.day), opens };
+          if (row.accounts !== undefined) day.accounts = Math.min(opens, Number(row.accounts) || 0);
+          return day;
+        })
       : [],
   };
+};
+
+// Every day on record for the original Ellie, newest first (owner only).
+export const fetchOriginalHistory = async (): Promise<DailyOpens[]> => {
+  const token = await getToken();
+  const payload = await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'admin-original-history' }),
+  })).catch((error: unknown) => {
+    // A server deployed before this action existed answers "Unknown teacher." (older) or "Unknown action.".
+    if (error instanceof Error && /^Unknown (teacher|action)\.$/.test(error.message)) {
+      throw new Error('The Ellie server is out of date and cannot show the history yet. Redeploy the class-packs function in Supabase, then try again.');
+    }
+    throw error;
+  });
+  return Array.isArray(payload.days)
+    ? payload.days
+        .filter((row: any) => typeof row?.day === 'string')
+        .map((row: any): DailyOpens => {
+          const opens = Number(row.opens) || 0;
+          const day: DailyOpens = { day: row.day, opens };
+          if (row.accounts !== undefined) day.accounts = Math.min(opens, Number(row.accounts) || 0);
+          return day;
+        })
+    : [];
 };
 
 export const publishLiveContent = async (

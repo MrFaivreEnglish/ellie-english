@@ -66,6 +66,10 @@ type SessionResultActionsProps = {
   primaryDisabled?: boolean;
   secondaryLabel?: string;
   onSecondary?: () => void;
+  // A quiet link under the buttons. Only passed when the student is signed in, since the
+  // leaderboard is for accounts.
+  leaderboardLabel?: string;
+  onLeaderboard?: () => void;
   forceDense?: boolean;
 };
 
@@ -446,6 +450,8 @@ export function SessionResultActions({
   primaryDisabled = false,
   secondaryLabel,
   onSecondary,
+  leaderboardLabel = 'See the leaderboard',
+  onLeaderboard,
   forceDense = false,
 }: SessionResultActionsProps) {
   const { width, height } = useWindowDimensions();
@@ -454,6 +460,7 @@ export function SessionResultActions({
   const { dense } = getSheetDensity(width, height, desktopScale, forceDense);
 
   return (
+    <View style={styles.actionsWithLink}>
     <View style={[
       styles.actions,
       hasSecondary && styles.actionsSplit,
@@ -512,6 +519,22 @@ export function SessionResultActions({
       >
         <Text style={[styles.primaryActionText, { color: colors.buttonText }]}>{primaryLabel}</Text>
       </Pressable>
+    </View>
+    {onLeaderboard && (
+      <Pressable
+        onPress={onLeaderboard}
+        accessibilityRole="button"
+        accessibilityLabel={leaderboardLabel}
+        style={({ pressed }) => [
+          styles.leaderboardLink,
+          { opacity: pressed ? 0.6 : 1 },
+          Platform.OS === 'web' && ({ cursor: 'pointer' } as ViewStyle),
+        ]}
+      >
+        <MaterialIcons name="emoji-events" size={Math.round(20 * desktopScale)} color={colors.secondaryText} />
+        <Text style={[styles.leaderboardLinkText, { color: colors.secondaryText }]}>{leaderboardLabel}</Text>
+      </Pressable>
+    )}
     </View>
   );
 }
@@ -781,6 +804,22 @@ const styles = StyleSheet.create({
     fontSize: 9,
     lineHeight: 11,
     letterSpacing: 0.45,
+  },
+  actionsWithLink: {
+    width: '100%',
+  },
+  leaderboardLink: {
+    minHeight: 44,
+    marginTop: 6,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  leaderboardLinkText: {
+    fontSize: 15,
+    fontWeight: freshFontFamily.bold,
+    textDecorationLine: 'underline',
   },
   actions: {
     width: '100%',

@@ -1,22 +1,25 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Text from '../shared/ThemedText';
+import Text from './StudioFontText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
-import { useTheme } from '../settings/ThemeContext';
+import { useTheme } from './studioTokens';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
 import { pickImageFile, uploadTeacherImage } from './teacherImages';
-import { countLessonWords, lessonWordGroups, type PackDraft } from './teacherPackLogic';
+import { countLessonWords, lessonWordGroups, type ChangeCounts, type ChangeSummary, type PackDraft } from './teacherPackLogic';
 import type { PreflightWarning } from './studioSafety';
-import { useStudioText, type StudioLanguage } from './studioText';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useStudioText, type StudioKey } from './studioText';
 import { styles } from './studioStyles';
+import { teacherLibraryCategories } from './packLibrary';
+import { useKeptForOwner } from './studioOwnerOnly';
+import { Button } from './StudioUI';
 
 export const GRAMMAR_TOPIC_COUNT = new Set(
   grammarCategories.flatMap((level) => level.subcategories.map((sub) => sub.title))
 ).size;
-export const LIBRARY_LESSON_COUNT = vocabularyCategories.reduce((sum, category) => sum + category.lessons.length, 0);
 
 // A hosted picture link (or a picture bundled in the app) as an image source; nothing when there is none.
 export const lessonImageSource = (value: unknown): any => {
@@ -54,6 +57,72 @@ export function ScrollToMe({ children, style }: { children: ReactNode; style?: o
   );
 }
 
+// After an editor closes, the row that was being edited comes back into view, so a long list keeps its place.
+// Give each row's view `ref={rowRef(id)}`; `editingId` is the one being edited, or null.
+export function useReturnToRow(editingId: string | null) {
+  const rows = useRef(new Map<string, unknown>());
+  const previous = useRef<string | null>(null);
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = editingId;
+    if (!before || editingId) return;
+    const node = rows.current.get(before) as { scrollIntoView?: (options: object) => void } | undefined;
+    const timer = setTimeout(() => node?.scrollIntoView?.({ behavior: 'smooth', block: 'center' }), 60);
+    return () => clearTimeout(timer);
+  }, [editingId]);
+  return (id: string) => (node: unknown) => {
+    if (node) rows.current.set(id, node);
+    else rows.current.delete(id);
+  };
+}
+
+const TOUR_KEY = '@ellie_studio_tour_v1';
+
+// Three lines for someone opening Studio for the first time; gone for good once dismissed.
+export function StudioTour({ owner, accent }: { owner: boolean; accent: string }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const [show, setShow] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    AsyncStorage.getItem(TOUR_KEY)
+      .then((seen) => {
+        if (active && !seen) setShow(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (!show) return null;
+  const lines: StudioKey[] = owner ? ['tourOwner1', 'tourOwner2', 'tourOwner3'] : ['tourTeacher1', 'tourTeacher2', 'tourTeacher3'];
+  return (
+    <View style={[styles.card, { backgroundColor: colors.primarySoft, borderColor: accent }]}>
+      <Text style={[styles.cardTitle, { color: colors.text }]}>{t('tourTitle')}</Text>
+      {lines.map((line, index) => (
+        <View key={line} style={styles.reviewRow}>
+          <View style={[styles.stepBadge, { backgroundColor: accent, width: 24, height: 24, borderRadius: 12 }]}>
+            <Text style={[styles.stepBadgeText, { color: '#FFFFFF', fontSize: 13 }]}>{index + 1}</Text>
+          </View>
+          <Text style={[styles.body, { color: colors.text, flex: 1 }]}>{t(line)}</Text>
+        </View>
+      ))}
+      <Pressable
+        onPress={() => {
+          setShow(false);
+          AsyncStorage.setItem(TOUR_KEY, '1').catch(() => {});
+        }}
+        style={[styles.button, styles.buttonAuto, { backgroundColor: accent }]}
+        accessibilityRole="button"
+      >
+        <Text style={styles.buttonText}>{t('tourGotIt')}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function SectionHeader({ title, subtitle }: { title: string; subtitle: string }) {
   const { colors } = useTheme();
   return (
@@ -78,71 +147,6 @@ export const useStudioTones = () => {
   };
 };
 
-export function ThemeToggle() {
-  const { colors, isDarkMode, toggleTheme } = useTheme();
-  const { t } = useStudioText();
-  return (
-    <Pressable
-      onPress={toggleTheme}
-      style={[styles.iconButton, { borderColor: colors.border, backgroundColor: colors.card }]}
-      accessibilityRole="button"
-      accessibilityLabel={isDarkMode ? t('themeToLight') : t('themeToDark')}
-    >
-      <MaterialIcons name={isDarkMode ? 'light-mode' : 'dark-mode'} size={20} color={colors.text} />
-    </Pressable>
-  );
-}
-
-export type Workspace = 'original' | 'teacher';
-
-// The owner chooses between editing the original Ellie and their own teacher version.
-export function WorkspaceSwitch({ value, onChange }: { value: Workspace; onChange: (next: Workspace) => void }) {
-  const { colors } = useTheme();
-  const { t } = useStudioText();
-  const options: Array<{ id: Workspace; label: string }> = [
-    { id: 'original', label: t('workspaceOriginal') },
-    { id: 'teacher', label: t('workspaceTeacher') },
-  ];
-  return (
-    <View style={[styles.langSwitch, { borderColor: colors.border }]}>
-      {options.map((option) => (
-        <Pressable
-          key={option.id}
-          onPress={() => onChange(option.id)}
-          style={[styles.langButton, { backgroundColor: value === option.id ? colors.primary : colors.card }]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: value === option.id }}
-        >
-          <Text style={[styles.chipText, { color: value === option.id ? '#FFFFFF' : colors.text }]}>{option.label}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
-export function LanguageSwitch() {
-  const { colors } = useTheme();
-  const { language, setLanguage } = useStudioText();
-  const options: StudioLanguage[] = ['en', 'fr'];
-
-  return (
-    <View style={[styles.langSwitch, { borderColor: colors.border }]}>
-      {options.map((option) => (
-        <Pressable
-          key={option}
-          onPress={() => setLanguage(option)}
-          style={[styles.langButton, { backgroundColor: language === option ? colors.primary : colors.card }]}
-          accessibilityRole="button"
-          accessibilityState={{ selected: language === option }}
-          accessibilityLabel={option === 'en' ? 'English' : 'Français'}
-        >
-          <Text style={[styles.chipText, { color: language === option ? '#FFFFFF' : colors.text }]}>{option.toUpperCase()}</Text>
-        </Pressable>
-      ))}
-    </View>
-  );
-}
-
 // An on-page message. React Native's Alert does nothing in a browser, so errors would be invisible.
 export function Banner({
   kind,
@@ -150,7 +154,7 @@ export function Banner({
   onClose,
   children,
 }: {
-  kind: 'error' | 'info';
+  kind: 'error' | 'info' | 'success';
   text: string;
   onClose?: () => void;
   children?: React.ReactNode;
@@ -159,12 +163,12 @@ export function Banner({
   const { t } = useStudioText();
   const tones = useStudioTones();
   const isError = kind === 'error';
+  const isSuccess = kind === 'success';
+  const background = isError ? tones.errorBackground : isSuccess ? tones.okBackground : colors.primarySoft;
+  const border = isError ? tones.error : isSuccess ? tones.okText : colors.primary;
   return (
-    <View
-      style={[styles.banner, { backgroundColor: isError ? tones.errorBackground : colors.primarySoft, borderColor: isError ? tones.error : colors.primary }]}
-      accessibilityRole="alert"
-    >
-      <Text style={[styles.bannerText, { color: isError ? tones.errorText : colors.text }]}>{text}</Text>
+    <View style={[styles.banner, { backgroundColor: background, borderColor: border }]} accessibilityRole="alert">
+      <Text style={[styles.bannerText, { color: isError ? tones.errorText : isSuccess ? tones.okText : colors.text }]}>{text}</Text>
       {children}
       {onClose && (
         <Pressable onPress={onClose} style={[styles.smallButton, { borderColor: colors.border, backgroundColor: colors.card }]} accessibilityRole="button">
@@ -192,6 +196,24 @@ export function describeWarning(warning: PreflightWarning, t: ReturnType<typeof 
       });
     }
   }
+}
+
+// "Vocabulary: 2 new, 1 edited · Chapters: 1 removed": what publishing would change, kind by kind.
+export function describeChanges(summary: ChangeSummary, t: ReturnType<typeof useStudioText>['t']): string[] {
+  const counts = (c: ChangeCounts) =>
+    [c.added ? t('changeNew', { count: c.added }) : '', c.edited ? t('changeEdited', { count: c.edited }) : '', c.removed ? t('changeRemoved', { count: c.removed }) : '']
+      .filter(Boolean)
+      .join(', ');
+  const kinds: Array<[StudioKey, ChangeCounts]> = [
+    ['changesVocab', summary.vocabulary],
+    ['changesGrammar', summary.grammar],
+    ['changesChapters', summary.chapters],
+    ['changesLibrary', summary.library],
+  ];
+  const lines = kinds.map(([key, c]) => (counts(c) ? `${t(key)}: ${counts(c)}` : '')).filter(Boolean);
+  if (summary.builtIn) lines.push(t('changesBuiltIn'));
+  if (summary.details) lines.push(t('changesDetails'));
+  return lines;
 }
 
 // One picture the teacher can upload, with a preview. Optional: a lesson works with words alone.
@@ -245,7 +267,7 @@ export function ImageSlot({
         {isBusy ? (
           <ActivityIndicator color={accent} />
         ) : url ? (
-          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <Image source={{ uri: url }} style={StyleSheet.absoluteFill} contentFit="contain" />
         ) : (
           <View style={{ alignItems: 'center', gap: 6 }}>
             <MaterialIcons name="add-photo-alternate" size={34} color={accent} />
@@ -269,60 +291,46 @@ export function ImageSlot({
   );
 }
 
-export function LessonCard({
+// One library lesson as a row: tick it, see its picture and size, and open a preview of its words.
+export function LessonRow({
   lesson,
   checked,
   onToggle,
   onPreview,
-  accent,
+  last = false,
 }: {
   lesson: any;
   checked: boolean;
   onToggle: () => void;
   onPreview: () => void;
-  accent: string;
+  last?: boolean;
 }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
-  const source = getLessonThumbnailSource(lesson);
   const words = countLessonWords(lesson);
 
   return (
-    <View style={[styles.lessonCard, { backgroundColor: colors.card, borderColor: checked ? accent : colors.border, borderWidth: checked ? 2.5 : 1.5 }]}>
-      <Pressable
-        onPress={onToggle}
-        accessibilityRole="checkbox"
-        accessibilityState={{ checked }}
-        accessibilityLabel={String(lesson.title)}
-      >
-        <View style={[styles.lessonThumb, { backgroundColor: colors.surface }]}>
-          {source ? (
-            <Image source={source} style={StyleSheet.absoluteFill} contentFit="cover" />
-          ) : (
-            <MaterialIcons name="style" size={28} color={colors.secondaryText} />
-          )}
-          <View style={[styles.lessonBadge, { backgroundColor: checked ? accent : 'rgba(255,255,255,0.94)', borderColor: checked ? accent : '#9AA3B0' }]}>
-            {checked && <MaterialIcons name="check" size={18} color="#FFFFFF" />}
-          </View>
-        </View>
-        <View style={styles.lessonBody}>
-          <Text numberOfLines={1} style={[styles.lessonTitle, { color: colors.text, fontSize: 14 }]}>{lesson.title}</Text>
+    <View style={[rowStyles.wrap, !last && { borderBottomWidth: 1, borderBottomColor: colors.divider }, checked && { backgroundColor: colors.primarySoft }]}>
+      <Pressable onPress={onToggle} accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={String(lesson.title)} style={rowStyles.main}>
+        <MaterialIcons name={checked ? 'check-box' : 'check-box-outline-blank'} size={26} color={checked ? colors.primary : colors.secondaryText} />
+        <LessonThumb source={getLessonThumbnailSource(lesson)} size={44} />
+        <View style={rowStyles.text}>
+          <Text numberOfLines={2} style={[rowStyles.title, { color: colors.text }]}>{lesson.title}</Text>
+          <Text style={[rowStyles.meta, { color: colors.muted }]}>{t('words', { count: words })}</Text>
         </View>
       </Pressable>
-      <View style={[styles.lessonBody, styles.lessonMetaRow, { paddingTop: 0 }]}>
-        <Text style={[styles.lessonMeta, { color: colors.secondaryText }]}>{t('words', { count: words })}</Text>
-        <Pressable
-          onPress={onPreview}
-          style={[styles.smallButton, { borderColor: colors.border, minHeight: 30, paddingHorizontal: 8 }]}
-          accessibilityRole="button"
-          accessibilityLabel={`${t('preview')}: ${lesson.title}`}
-        >
-          <Text style={[styles.chipText, { color: colors.text }]}>{t('preview')}</Text>
-        </Pressable>
-      </View>
+      <Button label={t('preview')} icon="visibility" variant="ghost" small onPress={onPreview} accessibilityLabel={`${t('preview')}: ${lesson.title}`} />
     </View>
   );
 }
+
+const rowStyles = StyleSheet.create({
+  wrap: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingRight: 8 },
+  main: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60, paddingVertical: 8, paddingLeft: 14 },
+  text: { flex: 1, minWidth: 0, gap: 1 },
+  title: { fontSize: 15, fontWeight: '800' },
+  meta: { fontSize: 13, fontWeight: '600' },
+});
 
 // A library lesson's words, so the teacher can decide before adding it.
 export function LessonPreviewModal({
@@ -407,10 +415,11 @@ export function PhonePreview({ draft, accent }: { draft: PackDraft; accent: stri
   const { colors } = useTheme();
   const { t } = useStudioText();
   const tones = useStudioTones();
+  const kept = useKeptForOwner();
   const [screen, setScreen] = useState<PreviewScreen>('home');
 
   const lessons = useMemo<PreviewLesson[]>(() => {
-    const library = vocabularyCategories
+    const library = teacherLibraryCategories(vocabularyCategories, kept.vocabulary)
       .flatMap((category) => category.lessons)
       .filter((lesson: any) => draft.libraryIds.includes(String(lesson.id)))
       .map((lesson: any) => ({
@@ -426,7 +435,7 @@ export function PhonePreview({ draft, accent }: { draft: PackDraft; accent: stri
       description: lesson.description ?? '',
     }));
     return [...library, ...own];
-  }, [draft.libraryIds, draft.lessons]);
+  }, [draft.libraryIds, draft.lessons, kept.vocabulary]);
 
   const levels = useMemo(() => {
     const groups = new Map<string, { title: string; color: string; icon: string; count: number }>();

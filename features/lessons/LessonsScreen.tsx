@@ -19,6 +19,7 @@ import { getDesktopContentMaxWidth, getDesktopTypographyScale, getTopSafeAreaIns
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import type { ResolvedChapterAppLink } from '../../content/lessons/lessonTypes';
 import { getLessonImage, getLessonSheetImageUris, getSerializableVocabularyLesson } from '../vocabulary/vocabularyUtils';
+import { getLessonWords } from '../vocabulary/knownWords';
 import { Image as ExpoImage } from 'expo-image';
 import { getMenuCopy } from '../shared/menuCopy';
 import LessonHighlightBadge from '../shared/LessonHighlightBadge';
@@ -355,9 +356,8 @@ export default function LessonsScreen() {
       if (appLink.target !== 'vocabulary') return;
       const sourceLesson = { id: String(appLink.lesson.id ?? appLink.label), title: appLink.lesson.title };
 
-      (appLink.lesson.flashcards ?? []).forEach((card: any) => {
-        const word: Word = { english: String(card?.english ?? '').trim(), french: String(card?.french ?? '').trim() };
-        if (!word.english || !word.french) return;
+      // Lessons keep their words flat or in groups; getLessonWords reads both.
+      getLessonWords(appLink.lesson).forEach((word) => {
         const key = vocabWordKey(word);
         if (seenWords.has(key)) return;
         seenWords.add(key);

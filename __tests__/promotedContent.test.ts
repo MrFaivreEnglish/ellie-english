@@ -71,6 +71,14 @@ describe('grammar lessons promoted into the app', () => {
     expect(catalog.lessons.filter((lesson: any) => lesson.id === 'gram-promoted')).toHaveLength(1);
   });
 
+  it('keep a reorder-only lesson reorder-only, with no Quiz tab', () => {
+    const lesson = toPlayableGrammarLesson(
+      normalizeCustomGrammarLesson({ id: 'gram-order', title: 'Order', topic: 'Brand new topic', level: '🌿 Developing', reorderExercises: [{ words: ['Birds', 'fly.'] }] })!
+    );
+    const catalog = buildGrammarCatalog([lesson], emptyBuiltInEdits());
+    expect(find(catalog, 'gram-order')).toMatchObject({ availableModes: { quiz: false, reorder: true, fill: false, translate: false } });
+  });
+
   it('leave the built-in lessons where they were', () => {
     const catalog = buildGrammarCatalog([], emptyBuiltInEdits());
     expect(catalog.lessons.length).toBeGreaterThan(40);

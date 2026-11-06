@@ -19,7 +19,7 @@ interface GrammarQuizCompletionProps {
   backLabel: string;
   onReplay: () => void;
   onBack: () => void;
-  onGoToAccount: () => void;
+  onGoToAccount: (destination?: 'leaderboard') => void;
   colors: ThemeColors;
   isDarkMode: boolean;
 }

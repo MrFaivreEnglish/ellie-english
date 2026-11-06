@@ -77,7 +77,7 @@ interface TypingViewProps {
   onShuffle?: () => void;
   onSessionComplete?: () => void;
   suppressCompletionScreen?: boolean;
-  onGoToAccount?: () => void;
+  onGoToAccount?: (destination?: 'leaderboard') => void;
   onBack?: () => void;
   typingGame?: {
     attempts: Record<string, number>;
@@ -298,9 +298,9 @@ export default function TypingView({
   useEffect(() => {
     if (!isSessionComplete) setCompletionDismissedForAccount(false);
   }, [isSessionComplete]);
-  const handleGoToAccountFromCompletion = useCallback(() => {
+  const handleGoToAccountFromCompletion = useCallback((destination?: 'leaderboard') => {
     setCompletionDismissedForAccount(true);
-    onGoToAccount?.();
+    onGoToAccount?.(destination);
   }, [onGoToAccount]);
 
   const isFinished = safeWords.length > 0 && isSessionComplete && !completionDismissedForAccount;

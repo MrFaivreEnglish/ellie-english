@@ -17,8 +17,9 @@
 // classes are stored elsewhere and are never touched. The script only reads from Supabase (the public
 // anon key already shipped in the app), so it changes nothing there.
 //
-// Edits to built-in content (hidden, renamed, a word fixed...) are not copied: they stay in the live row and
-// are applied on top of the app, so do not empty that row.
+// Two kinds of edit to what is already in the app are copied: a built-in chapter's new title and link are written into
+// its chapter file (content/lessons/*Chapters.ts). Every other edit (hidden, a lesson renamed, a word fixed, lessons
+// re-linked...) is not copied: it stays in the live row and is applied on top of the app, so do not empty that row.
 
 const fs = require('fs');
 const path = require('path');
@@ -26,7 +27,11 @@ const {
   MARKER,
   THUMBNAIL_DIR,
   planChapterPromotion,
+  planChapterEditPromotion,
+  adjustedGrammarLessons,
+  adjustedVocabularyLessons,
   planGrammarPromotion,
+  splitBuiltInEdits,
   planPromotion,
   planRemoval,
   renderGrammarIndex,
@@ -188,9 +193,15 @@ const describe = (title, items, line) => (items.length ? `${title}:\n${items.map
 
 const promoteVocabulary = async (payload, summary, writes) => {
   const kind = KINDS.vocabulary;
-  const live = listOf(payload, kind.liveKey);
+  const published = listOf(payload, kind.liveKey);
   const { existing, missing } = readExisting(kind);
   repairIndex(kind, existing, missing);
+
+  // A promoted lesson adjusted in Studio (Adjust, under Ellie's lessons) is no longer in the live list: its change is an
+  // edit. It is written into the lesson's file, so the app holds it itself.
+  const publishedIds = new Set(published.map((lesson) => lesson && lesson.id));
+  const adjusted = adjustedVocabularyLessons(existing, (payload.lessonEdits || {}).vocabulary).filter((lesson) => !publishedIds.has(lesson.id));
+  const live = [...published, ...adjusted];
 
   // Pass 1 gives every lesson its file name; then each card picture is saved in the app (or reused when it
   // has not changed), and pass 2 writes the files with the local picture.
@@ -216,7 +227,8 @@ const promoteVocabulary = async (payload, summary, writes) => {
   const plan = planPromotion(live, existing, localThumbnails, occupied);
 
   summary.push(
-    `Vocabulary: ${live.length} lesson(s) published from Studio.`,
+    `Vocabulary: ${published.length} lesson(s) published from Studio.`,
+    describe('  Adjusted in Studio, written into their files', adjusted, (l) => `${l.id}  ${l.title}`),
     describe('  New in the app', plan.added, (l) => `${l.id}  ${l.title} (${l.flashcards.length} words)`),
     describe('  Changed since the last promote', plan.updated, (l) => `${l.id}  ${l.title} (${l.flashcards.length} words)`),
     plan.unchanged.length ? `  ${plan.unchanged.length} already in the app, unchanged.` : null,
@@ -232,16 +244,37 @@ const promoteVocabulary = async (payload, summary, writes) => {
   return plan.files.length;
 };
 
+// The ids of the grammar lessons written by hand in content/grammar: the app's own lessons, not promoted ones.
+const builtInGrammarIds = (kind, existing) => {
+  const promotedModules = new Set(existing.map((entry) => entry.module));
+  const ids = new Set();
+  fs.readdirSync(kind.dir)
+    .filter((name) => name.endsWith('.ts') && !promotedModules.has(name.slice(0, -3)))
+    .forEach((name) => {
+      const id = (fs.readFileSync(path.join(kind.dir, name), 'utf8').match(/^\s*id:\s*['"]([^'"]+)['"]/m) || [])[1];
+      if (id) ids.add(id);
+    });
+  return ids;
+};
+
 const promoteGrammar = (payload, summary, writes) => {
   const kind = KINDS.grammar;
-  const live = listOf(payload, kind.liveKey);
   const { existing, missing } = readExisting(kind);
   repairIndex(kind, existing, missing);
+  // Edits of the app's own lessons stay in Studio; the rest is what gets promoted.
+  const { edited, rest: published } = splitBuiltInEdits(listOf(payload, kind.liveKey), builtInGrammarIds(kind, existing));
+
+  // Same for a promoted grammar lesson that was adjusted (title, description, picture).
+  const publishedIds = new Set(published.map((lesson) => lesson && lesson.id));
+  const adjusted = adjustedGrammarLessons(existing, (payload.lessonEdits || {}).grammar).filter((lesson) => !publishedIds.has(lesson.id));
+  const live = [...published, ...adjusted];
   const occupied = fs.readdirSync(kind.dir).filter((name) => name.endsWith('.ts')).map((name) => name.slice(0, -3));
   const plan = planGrammarPromotion(live, existing, occupied);
 
   summary.push(
-    `Grammar: ${live.length} lesson(s) written in Studio.`,
+    `Grammar: ${published.length} lesson(s) written in Studio.`,
+    describe('  Edits of Ellie’s own lessons, kept in Studio (not promoted)', edited, (l) => `${l.id}  ${l.title}`),
+    describe('  Adjusted in Studio, written into their files', adjusted, (l) => `${l.id}  ${l.title}`),
     describe('  New in the app', plan.added, (l) => `${l.id}  ${l.title}`),
     describe('  Changed since the last promote', plan.updated, (l) => `${l.id}  ${l.title}`),
     plan.unchanged.length ? `  ${plan.unchanged.length} already in the app, unchanged.` : null,
@@ -273,13 +306,41 @@ const promoteChapters = (payload, summary, writes) => {
   return changed;
 };
 
+// A chapter already in the app that was renamed or re-linked in Studio ("Already in Ellie"): the new title and link
+// are written into its chapter file. The edit stays in the live row; once the title is changed it no longer matches
+// anything, and a link that is already the same changes nothing.
+const promoteChapterEdits = (payload, summary, writes) => {
+  const dir = path.join(REPO, 'content', 'lessons');
+  const files = fs
+    .readdirSync(dir)
+    .filter((name) => /Chapters\.ts$/.test(name))
+    .map((name) => ({ name, source: fs.readFileSync(path.join(dir, name), 'utf8') }));
+  const edits = payload.chapterEdits && typeof payload.chapterEdits === 'object' ? payload.chapterEdits : {};
+  const plan = planChapterEditPromotion(edits, files);
+
+  const describeApplied = (item) => [item.title ? `renamed "${item.title}"` : '', item.url ? `new link ${item.url}` : ''].filter(Boolean).join(', ');
+  summary.push(
+    describe('Chapters already in Ellie, renamed or re-linked in Studio', plan.applied, (item) => `${item.label}: ${describeApplied(item)}`),
+    plan.unchanged.length ? `  ${plan.unchanged.length} chapter edit(s) already in the app, unchanged.` : null,
+    describe('  Not found in the app (renamed by hand, or removed)', plan.notFound, (label) => label),
+    describe('  Skipped: two chapters have that title in the same level', plan.ambiguous, (label) => label)
+  );
+  if (plan.files.length) {
+    writes.push(() => plan.files.forEach((file) => fs.writeFileSync(path.join(dir, file.name), file.source)));
+  }
+  return plan.applied.length;
+};
+
 const promote = async () => {
   const { version, payload } = await fetchLive();
   const summary = [`Live version ${version}.`];
   const writes = [];
 
   const changes =
-    (await promoteVocabulary(payload, summary, writes)) + promoteGrammar(payload, summary, writes) + promoteChapters(payload, summary, writes);
+    (await promoteVocabulary(payload, summary, writes)) +
+    promoteGrammar(payload, summary, writes) +
+    promoteChapters(payload, summary, writes) +
+    promoteChapterEdits(payload, summary, writes);
 
   console.log(summary.filter(Boolean).join('\n'));
   if (!changes) {

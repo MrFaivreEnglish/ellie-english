@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { View, StyleSheet, TouchableOpacity, Pressable, Image, Animated, Platform, Easing, ScrollView, Keyboard } from 'react-native';
+import { View, StyleSheet, TouchableOpacity, Pressable, Image, Animated, Platform, Easing, Keyboard } from 'react-native';
 import { useGrammarQuizLayout } from './useGrammarQuizLayout';
 import { useAudioPlayer } from 'expo-audio';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
@@ -8,6 +8,7 @@ import { useNavigation, type NavigationProp } from '@react-navigation/native';
 import ImageWithCredit from '../shared/ImageWithCredit';
 import GrammarFillExercise from './grammarExercises/GrammarFillExercise';
 import GrammarLessonTextContent from './GrammarLessonTextContent';
+import MixedImageCarousel from './MixedImageCarousel';
 import GrammarQuizExercise from './grammarExercises/GrammarQuizExercise';
 import GrammarReorderExercise from './grammarExercises/GrammarReorderExercise';
 import GrammarTranslateExercise from './grammarExercises/GrammarTranslateExercise';
@@ -245,6 +246,11 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   const hasFillExercises = (lesson.availableModes?.fill ?? true) && lesson.exercises.some(isFillExercise);
   const hasReorderExercises = (lesson.availableModes?.reorder ?? true) && lesson.exercises.some(isReorderExercise);
   const hasTranslateExercises = (lesson.availableModes?.translate ?? true) && lesson.exercises.some(isTranslateExercise);
+  // A lesson can leave Quiz out (availableModes.quiz === false), e.g. one that is reorder-only.
+  const hasQuizExercises = lesson.availableModes?.quiz ?? true;
+  const fallbackMode: ExerciseMode = hasQuizExercises
+    ? 'quiz'
+    : hasReorderExercises ? 'reorder' : hasFillExercises ? 'fill' : hasTranslateExercises ? 'translate' : 'quiz';
   // Reserve only as many prompt lines as this lesson's longest sentence needs.
   const translateMaxPromptLines = useMemo(() => {
     if (!hasTranslateExercises) return 1;
@@ -271,19 +277,20 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     label: string;
     icon: React.ComponentProps<typeof MaterialIcons>['name'];
   }> = [
-    { key: 'quiz', label: 'Quiz', icon: 'quiz' },
+    ...(hasQuizExercises ? [{ key: 'quiz' as const, label: 'Quiz', icon: 'quiz' as const }] : []),
     ...(hasFillExercises ? [{ key: 'fill' as const, label: 'Fill', icon: 'edit' as const }] : []),
     ...(hasReorderExercises ? [{ key: 'reorder' as const, label: 'Reorder', icon: 'reorder' as const }] : []),
     ...(hasTranslateExercises ? [{ key: 'translate' as const, label: 'Translate', icon: 'translate' as const }] : []),
   ];
   const resolveSafeMode = useCallback(
     (requestedMode: ExerciseMode): ExerciseMode => {
+      if (requestedMode === 'quiz' && hasQuizExercises) return 'quiz';
       if (requestedMode === 'fill' && hasFillExercises) return 'fill';
       if (requestedMode === 'reorder' && hasReorderExercises) return 'reorder';
       if (requestedMode === 'translate' && hasTranslateExercises) return 'translate';
-      return 'quiz';
+      return fallbackMode;
     },
-    [hasFillExercises, hasReorderExercises, hasTranslateExercises]
+    [hasQuizExercises, hasFillExercises, hasReorderExercises, hasTranslateExercises, fallbackMode]
   );
   useEffect(() => {
     let active = true;
@@ -422,7 +429,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     if (sessionXpAwardedRef.current || grammarSessionXp <= 0) return 0;
     sessionXpAwardedRef.current = true;
 
-    const granted = await grantXP(earnedGrammarSessionXp);
+    const granted = await grantXP(earnedGrammarSessionXp, 'grammar');
     setResolvedGrammarSessionXp(granted);
     dispatchSession({ type: 'SET_TOTAL_XP', totalXp: await getXP() });
     return granted;
@@ -437,7 +444,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     if (initializedLessonKeyRef.current === lessonKey) return;
     initializedLessonKeyRef.current = lessonKey;
 
-    setExerciseMode('quiz');
+    setExerciseMode(resolveSafeMode('quiz'));
   }, [lesson?.title]);
 
   const reducedMotion = useReducedMotion();
@@ -679,7 +686,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
       </View>
     </View>
   );
-  const handleGoToAccount = useCallback(() => {
+  const handleGoToAccount = useCallback((destination?: 'leaderboard') => {
     dispatchSession({ type: 'CLOSE_COMPLETION' });
     // Close the practice sheet too — same reason as the vocabulary screen: returning from
     // Account with it still open shows the lesson scaled and dimmed behind the sheet, and
@@ -687,7 +694,9 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     setPracticeSheetOpen(false);
     setSheetEntered(false);
     Keyboard.dismiss();
-    nav.getParent<NavigationProp<RootStackParamList>>()?.navigate('Account', { openAvatarPicker: true });
+    const rootNav = nav.getParent<NavigationProp<RootStackParamList>>();
+    if (destination === 'leaderboard') rootNav?.navigate('Leaderboard');
+    else rootNav?.navigate('Account', { openAvatarPicker: true });
   }, [nav]);
 
   const gameModeButtonStyle = getButtonStyle(colors, isDarkMode, 'primary');
@@ -892,42 +901,14 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                       },
                     ]}
                   >
-                    <ScrollView
-                      horizontal
-                      pagingEnabled
-                      showsHorizontalScrollIndicator={false}
-                      snapToInterval={fittedLessonImageSize.width}
-                      decelerationRate="fast"
-                      directionalLockEnabled
-                      disableIntervalMomentum
-                      nestedScrollEnabled
-                      style={{ width: fittedLessonImageSize.width, height: fittedLessonImageSize.height }}
-                    >
-                      {mixedLessonImageCards.map((imageCard, imageIndex) => (
-                        <View
-                          key={`${imageCard.id}-${imageIndex}`}
-                          style={{
-                            width: fittedLessonImageSize.width,
-                            height: fittedLessonImageSize.height,
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                          }}
-                        >
-                          <ImageWithCredit
-                            source={{ uri: imageCard.imageUrl }}
-                            imageScale={lessonImageContentScale}
-                            onNaturalSize={imageIndex === 0 ? handleLessonImageNaturalSize : undefined}
-                            style={[
-                              {
-                                width: fittedLessonImageSize.width,
-                                height: fittedLessonImageSize.height,
-                              },
-                            ]}
-                            accessibilityLabel={imageCard.title ? `${imageCard.title} lesson image` : 'Lesson image'}
-                          />
-                        </View>
-                      ))}
-                    </ScrollView>
+                    <MixedImageCarousel
+                      cards={mixedLessonImageCards}
+                      width={fittedLessonImageSize.width}
+                      height={fittedLessonImageSize.height}
+                      imageScale={lessonImageContentScale}
+                      isDesktopWeb={isDesktopWebLayout}
+                      onFirstImageSize={handleLessonImageNaturalSize}
+                    />
                   </View>
                 ) : (
                   <ImageWithCredit

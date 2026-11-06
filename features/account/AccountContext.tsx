@@ -19,6 +19,7 @@ import {
   signInWithSupabase,
   updateSupabaseDisplayName,
   updateSupabaseXP,
+  clearCloudDailyXp,
   upsertCloudProgressItems,
   type CloudProgressItem,
 } from './accountStorage';
@@ -494,6 +495,7 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
 
       if (session) {
         await clearCloudProgressItems();
+        await clearCloudDailyXp();
         const resetSession = await updateSupabaseXP(session, 0);
         await upsertCloudProgressItems(await getAccountPreferencesCloudItems(session.user.id));
         setSession(resetSession);

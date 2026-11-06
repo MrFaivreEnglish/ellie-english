@@ -41,6 +41,11 @@ export const isFillExercise = (exercise: Exercise) => {
   return exercise.type === 'fill' || (typeof exercise.answer === 'string' && exercise.question.includes('___'));
 };
 
+// What Quiz asks: everything that is not made for another mode. A multiple-choice question with a gap is both a quiz
+// question and a fill exercise.
+export const isQuizExercise = (exercise: Exercise) =>
+  exercise.type !== 'fill' && exercise.type !== 'reorder' && exercise.type !== 'translate';
+
 export const isReorderExercise = (exercise: Exercise) => {
   return exercise.type === 'reorder' && Array.isArray(exercise.words) && typeof exercise.answer === 'string';
 };
@@ -119,7 +124,7 @@ export const getQuestionsForMode = (exs: Exercise[], mode: ExerciseMode, count =
     ? exs.filter(isFillExercise).map(ex => ({ ...ex, type: 'fill' as const, options: undefined }))
     : mode === 'reorder'
       ? exs.filter(isReorderExercise).map(ex => ({ ...ex, options: undefined }))
-      : exs.filter(ex => ex.type !== 'fill' && ex.type !== 'reorder' && ex.type !== 'translate');
+      : exs.filter(isQuizExercise);
 
   return getRandomizedQuestions(filtered, count);
 };

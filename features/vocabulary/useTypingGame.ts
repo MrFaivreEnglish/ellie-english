@@ -606,7 +606,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
 
     // The session banks as a single award, so the day's soft cap applies to the whole
     // total at once — resolve it here so the end screen shows what claiming really gives.
-    const granted = persist ? await grantXP(total) : await previewGrantXP(total);
+    const granted = persist ? await grantXP(total, 'vocabulary') : await previewGrantXP(total);
 
     setResolvedSessionXp(granted);
     return granted;

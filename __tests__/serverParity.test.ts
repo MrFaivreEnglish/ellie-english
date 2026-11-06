@@ -10,7 +10,7 @@ import { EDIT_LIMITS, parseChapterEdits, parseLessonEdits } from '../features/le
 const loadServerRules = () => {
   const ts = require('typescript');
   const source = fs.readFileSync(path.join(__dirname, '../supabase/functions/class-packs/index.ts'), 'utf8').replace(/\r\n/g, '\n');
-  const start = source.indexOf("// ---- The owner's edits to what is built into the app");
+  const start = source.indexOf('const EDIT_LIMITS');
   const end = source.indexOf('Deno.serve(');
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
@@ -63,6 +63,11 @@ describe('the server and the app read the owner’s edits the same way', () => {
       },
       grammar: { '1': { title: 'Present simple, fixed', imageUrl: 'https://x/g.webp', flashcards: [1] }, '2': { hidden: true }, '3': {} },
     },
+    // Lessons kept for the original Ellie: only a true flag counts, alone or with other changes.
+    {
+      vocabulary: { '40': { ownerOnly: true }, '41': { ownerOnly: 'yes' }, '42': { ownerOnly: true, hidden: true, title: 'X' }, '43': { ownerOnly: false } },
+      grammar: { '1': { ownerOnly: true }, '2': { ownerOnly: 1 } },
+    },
     { vocabulary: 'nope', grammar: [] },
     null,
   ];
@@ -107,6 +112,37 @@ describe('the server and the app read a grammar lesson the same way', () => {
         { prompt: '', answer: 'x' },
       ],
     },
+    // Reorder sentences written as blocks: the answer is always the blocks in order, and one block is not a sentence.
+    {
+      id: 'gram-order',
+      title: 'Building a sentence',
+      reorderExercises: [
+        { words: ['Birds', 'fly.'] },
+        { words: [' We ', 'play', '', 'football', 'in the park', 'on Tuesdays.'], answer: 'ignored', question: 'ignored' },
+        { words: ['Only one'] },
+        { words: 'not a list' },
+        { words: Array.from({ length: 45 }, (_, i) => `w${i}`) },
+        null,
+      ],
+    },
+    { id: 'gram-order-only', title: 'No title card, nothing else', reorderExercises: [{ words: ['x'] }] },
+    // A genitive written as its own block belongs to the word before it.
+    { id: 'gram-genitive', title: 'Genitive', reorderExercises: [{ words: ['Anna', "'s", 'pen', 'is black.'] }, { words: ['The', "'s", 'x'] }, { words: ['It', 'is', "Anna's."] }] },
+    // Table rows made of several parts, side by side; a row with one part is just that text.
+    {
+      id: 'gram-pairs',
+      title: 'Pairs',
+      hideFill: true,
+      cards: [
+        {
+          columns: [
+            { label: 'Like', accent: 'teal', rows: [['Like', 'Do'], ['**Likes**', '', '**Does**'], ['Alone'], [''], [], 'Plain', ['a', 'b', 'c', 'd', 'e', 'f']] },
+            { label: 'Nothing', rows: [[], ['']] },
+          ],
+        },
+      ],
+    },
+    { id: 'gram-not-hidden', title: 'Not hidden', hideFill: 'yes', exercises: [{ question: 'She ___ swim.', answer: 'can' }] },
     { id: 'gram-2', title: 'Only a picture', imageUrl: 'http://not-https', level: 'nonsense' },
     { id: '', title: 'No id', cards: [{ paragraph: 'x' }] },
     null,

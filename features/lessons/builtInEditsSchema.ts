@@ -35,10 +35,14 @@ export type VocabularyEdit = {
   difficulty?: number;
   // Replaces the words (with their group names). The pictures of a group are kept.
   flashcards?: Word[];
+  // Kept for the original Ellie: teachers cannot choose this lesson and a class never shows it.
+  ownerOnly?: boolean;
 };
 
 export type GrammarEdit = {
   hidden?: boolean;
+  // Kept for the original Ellie: a class never shows this lesson.
+  ownerOnly?: boolean;
   title?: string;
   description?: string;
   imageUrl?: string;
@@ -124,6 +128,7 @@ export const parseLessonEdits = (raw: any): Pick<BuiltInEdits, 'vocabulary' | 'g
   entriesOf(raw?.vocabulary).forEach(([id, value]) => {
     const edit: VocabularyEdit = {};
     if (value?.hidden === true) edit.hidden = true;
+    if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = text(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;
     const description = text(value?.description, EDIT_LIMITS.description);
@@ -141,6 +146,7 @@ export const parseLessonEdits = (raw: any): Pick<BuiltInEdits, 'vocabulary' | 'g
   entriesOf(raw?.grammar).forEach(([id, value]) => {
     const edit: GrammarEdit = {};
     if (value?.hidden === true) edit.hidden = true;
+    if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = text(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;
     const description = text(value?.description, EDIT_LIMITS.description);

@@ -1,25 +1,21 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-// Teacher-side API for class packs: list my packs, create one, publish one.
-// Students never call this; they read packs through the get_class_pack RPC.
-
 const PACKS_TABLE = 'class_packs';
 const TEACHERS_TABLE = 'class_pack_teachers';
 const ADMIN_TABLE = 'admin_content_publishers';
 const DAILY_TABLE = 'class_pack_daily';
 const ORIGINAL_DAILY_TABLE = 'original_daily';
-// The original Ellie's content (the row every install without a teacher code reads).
 const LIVE_TABLE = 'published_admin_content';
 const MAX_LIVE_ITEMS = 1000;
 const PROFILES_TABLE = 'student_profiles';
 const STATS_DAYS = 14;
+const HISTORY_DAYS = 800;
 const MAX_PACKS_PER_TEACHER = 5;
 const MAX_LIBRARY_IDS = 500;
 const MAX_CUSTOM_LESSONS = 200;
 const MAX_CHAPTERS = 300;
 const MAX_HIDDEN_TOPICS = 100;
 const MAX_HIDDEN_GRAMMAR_LESSONS = 400;
-// No 0/O/1/I so a code read off a board cannot be mistyped.
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const CODE_DIGITS = '23456789';
 
@@ -38,7 +34,6 @@ const jsonResponse = (body: Record<string, unknown>, status = 200) =>
 const asTrimmedString = (value: unknown, fallback = '') =>
   typeof value === 'string' ? value.trim() : fallback;
 
-// Pictures must be https links (teachers upload them to Ellie's storage; nothing else is expected).
 const asHttpsUrl = (value: unknown) => {
   const url = asTrimmedString(value);
   return /^https:\/\/\S+$/i.test(url) && url.length <= 500 ? url : '';
@@ -85,7 +80,6 @@ const normalizeVocabLesson = (raw: any, now: string, defaultCategory = 'Class le
   };
 };
 
-// A chapter links up to MAX_APP_LINKS lessons from the app: vocabulary and grammar, no repeats.
 const MAX_APP_LINKS = 12;
 const normalizeAppLinks = (raw: unknown) => {
   if (!Array.isArray(raw)) return [];
@@ -105,8 +99,6 @@ const normalizeAppLinks = (raw: unknown) => {
 const normalizeAppLink = (raw: unknown, allowGrammar = false) => {
   if (!raw || typeof raw !== 'object') return null;
   const value = raw as { target?: unknown; lessonTitle?: unknown; lessonId?: unknown };
-  // Teachers link a chapter to a vocabulary lesson (library or their own). The owner's original
-  // Ellie also links grammar lessons.
   const target = value.target === 'vocabulary' || (allowGrammar && value.target === 'grammar') ? value.target : null;
   if (!target) return null;
   const lessonTitle = asTrimmedString(value.lessonTitle);
@@ -115,7 +107,6 @@ const normalizeAppLink = (raw: unknown, allowGrammar = false) => {
   return { target, lessonTitle, ...(lessonId ? { lessonId } : {}) };
 };
 
-// A short symbol (usually an emoji) and a hex colour for a level; anything else falls back.
 const asIcon = (value: unknown, fallback: string) => {
   const icon = asTrimmedString(value);
   return icon && icon.length <= 8 ? icon : fallback;
@@ -131,12 +122,10 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
   const title = asTrimmedString(raw?.title);
   const url = asTrimmedString(raw?.url);
   const appLinks = normalizeAppLinks(raw?.appLinks);
-  // The first version of Studio sent a single link; it is still understood.
   const legacyLink = normalizeAppLink(raw?.appLink, true);
   if (legacyLink && appLinks.length === 0) appLinks.push(legacyLink);
   if (!id || id.length > 64 || !categoryTitle || categoryTitle.length > 60 || !title || title.length > 120) return null;
   if (!url && appLinks.length === 0) return null;
-  // Sheets open in the browser, so only web links are accepted.
   if (url && !/^https?:\/\//i.test(url)) return null;
 
   return {
@@ -147,9 +136,7 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
     title,
     url,
     ...(appLinks.length ? { appLinks } : {}),
-    // Apps from before several links existed only read one link, and only when there is no web page.
     ...(!url && appLinks.length ? { appLink: appLinks[0] } : {}),
-    // 1, 2, 3... inside its level: the order the teacher chose.
     position: Number.isInteger(Number(raw?.position)) ? Math.min(Math.max(Number(raw.position), 0), 999) : 0,
     isCustom: true,
     createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
@@ -157,14 +144,11 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
   };
 };
 
-// Same rule the app uses when it turns a username into its hidden email.
 const normalizeUsername = (value: string) =>
   value.trim().toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9._-]/g, '');
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
-// The student app lists custom lessons newest-updated first and then reverses them, so lesson i
-// of n gets an updatedAt (n-1-i) seconds in the past: the order in the list is the order students see.
 const stampLessonOrder = (lessons: any[], now: string) => {
   const publishTime = Date.parse(now);
   lessons.forEach((lesson, index) => {
@@ -172,20 +156,20 @@ const stampLessonOrder = (lessons: any[], now: string) => {
   });
 };
 
-// The last STATS_DAYS days (UTC), oldest first, with zeros for days nobody opened Ellie.
-const buildDailySeries = (rows: Array<{ day: string; opens: number }>) => {
-  const byDay = new Map(rows.map((row) => [row.day, Number(row.opens) || 0]));
-  const series: Array<{ day: string; opens: number }> = [];
+const buildDailySeries = (rows: Array<{ day: string; opens: number; account_opens?: number }>, withAccounts = false) => {
+  const byDay = new Map(rows.map((row) => [row.day, row]));
+  const series: Array<{ day: string; opens: number; accounts?: number }> = [];
   for (let offset = STATS_DAYS - 1; offset >= 0; offset -= 1) {
     const day = isoDay(new Date(Date.now() - offset * 86400000));
-    series.push({ day, opens: byDay.get(day) ?? 0 });
+    const row = byDay.get(day);
+    const opens = Number(row?.opens) || 0;
+    series.push(
+      withAccounts ? { day, opens, accounts: Math.min(opens, Number(row?.account_opens) || 0) } : { day, opens }
+    );
   }
   return series;
 };
 
-// ---- The owner's edits to what is built into the app, and grammar lessons written in Studio -------
-// These mirror features/lessons/builtInEditsSchema.ts and features/grammar/customGrammar.ts in the app.
-// Keep the limits and rules in step; __tests__/studioFeatures.test.ts checks the shared numbers.
 const EDIT_LIMITS = { entries: 600, id: 160, title: 120, description: 300, url: 500, appLinks: 12, words: 2000, group: 60 };
 
 const limitText = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
@@ -255,6 +239,7 @@ const parseLessonEdits = (raw: any) => {
   editEntries(raw?.vocabulary).forEach(([id, value]) => {
     const edit: Record<string, unknown> = {};
     if (value?.hidden === true) edit.hidden = true;
+    if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = limitText(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;
     const description = limitText(value?.description, EDIT_LIMITS.description);
@@ -272,6 +257,7 @@ const parseLessonEdits = (raw: any) => {
   editEntries(raw?.grammar).forEach(([id, value]) => {
     const edit: Record<string, unknown> = {};
     if (value?.hidden === true) edit.hidden = true;
+    if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = limitText(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;
     const description = limitText(value?.description, EDIT_LIMITS.description);
@@ -284,9 +270,8 @@ const parseLessonEdits = (raw: any) => {
   return { vocabulary, grammar };
 };
 
-// Grammar lessons: the three levels, in the app's display order.
 const GRAMMAR_LEVELS = ['🌱 Essentials', '🌿 Developing', '🌳 Growing strong'];
-const GRAMMAR_LIMITS = { title: 120, description: 300, topic: 60, url: 500, cards: 20, text: 600, columns: 4, rows: 20, examples: 20, exercises: 80, options: 8, words: 40, lessons: 200 };
+const GRAMMAR_LIMITS = { title: 120, description: 300, topic: 60, url: 500, cards: 20, text: 600, columns: 4, rows: 20, cells: 4, examples: 20, exercises: 80, options: 8, words: 40, lessons: 200 };
 const GRAMMAR_ACCENTS = ['blue', 'coral', 'amber', 'teal', 'green'];
 const NOUN_PHRASE_STARTERS = new Set(['a', 'an', 'the', 'my', 'your', 'his', 'her', 'our', 'their', 'this', 'that', 'these', 'those']);
 
@@ -362,6 +347,27 @@ const normalizeGrammarTranslate = (value: any) => {
   };
 };
 
+// A table row is one line of text, or a few parts shown side by side (["Like", "Do"]).
+const normalizeGrammarRow = (raw: unknown): string | string[] => {
+  if (!Array.isArray(raw)) return limitText(raw, GRAMMAR_LIMITS.text);
+  const cells = raw.map((cell) => limitText(cell, GRAMMAR_LIMITS.text)).filter(Boolean).slice(0, GRAMMAR_LIMITS.cells);
+  return cells.length > 1 ? cells : cells[0] ?? '';
+};
+
+const GRAMMAR_REORDER_QUESTION = 'Put the words in order.';
+
+// The blocks written out as the sentence they make: a block like 's belongs to the one before it.
+const joinReorderWords = (words: string[]) => words.join(' ').replace(/ +('s)(?=[\s.,!?;:]|$)/gi, '$1');
+
+const normalizeGrammarReorder = (value: any) => {
+  const words = (Array.isArray(value?.words) ? value.words : [])
+    .map((word: unknown) => limitText(word, 80))
+    .filter(Boolean)
+    .slice(0, GRAMMAR_LIMITS.words);
+  if (words.length < 2) return null;
+  return { type: 'reorder', question: GRAMMAR_REORDER_QUESTION, words, answer: joinReorderWords(words) };
+};
+
 const normalizeGrammarCard = (value: any) => {
   if (!value || typeof value !== 'object') return null;
   const accent = (raw: unknown) => (GRAMMAR_ACCENTS.includes(raw as string) ? raw : 'blue');
@@ -378,9 +384,9 @@ const normalizeGrammarCard = (value: any) => {
     .map((column: any) => ({
       label: limitText(column?.label, GRAMMAR_LIMITS.text),
       accent: accent(column?.accent),
-      rows: (Array.isArray(column?.rows) ? column.rows : []).map((row: unknown) => limitText(row, GRAMMAR_LIMITS.text)).filter(Boolean).slice(0, GRAMMAR_LIMITS.rows),
+      rows: (Array.isArray(column?.rows) ? column.rows : []).map(normalizeGrammarRow).filter((row: string | string[]) => row.length > 0).slice(0, GRAMMAR_LIMITS.rows),
     }))
-    .filter((column: { rows: string[] }) => column.rows.length > 0);
+    .filter((column: { rows: unknown[] }) => column.rows.length > 0);
   if (columns.length) card.columns = columns;
 
   const examples = (Array.isArray(value.examples) ? value.examples : [])
@@ -417,7 +423,11 @@ const normalizeGrammarLesson = (raw: any, now: string) => {
     .slice(0, GRAMMAR_LIMITS.exercises)
     .map(normalizeGrammarTranslate)
     .filter(Boolean);
-  if (!cards.length && !exercises.length && !translateExercises.length) return null;
+  const reorderExercises = (Array.isArray(raw?.reorderExercises) ? raw.reorderExercises : [])
+    .slice(0, GRAMMAR_LIMITS.exercises)
+    .map(normalizeGrammarReorder)
+    .filter(Boolean);
+  if (!cards.length && !exercises.length && !translateExercises.length && !reorderExercises.length) return null;
 
   return {
     id,
@@ -429,7 +439,9 @@ const normalizeGrammarLesson = (raw: any, now: string) => {
     reorder: raw?.reorder === true,
     cards,
     exercises,
+    reorderExercises,
     translateExercises,
+    ...(raw?.hideFill === true ? { hideFill: true } : {}),
     isCustom: true,
     createdAt: typeof raw?.createdAt === 'string' && !Number.isNaN(Date.parse(raw.createdAt)) ? raw.createdAt : now,
     updatedAt: now,
@@ -469,8 +481,6 @@ Deno.serve(async (request) => {
   ]);
   let teacher: { user_id: string; suspended?: boolean } | null = teacherLookup.data;
   let teacherError = teacherLookup.error;
-  // The "suspended" column comes from a newer migration. If it has not been applied yet, nobody is
-  // paused and teachers still get in, instead of everyone being locked out.
   if (teacherError && (teacherError.code === '42703' || /suspended/i.test(teacherError.message ?? ''))) {
     const retry = await db.from(TEACHERS_TABLE).select('user_id').eq('user_id', userId).maybeSingle();
     teacher = retry.data;
@@ -478,7 +488,6 @@ Deno.serve(async (request) => {
   }
   if (teacherError) return jsonResponse({ error: 'Teacher access is not configured yet.' }, 500);
   const isAdmin = !!admin;
-  // A paused teacher is locked out; the owner (admin) is never paused.
   const isSuspended = !!teacher?.suspended && !isAdmin;
   const isTeacher = (!!teacher && !isSuspended) || isAdmin;
 
@@ -521,8 +530,6 @@ Deno.serve(async (request) => {
     return jsonResponse({ error: 'Send a JSON body.' }, 400);
   }
 
-  // Free during testing: any signed-in account can become a teacher once it accepts the rules.
-  // Set the function secret CLASS_PACKS_OPEN_SIGNUP to "false" to close sign-up without redeploying.
   if (body?.action === 'register') {
     if (isTeacher) return jsonResponse({ isTeacher: true });
     if (isSuspended) return jsonResponse({ error: 'Your access is paused. Contact the owner.' }, 403);
@@ -537,7 +544,6 @@ Deno.serve(async (request) => {
     return jsonResponse({ isTeacher: true });
   }
 
-  // ---- Owner-only actions: who builds an Ellie, and the controls over them ----
   if (typeof body?.action === 'string' && body.action.startsWith('admin-')) {
     if (!isAdmin) return jsonResponse({ error: 'Only the owner can do this.' }, 403);
 
@@ -547,15 +553,20 @@ Deno.serve(async (request) => {
       const ids = (rows ?? []).map((row: any) => row.user_id);
       if (ids.length === 0) return jsonResponse({ teachers: [] });
 
-      const since = isoDay(new Date(Date.now() - 6 * 86400000));
+      const since = isoDay(new Date(Date.now() - (STATS_DAYS - 1) * 86400000));
+      const weekStart = isoDay(new Date(Date.now() - 6 * 86400000));
       const [{ data: profiles }, { data: packs }, { data: daily }] = await Promise.all([
         db.from(PROFILES_TABLE).select('id,username').in('id', ids),
         db.from(PACKS_TABLE).select('code,name,owner_id,version,payload,published_at').in('owner_id', ids),
-        db.from(DAILY_TABLE).select('code,opens').gte('day', since),
+        db.from(DAILY_TABLE).select('code,day,opens').gte('day', since),
       ]);
       const usernames = new Map((profiles ?? []).map((profile: any) => [profile.id, profile.username ?? '']));
       const opensByCode = new Map<string, number>();
-      (daily ?? []).forEach((row: any) => opensByCode.set(row.code, (opensByCode.get(row.code) ?? 0) + (Number(row.opens) || 0)));
+      const daysByCode = new Map<string, Array<{ day: string; opens: number }>>();
+      (daily ?? []).forEach((row: any) => {
+        if (row.day >= weekStart) opensByCode.set(row.code, (opensByCode.get(row.code) ?? 0) + (Number(row.opens) || 0));
+        daysByCode.set(row.code, [...(daysByCode.get(row.code) ?? []), row]);
+      });
       const packByOwner = new Map((packs ?? []).map((pack: any) => [pack.owner_id, pack]));
 
       return jsonResponse({
@@ -569,6 +580,7 @@ Deno.serve(async (request) => {
             createdAt: row.created_at,
             isYou: row.user_id === userId,
             opens7d: pack ? opensByCode.get(pack.code) ?? 0 : 0,
+            stats: buildDailySeries(pack ? daysByCode.get(pack.code) ?? [] : []),
             pack: pack
               ? {
                   code: pack.code,
@@ -585,23 +597,50 @@ Deno.serve(async (request) => {
       });
     }
 
-    // ---- The original Ellie: the content every install without a teacher code reads ----
     if (body.action === 'admin-live-get') {
       const { data: live, error: liveError } = await db.from(LIVE_TABLE).select('version,payload,published_at').eq('id', 'live').maybeSingle();
       if (liveError) return jsonResponse({ error: 'Could not load the original Ellie.' }, 500);
       const payload: any = live?.payload ?? {};
-      // Openings of the original Ellie. If the table does not exist yet (migration not run), no numbers.
       const since = isoDay(new Date(Date.now() - (STATS_DAYS - 1) * 86400000));
-      const { data: daily } = await db.from(ORIGINAL_DAILY_TABLE).select('day,opens').gte('day', since);
+      let { data: daily, error: dailyError } = await db.from(ORIGINAL_DAILY_TABLE).select('day,opens,account_opens').gte('day', since);
+      if (dailyError) {
+        ({ data: daily } = await db.from(ORIGINAL_DAILY_TABLE).select('day,opens').gte('day', since));
+      }
       return jsonResponse({
         version: Number(live?.version ?? 0),
         publishedAt: live?.published_at ?? '',
-        stats: buildDailySeries(daily ?? []),
+        stats: buildDailySeries(daily ?? [], !dailyError),
         customVocabularyLessons: Array.isArray(payload.customVocabularyLessons) ? payload.customVocabularyLessons : [],
         customChapters: Array.isArray(payload.customChapters) ? payload.customChapters : [],
         customGrammarLessons: Array.isArray(payload.customGrammarLessons) ? payload.customGrammarLessons : [],
         chapterEdits: parseChapterEdits(payload.chapterEdits),
         lessonEdits: parseLessonEdits(payload.lessonEdits),
+      });
+    }
+
+    // Every day on record for the original Ellie, newest first, to look back further than the last 14 days.
+    if (body.action === 'admin-original-history') {
+      let { data: rows, error: rowsError } = await db
+        .from(ORIGINAL_DAILY_TABLE)
+        .select('day,opens,account_opens')
+        .order('day', { ascending: false })
+        .limit(HISTORY_DAYS);
+      const withAccounts = !rowsError;
+      if (rowsError) {
+        ({ data: rows, error: rowsError } = await db
+          .from(ORIGINAL_DAILY_TABLE)
+          .select('day,opens')
+          .order('day', { ascending: false })
+          .limit(HISTORY_DAYS));
+      }
+      if (rowsError) return jsonResponse({ error: 'Could not load the history.' }, 500);
+      return jsonResponse({
+        days: (rows ?? []).map((row: any) => {
+          const opens = Number(row.opens) || 0;
+          return withAccounts
+            ? { day: String(row.day), opens, accounts: Math.min(opens, Number(row.account_opens) || 0) }
+            : { day: String(row.day), opens };
+        }),
       });
     }
 
@@ -630,8 +669,6 @@ Deno.serve(async (request) => {
         return jsonResponse({ error: 'Some chapters are incomplete. Each needs a level, a title and a web link or a lesson.' }, 400);
       }
 
-      // Lessons and chapters always change. Edits and grammar lessons change when they are sent. Anything else in the
-      // row (link overrides made elsewhere...) stays as it is.
       const existing: any = current?.payload ?? {};
       const rawGrammar = Array.isArray(body?.customGrammarLessons) ? body.customGrammarLessons : null;
       if (rawGrammar && rawGrammar.length > GRAMMAR_LIMITS.lessons) return jsonResponse({ error: 'Too many grammar lessons.' }, 400);
@@ -681,6 +718,12 @@ Deno.serve(async (request) => {
       return jsonResponse({ ok: true, username: profile.username ?? username });
     }
 
+    // Only these two act on another teacher. Anything else is an action this version does not know, and must not
+    // be answered with a complaint about the teacher.
+    if (body.action !== 'admin-set-suspended' && body.action !== 'admin-delete-teacher') {
+      return jsonResponse({ error: 'Unknown action.' }, 400);
+    }
+
     const targetId = asTrimmedString(body?.userId);
     if (!/^[0-9a-f-]{36}$/i.test(targetId)) return jsonResponse({ error: 'Unknown teacher.' }, 400);
     if (targetId === userId) return jsonResponse({ error: 'You cannot do this to your own account.' }, 400);
@@ -693,7 +736,6 @@ Deno.serve(async (request) => {
     }
 
     if (body.action === 'admin-delete-teacher') {
-      // Their Ellie goes with them (usage numbers are deleted along with it); the account itself stays.
       const { error: packsError } = await db.from(PACKS_TABLE).delete().eq('owner_id', targetId);
       if (packsError) return jsonResponse({ error: 'Could not delete the teacher.' }, 500);
       const { error } = await db.from(TEACHERS_TABLE).delete().eq('user_id', targetId);
@@ -732,7 +774,6 @@ Deno.serve(async (request) => {
           payload: created.payload,
         });
       }
-      // 23505 = the random code already exists; try another. Anything else is a real failure.
       if (error && error.code !== '23505') return jsonResponse({ error: 'Could not create the class.' }, 500);
     }
     return jsonResponse({ error: 'Could not find a free class code. Try again.' }, 500);
@@ -750,7 +791,6 @@ Deno.serve(async (request) => {
       .eq('code', code)
       .maybeSingle();
     if (packError) return jsonResponse({ error: 'Could not load the class.' }, 500);
-    // Same answer for "missing" and "someone else's" so codes cannot be probed.
     if (!pack || pack.owner_id !== userId) return jsonResponse({ error: 'Class not found.' }, 404);
 
     const rawIds = Array.isArray(body?.libraryVocabIds) ? body.libraryVocabIds : [];
@@ -788,8 +828,6 @@ Deno.serve(async (request) => {
       .filter((topic) => (topic as string).length <= 80);
     const hiddenGrammarLessons = [...new Set(rawHiddenLessons.map((id: unknown) => asTrimmedString(id)).filter(Boolean))]
       .filter((id) => (id as string).length <= 64);
-    // The badge on the pictures of the teacher's own lessons: their chosen name (or their Ellie's name),
-    // or none at all. It is stamped onto each lesson so the app needs no extra lookup.
     const showCredit = body?.showCredit !== false;
     const creditName = asTrimmedString(body?.creditName).slice(0, 60);
     const effectiveCredit = showCredit ? creditName || name : '';

@@ -1,0 +1,118 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { upsertDailyXpIfSignedIn } from '../account/accountStorage';
+import { emptySourceTotals, type SourceTotals, type XpSourceId } from '../leaderboard/leaderboardLogic';
+import { getCurrentWeekKeys, toDateKey } from './dailyGoal';
+
+// How much XP was earned on each day, and from where. The weekly leaderboard is built from this
+// (the days are copied to Supabase), and the "+40 XP · Grammar" chip reads the per-source split.
+// Only recent days are kept: the board looks at the current week and the server accepts about a
+// week back.
+
+export const DAILY_XP_KEY = '@ellie_daily_xp_v1';
+const MAX_TRACKED_DAYS = 14;
+// The server refuses a day more than seven days before today (Paris time), and refuses the
+// whole batch if one day is too old, so stay one day inside that: today and the six before it.
+const CLOUD_WINDOW_DAYS = 7;
+
+export type DailyXpRecord = SourceTotals & { total: number };
+export type DailyXpLog = Record<string, DailyXpRecord>;
+
+const SOURCE_IDS: XpSourceId[] = ['grammar', 'vocabulary', 'bonus', 'other'];
+
+const toCount = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0;
+
+export const getDailyXpLog = async (): Promise<DailyXpLog> => {
+  try {
+    const raw = await AsyncStorage.getItem(DAILY_XP_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+
+    const log: DailyXpLog = {};
+    Object.entries(parsed as Record<string, any>).forEach(([day, value]) => {
+      if (!value || typeof value !== 'object') return;
+      const record: DailyXpRecord = { ...emptySourceTotals(), total: toCount(value.total) };
+      SOURCE_IDS.forEach((id) => {
+        record[id] = toCount(value[id]);
+      });
+      if (record.total > 0) log[day] = record;
+    });
+    return log;
+  } catch {
+    return {};
+  }
+};
+
+let writeQueue: Promise<void> = Promise.resolve();
+
+const writeDailyXp = async (amount: number, source: XpSourceId, now: Date) => {
+  try {
+    const log = await getDailyXpLog();
+    const today = toDateKey(now);
+    const record = log[today] ?? { ...emptySourceTotals(), total: 0 };
+    const kept = Object.entries({
+      ...log,
+      [today]: { ...record, total: record.total + amount, [source]: record[source] + amount },
+    })
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-MAX_TRACKED_DAYS);
+    await AsyncStorage.setItem(DAILY_XP_KEY, JSON.stringify(Object.fromEntries(kept)));
+  } catch {}
+};
+
+// Called from addXP, the one place all earned XP goes through. Calls are queued because each is a
+// read-modify-write and a finished game can bank XP twice in quick succession.
+export const recordDailyXp = (amount: number, source: XpSourceId = 'other', now = new Date()): Promise<void> => {
+  const whole = Math.floor(amount);
+  if (!Number.isFinite(whole) || whole <= 0) return writeQueue;
+
+  writeQueue = writeQueue.then(() => writeDailyXp(whole, source, now), () => writeDailyXp(whole, source, now));
+  return writeQueue;
+};
+
+export type WeekXp = { weekStart: string; xp: number; sources: SourceTotals };
+
+export const getWeekXp = async (now = new Date()): Promise<WeekXp> => {
+  const { keys } = getCurrentWeekKeys(now);
+  const log = await getDailyXpLog();
+  const sources = emptySourceTotals();
+  let xp = 0;
+
+  keys.forEach((key) => {
+    const record = log[key];
+    if (!record) return;
+    xp += record.total;
+    SOURCE_IDS.forEach((id) => {
+      sources[id] += record[id];
+    });
+  });
+
+  return { weekStart: keys[0], xp, sources };
+};
+
+export const getRecentDailyXp = async (now = new Date()): Promise<Array<{ day: string; xp: number }>> => {
+  const log = await getDailyXpLog();
+  const oldest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (CLOUD_WINDOW_DAYS - 1));
+  const oldestKey = toDateKey(oldest);
+
+  return Object.entries(log)
+    .filter(([day]) => day >= oldestKey)
+    .map(([day, record]) => ({ day, xp: record.total }));
+};
+
+// Copies the recent days to Supabase. Safe to call as often as you like (a day's total is simply
+// written again) and silent when nobody is signed in or the network is down: the next call, or
+// opening the leaderboard, catches up.
+export const syncDailyXpToCloud = async () => {
+  try {
+    const days = await getRecentDailyXp();
+    if (days.length === 0) return;
+    await upsertDailyXpIfSignedIn(days);
+  } catch {}
+};
+
+export const clearDailyXpLog = async () => {
+  try {
+    await AsyncStorage.removeItem(DAILY_XP_KEY);
+  } catch {}
+};

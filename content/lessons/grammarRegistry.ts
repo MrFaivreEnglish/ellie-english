@@ -53,6 +53,8 @@ type LessonModeConfig = {
   quiz?: boolean;
   fill: boolean;
   reorder: boolean;
+  // Reorder exercises are made from the translate answers too. A lesson that writes its own can turn this off.
+  reorderFromTranslate?: boolean;
   translate: boolean;
 };
 
@@ -111,6 +113,9 @@ const applyTranslateLessonOverrides = (lesson: any, exercise: any) => {
   const normalizedExercise = lesson.id === '40' || !Array.isArray(exercise.wordBank)
     ? exercise
     : { ...exercise, wordBank: groupNounPhraseTokens(exercise.wordBank) };
+
+  // A lesson written in Studio says what its exercises offer; the extra words below belong to the built-in ones.
+  if (lesson.isCustom) return normalizedExercise;
 
   switch (lesson.id) {
     case '34':
@@ -220,7 +225,7 @@ const buildLessonExercises = (lesson: any, modeConfig: LessonModeConfig) => {
     ? (lesson.translateExercises ?? []).map((exercise: any) => applyTranslateLessonOverrides(lesson, exercise))
     : [];
 
-  const reorderExercises = modeConfig.reorder
+  const reorderExercises = modeConfig.reorder && modeConfig.reorderFromTranslate !== false
     ? (lesson.translateExercises ?? [])
         .map((exercise: any) => buildReorderExerciseFromTranslateAnswer(lesson, exercise))
         .filter(Boolean)
@@ -604,7 +609,7 @@ export const GRAMMAR_LEVELS: string[] = rawGrammarCategories.map((level) => leve
 // the id table above, and then it is prepared exactly like a built-in lesson.
 export const prepareCustomGrammarLesson = (
   lesson: any,
-  modes: { fill: boolean; reorder: boolean; translate: boolean }
+  modes: { quiz?: boolean; fill: boolean; reorder: boolean; reorderFromTranslate?: boolean; translate: boolean }
 ) => {
   const modeConfig: LessonModeConfig = { quiz: true, ...modes };
 

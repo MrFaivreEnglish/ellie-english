@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ActivityIndicator, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Text from '../shared/ThemedText';
+import Text from './StudioFontText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
-import { useTheme } from '../settings/ThemeContext';
+import { useTheme } from './studioTokens';
 import { studentAppUrl } from '../../lib/config';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { emptyBuiltInEdits } from '../lessons/builtInEditsSchema';
@@ -18,36 +18,33 @@ import {
   type LiveContent,
   type TeacherPack,
 } from './teacherPackApi';
-import { makeTeacherLink, sameContent, type PackDraft } from './teacherPackLogic';
+import { makeTeacherLink, sameContent, summariseChanges, type PackDraft } from './teacherPackLogic';
 import { clearDraftSnapshot, loadDraftSnapshot, preflightWarnings, saveDraftSnapshot, type PreflightWarning } from './studioSafety';
 import { useStudioText, type StudioKey } from './studioText';
 import { styles } from './studioStyles';
-import {
-  Banner,
-  LanguageSwitch,
-  LIBRARY_LESSON_COUNT,
-  PhonePreview,
-  ThemeToggle,
-  WorkspaceSwitch,
-  describeWarning,
-  type Workspace,
-} from './StudioParts';
-import {
-  ChaptersEditor,
-  GrammarTopics,
-  HomeSection,
-  LibraryPicker,
-  OriginalHome,
-  OwnLessons,
-  type Section,
-} from './StudioSections';
+import { Banner, PhonePreview, StudioTour, describeChanges, describeWarning } from './StudioParts';
+import { KeptForOwnerProvider, keptForOwner } from './studioOwnerOnly';
+import { getOwnerOnlyLessons, type OwnerOnlyLessons } from './ownerOnlyStorage';
+import { teacherLibraryCategories } from './packLibrary';
+import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
+import { GrammarTopics, LibraryPicker, type Section } from './StudioSections';
+import { TeacherHome } from './StudioTeacherHome';
+import { FirstSetup, type FirstSetupValues } from './StudioFirstSetup';
+import { OverviewPage } from './StudioOverview';
 import { AdminTeachers } from './StudioAdmin';
-import { BuiltInChapters, BuiltInLessons } from './StudioBuiltIn';
-import { OwnerGrammar } from './StudioGrammarEditor';
+import { StudioGlobalSearch } from './StudioGlobalSearch';
+import { AccountMenu, LanguageSegmented, Logo, PublishBar, Sidebar, ThemeButton, type NavItem } from './StudioShell';
+import type { EditorHandle } from './studioEditor';
+import { buildSearchItems, type SearchItem } from './searchLogic';
+import { GrammarPage } from './StudioGrammar';
+import { VocabularyPage } from './StudioVocabulary';
+import { ChaptersPage } from './StudioChapters';
 
 type Draft = PackDraft;
+type Workspace = 'original' | 'teacher';
 
-const WIDE_BREAKPOINT = 960;
+const WIDE_BREAKPOINT = 900;
+const PHONE_BREAKPOINT = 600;
 const RULE_KEYS: StudioKey[] = ['rule1', 'rule2', 'rule3', 'rule4', 'rule5'];
 // The original Ellie's drafts are saved under this key instead of a teacher code.
 const LIVE_DRAFT_KEY = 'LIVE';
@@ -93,7 +90,17 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const { colors } = useTheme();
   const { t } = useStudioText();
   const isWide = width >= WIDE_BREAKPOINT;
+  const isPhone = width < PHONE_BREAKPOINT;
 
+  const [showPreview, setShowPreview] = useState(false);
+  // The editor that is open (a lesson, a chapter...) and whether it holds a draft that is not saved yet.
+  const [editor, setEditor] = useState<EditorHandle | null>(null);
+  // The lessons the owner keeps for the original Ellie: a teacher cannot pick them.
+  const [ownerMarked, setOwnerMarked] = useState<OwnerOnlyLessons | null>(null);
+  // Something was just deleted: what it held, so the teacher can take it back for a few seconds.
+  const [undo, setUndo] = useState<Partial<Draft> | null>(null);
+  // A field has the keyboard (phones only hide the publish bar then, so it never sits over what is typed).
+  const [isTyping, setIsTyping] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [notice, setNotice] = useState('');
   const [loadFailed, setLoadFailed] = useState(false);
@@ -118,14 +125,19 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
 
   const [review, setReview] = useState<PreflightWarning[] | null>(null);
   const [section, setSectionOnly] = useState<Section>('home');
-  // The owner's Vocabulary, Grammar and Chapters pages each have two tabs: what he wrote, and what is already in the app.
-  const [ownerTab, setOwnerTab] = useState<'yours' | 'app'>('yours');
+  // The "New ..." button was pressed: the page's editor opens its empty form, then clears this.
+  const [newRequest, setNewRequest] = useState(false);
+  // The owner pages' search box, which narrows every list on the page.
+  const [pageQuery, setPageQuery] = useState('');
+  // "Draft saved in this browser" once the autosave has run, and the message after a publish.
+  const [draftSaved, setDraftSaved] = useState(false);
+  const [success, setSuccess] = useState('');
   const setSection = (next: Section) => {
     setSectionOnly(next);
-    setOwnerTab('yours');
+    setNewRequest(false);
+    setPageQuery('');
   };
   const [isBusy, setIsBusy] = useState(false);
-  const [newName, setNewName] = useState('');
   const scrollRef = useRef<ScrollView>(null);
 
   const loadLive = useCallback(async () => {
@@ -153,6 +165,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     setNotice('');
     setLoadFailed(false);
     try {
+      void getOwnerOnlyLessons({ forceRefresh: true }).then(setOwnerMarked).catch(() => {});
       const space = await fetchTeacherSpace();
       setIsAdmin(space.isAdmin);
       setSuspended(space.suspended);
@@ -197,40 +210,72 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const liveDirty = !!liveDraft && !!liveSaved && !sameContent(liveDraft, liveSaved);
   const anyDirty = teacherDirty || liveDirty;
   const activeDirty = isOriginal ? liveDirty : teacherDirty;
+  const editorDirty = !!editor?.meta.dirty;
   const activeDraft = isOriginal ? liveDraft : draft;
+  const kept = useMemo(() => keptForOwner(ownerMarked), [ownerMarked]);
+  const searchableItems = useMemo(() => (activeDraft ? buildSearchItems(activeDraft, isOriginal, kept.vocabulary) : []), [activeDraft, isOriginal, kept.vocabulary]);
 
   // Closing the tab with unpublished changes asks first.
   useEffect(() => {
-    if (Platform.OS !== 'web' || !anyDirty || typeof window === 'undefined') return;
+    if (Platform.OS !== 'web' || !(anyDirty || editorDirty) || typeof window === 'undefined') return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = '';
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [anyDirty]);
+  }, [anyDirty, editorDirty]);
 
   // Unpublished changes are kept in this browser while the teacher works.
   useEffect(() => {
     if (!pack || !draft || !saved || restorable || sameContent(draft, saved)) return;
-    const timer = setTimeout(() => void saveDraftSnapshot(pack.code, pack.version, draft), 500);
+    const timer = setTimeout(() => void saveDraftSnapshot(pack.code, pack.version, draft).then(() => setDraftSaved(true)), 500);
     return () => clearTimeout(timer);
   }, [pack, draft, saved, restorable]);
 
   useEffect(() => {
     if (!live || !liveDraft || !liveSaved || liveRestorable || sameContent(liveDraft, liveSaved)) return;
-    const timer = setTimeout(() => void saveDraftSnapshot(LIVE_DRAFT_KEY, live.version, liveDraft), 500);
+    const timer = setTimeout(() => void saveDraftSnapshot(LIVE_DRAFT_KEY, live.version, liveDraft).then(() => setDraftSaved(true)), 500);
     return () => clearTimeout(timer);
   }, [live, liveDraft, liveSaved, liveRestorable]);
 
-  const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => setUndo(null), 10000);
+    return () => clearTimeout(timer);
+  }, [undo]);
 
-  const switchWorkspace = (next: Workspace) => {
-    setWorkspace(next);
-    setSection('home');
-    setReview(null);
-    setNotice('');
-  };
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isPhone || typeof document === 'undefined') return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const isField = (target: EventTarget | null) => target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(target.tagName);
+    const onFocusIn = (event: FocusEvent) => {
+      if (timer) clearTimeout(timer);
+      if (isField(event.target)) setIsTyping(true);
+    };
+    // Moving from one field to the next fires focusout then focusin: wait a tick so the bar does not flicker.
+    const onFocusOut = () => {
+      timer = setTimeout(() => setIsTyping(false), 50);
+    };
+    document.addEventListener('focusin', onFocusIn);
+    document.addEventListener('focusout', onFocusOut);
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener('focusin', onFocusIn);
+      document.removeEventListener('focusout', onFocusOut);
+    };
+  }, [isPhone]);
+
+  useEffect(() => {
+    if (!anyDirty) setDraftSaved(false);
+  }, [anyDirty]);
+
+  // A new change takes the "published" message away: it is no longer the whole truth.
+  useEffect(() => {
+    if (activeDirty) setSuccess('');
+  }, [activeDirty]);
+
+  const scrollToTop = () => scrollRef.current?.scrollTo({ y: 0, animated: true });
 
   const handleRegister = async () => {
     setIsBusy(true);
@@ -245,16 +290,23 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     }
   };
 
-  const handleCreate = async () => {
+  // The first Ellie: created with its name, then the welcome and the lessons from the set-up are kept as a draft,
+  // so the teacher checks them and publishes from the bar like any other change.
+  const handleCreate = async (values: FirstSetupValues) => {
     setIsBusy(true);
     setNotice('');
     try {
-      const created = await createTeacherPack(newName);
+      const created = await createTeacherPack(values.name);
       setPack(created);
-      setDraft(toDraft(created));
       setSaved(toDraft(created));
-      setNewName('');
-      setSection('library');
+      setDraft({
+        ...toDraft(created),
+        welcome: values.welcome.trim(),
+        showCredit: values.showCredit,
+        creditName: values.creditName.trim(),
+        libraryIds: values.libraryIds.filter((id) => !kept.vocabulary.has(id)),
+      });
+      setSection('home');
     } catch (error) {
       setNotice(`${t('couldNotSetup')}: ${error instanceof Error ? error.message : t('somethingWrong')}`);
     } finally {
@@ -262,16 +314,19 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     }
   };
 
-  const publishTeacher = async () => {
-    if (!pack || !draft) return;
+  const publishTeacher = async (next: Draft | null = draft) => {
+    if (!pack || !next) return;
     setIsBusy(true);
     setNotice('');
     setReview(null);
     try {
-      const result = await publishTeacherPack({ code: pack.code, ...draft });
-      setPack({ ...pack, ...draft, version: result.version, publishedAt: result.publishedAt });
-      setSaved({ ...draft });
+      // A lesson the owner keeps back is never published in a class, even if it was picked earlier.
+      const result = await publishTeacherPack({ code: pack.code, ...next, libraryIds: next.libraryIds.filter((id) => !kept.vocabulary.has(id)) });
+      setPack({ ...pack, ...next, version: result.version, publishedAt: result.publishedAt });
+      setSaved({ ...next });
       void clearDraftSnapshot(pack.code);
+      setSuccess(t('publishedTeacher'));
+      scrollToTop();
     } catch (error) {
       setNotice(`${t('couldNotPublish')}: ${error instanceof Error ? error.message : t('somethingWrong')}`);
       scrollToTop();
@@ -280,22 +335,24 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     }
   };
 
-  const publishOriginal = async () => {
-    if (!live || !liveDraft) return;
+  const publishOriginal = async (next: Draft | null = liveDraft) => {
+    if (!live || !next) return;
     setIsBusy(true);
     setNotice('');
     setReview(null);
     try {
       const result = await publishLiveContent({
         baseVersion: live.version,
-        lessons: liveDraft.lessons,
-        chapters: liveDraft.chapters,
-        grammarLessons: liveDraft.grammarLessons ?? [],
-        edits: liveDraft.builtInEdits ?? emptyBuiltInEdits(),
+        lessons: next.lessons,
+        chapters: next.chapters,
+        grammarLessons: next.grammarLessons ?? [],
+        edits: next.builtInEdits ?? emptyBuiltInEdits(),
       });
       setLive({ version: result.version, publishedAt: result.publishedAt });
-      setLiveSaved({ ...liveDraft });
+      setLiveSaved({ ...next });
       void clearDraftSnapshot(LIVE_DRAFT_KEY);
+      setSuccess(t('publishedOriginal'));
+      scrollToTop();
     } catch (error) {
       setNotice(`${t('couldNotPublish')}: ${error instanceof Error ? error.message : t('somethingWrong')}`);
       scrollToTop();
@@ -305,72 +362,106 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   };
 
   // Publishing the original Ellie reaches every student at once, so it is confirmed.
-  const confirmOriginal = () => confirmDestructive(t('liveConfirmTitle'), t('liveConfirmBody'), publishOriginal);
-  const publishNow = () => (isOriginal ? confirmOriginal() : void publishTeacher());
+  const confirmOriginal = (next: Draft | null) => confirmDestructive(t('liveConfirmTitle'), t('liveConfirmBody'), () => void publishOriginal(next));
+  const publishNow = (next: Draft | null = activeDraft) => (isOriginal ? confirmOriginal(next) : void publishTeacher(next));
 
   // Gentle checks first; the teacher can always publish anyway.
-  const requestPublish = () => {
-    if (!activeDraft) return;
+  const requestPublish = (next: Draft | null = activeDraft) => {
+    if (!next) return;
     // The original Ellie has every library lesson and an owner-chosen name, so only pictures are checked.
-    const warnings = preflightWarnings(activeDraft).filter((warning) => !isOriginal || warning.kind === 'noPicture');
+    const warnings = preflightWarnings(next).filter((warning) => !isOriginal || warning.kind === 'noPicture');
     if (warnings.length > 0) {
       setReview(warnings);
       scrollToTop();
       return;
     }
-    publishNow();
+    publishNow(next);
   };
 
   const signOut = () => {
-    if (anyDirty) confirmDestructive(t('signOut'), t('signOutUnsaved'), onSignOut);
+    if (anyDirty || editorDirty) confirmDestructive(t('signOut'), t('signOutUnsaved'), onSignOut);
     else onSignOut();
   };
 
+  // Leaving a page, or opening another editor, while one holds an unsaved draft asks first.
+  const guarded = (action: () => void) => {
+    if (!editor?.meta.dirty) {
+      action();
+      return;
+    }
+    confirmDestructive(t('pbDiscardTitle'), t('pbDiscardConfirm'), () => {
+      editor.discard();
+      action();
+    });
+  };
+
+  // The bar's three buttons while a draft is open: drop it, keep it in the pack, or keep it and publish.
+  const discardEditor = () => confirmDestructive(t('pbDiscardTitle'), t('pbDiscardConfirm'), () => editor?.discard());
+  const saveEditor = (andPublish: boolean) => {
+    const patch = editor?.save();
+    if (!patch) return;
+    updateActive(patch);
+    const base = isOriginal ? liveDraft : draft;
+    if (andPublish && base) requestPublish({ ...base, ...patch });
+  };
+
   const updateActive = (patch: Partial<Draft>) => {
+    // A change that leaves fewer lessons, chapters or grammar lessons is a deletion: remember what was there.
+    const base = isOriginal ? liveDraft : draft;
+    const removed: Partial<Draft> = {};
+    // A promoted lesson's live copy goes with its adjustment or hide: that is not a deletion to undo.
+    if (base && !patch.builtInEdits) {
+      if (patch.lessons && patch.lessons.length < base.lessons.length) removed.lessons = base.lessons;
+      if (patch.chapters && patch.chapters.length < base.chapters.length) removed.chapters = base.chapters;
+      if (patch.grammarLessons && patch.grammarLessons.length < (base.grammarLessons?.length ?? 0)) removed.grammarLessons = base.grammarLessons;
+    }
+    setUndo(Object.keys(removed).length ? removed : null);
     if (isOriginal) setLiveDraft((current) => (current ? { ...current, ...patch } : current));
     else setDraft((current) => (current ? { ...current, ...patch } : current));
   };
 
+  const undoDelete = () => {
+    if (!undo) return;
+    const back = undo;
+    setUndo(null);
+    if (isOriginal) setLiveDraft((current) => (current ? { ...current, ...back } : current));
+    else setDraft((current) => (current ? { ...current, ...back } : current));
+  };
+
+  // A search result opens its page on the right list, with the page's search box filled in (the owner's pages).
+  const openResult = (item: SearchItem) =>
+    guarded(() => {
+      setSectionOnly(item.section);
+      setNewRequest(false);
+      setPageQuery(isOriginal ? item.target ?? item.title : '');
+      scrollToTop();
+    });
+
   const accent = colors.primary;
   const cardStyle = { backgroundColor: colors.card, borderColor: colors.border };
-  const seeAsStudent = () => Linking.openURL(isOriginal || !pack ? studentAppUrl : makeTeacherLink(studentAppUrl, pack.code));
+  const studentUrl = isOriginal || !pack ? studentAppUrl : makeTeacherLink(studentAppUrl, pack.code);
 
-  const topBar = (
-    <View style={[styles.topBar, { backgroundColor: colors.card, borderColor: colors.border, paddingTop: insets.top + 10 }]}>
-      <View style={styles.topBarRow}>
-        <View style={styles.brandRow}>
-          <Text style={[styles.brand, { color: accent }]}>Ellie</Text>
-          <Text style={[styles.brandSub, { color: colors.secondaryText }]}>{t('studio')}</Text>
-          {isAdmin && <WorkspaceSwitch value={isOriginal ? 'original' : 'teacher'} onChange={switchWorkspace} />}
-        </View>
-        <View style={styles.brandRow}>
-          {!isOriginal && pack && (
-            <>
-              <Text style={[styles.topName, { color: colors.text }]}>{draft?.name.trim() || pack.name}</Text>
-              <View style={[styles.codePill, { backgroundColor: colors.surface }]}>
-                <Text style={[styles.codePillText, { color: colors.text }]}>{pack.code}</Text>
-              </View>
-            </>
-          )}
-          {(isOriginal || pack) && (
-            <Pressable onPress={seeAsStudent} style={[styles.smallButton, styles.topLink, { borderColor: colors.border }]} accessibilityRole="link">
-              <MaterialIcons name="open-in-new" size={17} color={colors.text} />
-              <Text style={[styles.chipText, { color: colors.text }]}>{isOriginal ? t('originalOpen') : t('seeAsStudent')}</Text>
-            </Pressable>
-          )}
-          <LanguageSwitch />
-          <ThemeToggle />
-          {!!username && isWide && <Text style={[styles.topName, { color: colors.secondaryText }]}>{username}</Text>}
-          <Pressable onPress={signOut} style={[styles.smallButton, styles.topLink, { borderColor: colors.border }]} accessibilityRole="button" accessibilityLabel={username ? t('signOutAs', { username }) : t('signOut')}>
-            <MaterialIcons name="logout" size={17} color={colors.text} />
-            <Text style={[styles.chipText, { color: colors.text }]}>{t('signOut')}</Text>
-          </Pressable>
+  // The header: logo, the one search field, language, theme and the account menu. On a phone the search drops to its own row.
+  const searchField = searchableItems.length > 0 && <StudioGlobalSearch items={searchableItems} draft={activeDraft} isOwner={isOriginal} onPick={openResult} />;
+  const header = (
+    <View role="banner" style={[styles.hdr, { backgroundColor: colors.card, borderBottomColor: colors.border, paddingTop: insets.top + 10 }, isPhone && styles.hdrPhone]}>
+      <View style={styles.hdrRow}>
+        <Logo compact={isPhone && width < 420} />
+        {!isPhone && <View style={styles.hdrSearch}>{searchField}</View>}
+        {isPhone && <View style={styles.hdrFill} />}
+        <View style={styles.hdrTools}>
+          <LanguageSegmented dense={isPhone} />
+          <ThemeButton />
+          <AccountMenu username={username} onSignOut={signOut} showName={!isPhone} />
         </View>
       </View>
+      {isPhone && !!searchField && <View style={styles.hdrSearchRow}>{searchField}</View>}
     </View>
   );
+  const topBar = header;
 
   const noticeBanner = notice ? <Banner kind="error" text={notice} onClose={() => setNotice('')} /> : null;
+  const successBanner = success ? <Banner kind="success" text={success} onClose={() => setSuccess('')} /> : null;
 
   if (isLoading) {
     return (
@@ -464,31 +555,14 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
 
   if (!isOriginal && (!pack || !draft)) {
     return (
-      <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {topBar}
-        <View style={[styles.card, cardStyle, styles.errorCard]}>
-          {noticeBanner}
-          <Text style={[styles.cardTitle, { color: colors.text }]}>{t('setupTitle')}</Text>
-          <Text style={[styles.body, { color: colors.secondaryText }]}>{t('setupIntro')}</Text>
-          <TextInput
-            value={newName}
-            onChangeText={setNewName}
-            placeholder={t('namePlaceholder')}
-            placeholderTextColor={colors.secondaryText}
-            maxLength={60}
-            style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-            accessibilityLabel={t('yourName')}
-          />
-          <Pressable
-            onPress={handleCreate}
-            disabled={isBusy || !newName.trim()}
-            style={[styles.button, { backgroundColor: accent }, (isBusy || !newName.trim()) && styles.disabled]}
-            accessibilityRole="button"
-          >
-            <Text style={styles.buttonText}>{t('createMyEllie')}</Text>
-          </Pressable>
+      <KeptForOwnerProvider marked={ownerMarked}>
+        <View style={[styles.root, { backgroundColor: colors.background }]}>
+          {topBar}
+          <ScrollView>
+            <FirstSetup busy={isBusy} banner={noticeBanner} onCreate={(values) => void handleCreate(values)} />
+          </ScrollView>
         </View>
-      </View>
+      </KeptForOwnerProvider>
     );
   }
 
@@ -497,45 +571,34 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const activeRestorable = isOriginal ? liveRestorable : restorable;
 
   const hiddenCount = current.hiddenGrammarTopics.length + current.hiddenGrammarLessons.length;
-  const navItems: { id: Section; label: string; hint: string; icon: string }[] = isOriginal
+  const libraryTotal = teacherLibraryCategories(vocabularyCategories, kept.vocabulary).reduce((sum, category) => sum + category.lessons.length, 0);
+  const navItems: NavItem[] = isOriginal
     ? [
         { id: 'home', label: t('navOriginal'), hint: t('navOriginalHint'), icon: 'dashboard' },
-        { id: 'mine', label: t('navOwnerVocab'), hint: current.lessons.length ? t('navMineOwner', { count: current.lessons.length }) : t('navMineOwnerEmpty'), icon: 'style' },
-        { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: current.grammarLessons?.length ? t('navOwnerGrammarHint', { count: current.grammarLessons.length }) : t('navOwnerGrammarEmpty'), icon: 'spellcheck' },
-        { id: 'chapters', label: t('navOwnerChapters'), hint: current.chapters.length ? t('navChaptersOwner', { count: current.chapters.length }) : t('navChaptersOwnerEmpty'), icon: 'bookmarks' },
+        { id: 'mine', label: t('navOwnerVocab'), hint: t('navOwnerVocabHint'), icon: 'style' },
+        { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: t('navOwnerGrammarHint'), icon: 'spellcheck' },
+        { id: 'chapters', label: t('navOwnerChapters'), hint: t('navOwnerChaptersHint'), icon: 'bookmarks' },
         { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' },
       ]
     : [
         { id: 'home', label: t('navHome'), hint: t('navHomeHint'), icon: 'dashboard' },
-        { id: 'library', label: t('navLibrary'), hint: t('navLibraryHint', { count: current.libraryIds.length, total: LIBRARY_LESSON_COUNT }), icon: 'collections-bookmark' },
-        { id: 'mine', label: t('navMine'), hint: current.lessons.length ? t('navMineHint', { count: current.lessons.length }) : t('navMineEmpty'), icon: 'style' },
-        { id: 'chapters', label: t('navChapters'), hint: current.chapters.length ? t('navChaptersHint', { count: current.chapters.length }) : t('navChaptersEmpty'), icon: 'bookmarks' },
+        { id: 'library', label: t('navLibrary'), hint: t('navLibraryHint', { count: current.libraryIds.length, total: libraryTotal }), icon: 'collections-bookmark' },
+        { id: 'mine', label: t('navOwnerVocab'), hint: t('navOwnerVocabHint'), icon: 'style' },
+        { id: 'chapters', label: t('navOwnerChapters'), hint: t('navOwnerChaptersHint'), icon: 'bookmarks' },
         { id: 'grammar', label: t('navGrammar'), hint: hiddenCount ? t('navGrammarHidden', { count: hiddenCount }) : t('navGrammarAll'), icon: 'spellcheck' },
-        ...(isAdmin ? [{ id: 'teachers' as Section, label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' }] : []),
+        ...(isAdmin ? [{ id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' }] : []),
       ];
 
-  const nav = (
-    <View style={[styles.nav, isWide && styles.navWide]}>
-      {navItems.map((item) => {
-        const selected = section === item.id;
-        return (
-          <Pressable
-            key={item.id}
-            onPress={() => setSection(item.id)}
-            style={[styles.navItem, isWide ? styles.navItemWide : styles.navItemNarrow, { borderColor: selected ? accent : 'transparent', backgroundColor: selected ? colors.primarySoft : 'transparent' }]}
-            accessibilityRole="button"
-            accessibilityState={{ selected }}
-          >
-            <View style={[styles.navIcon, { backgroundColor: selected ? accent : colors.surface }]}>
-              <MaterialIcons name={item.icon as any} size={21} color={selected ? '#FFFFFF' : colors.secondaryText} />
-            </View>
-            <View style={styles.navText}>
-              <Text style={[styles.navLabel, { color: colors.text }]}>{item.label}</Text>
-              <Text style={[styles.navHint, { color: colors.secondaryText }]}>{item.hint}</Text>
-            </View>
-          </Pressable>
-        );
-      })}
+  const sidebar = (
+    <View style={[isWide && styles.sidebarSticky]}>
+      <Sidebar
+        items={navItems}
+        active={section}
+        onSelect={(id) => guarded(() => setSection(id as Section))}
+        studentUrl={studentUrl}
+        compact={!isWide}
+        classInfo={!isOriginal && pack ? { name: draft?.name.trim() || pack.name, code: pack.code } : undefined}
+      />
     </View>
   );
 
@@ -560,9 +623,19 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     }
   };
 
+  // The page's "new" button: a lesson, a grammar lesson or a chapter. The same one is a floating button on a phone.
+  const newLabel = section === 'mine' ? t('newLesson') : section === 'ownerGrammar' && isOriginal ? t('newGrammarLesson') : section === 'chapters' ? t('newChapter') : '';
+  const requestNew = () =>
+    guarded(() => {
+      setNewRequest(true);
+    });
+  const newHandled = () => setNewRequest(false);
+
   const main = (
-    <View style={styles.main}>
+    <View role="main" style={styles.main}>
+      <StudioTour owner={isOriginal} accent={accent} />
       {noticeBanner}
+      {successBanner}
 
       {activeRestorable && (
         <Banner kind="info" text={t('draftFound')}>
@@ -606,47 +679,101 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
 
       {isOriginal ? (
         <>
-          {section === 'home' && <OriginalHome draft={current} onGo={setSection} accent={accent} stats={originalStats} />}
-          {(section === 'mine' || section === 'ownerGrammar' || section === 'chapters') && (
-            <View style={styles.pageHeader}>
-              <View style={styles.pageHeading}>
-                <View style={[styles.pageIcon, { backgroundColor: colors.primarySoft }]}>
-                  <MaterialIcons name={(navItems.find((item) => item.id === section)?.icon ?? 'style') as any} size={26} color={accent} />
-                </View>
-                <Text style={[styles.pageTitle, { color: colors.text }]}>{navItems.find((item) => item.id === section)?.label}</Text>
-              </View>
-              <View style={[styles.tabs, { backgroundColor: colors.surface }]}>
-                {(['yours', 'app'] as const).map((name) => (
-                  <Pressable
-                    key={name}
-                    onPress={() => setOwnerTab(name)}
-                    style={[styles.tab, ownerTab === name && { backgroundColor: colors.card, borderColor: accent, borderWidth: 1.5 }]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: ownerTab === name }}
-                  >
-                    <Text style={[styles.tabText, { color: ownerTab === name ? colors.text : colors.secondaryText }]}>{name === 'yours' ? t('tabYours') : t('tabInApp')}</Text>
-                  </Pressable>
-                ))}
-              </View>
-            </View>
+          {section === 'home' && (
+            <OverviewPage
+              draft={current}
+              stats={originalStats}
+              accent={accent}
+              onGo={(next) => guarded(() => setSection(next))}
+              onStart={(next) =>
+                guarded(() => {
+                  setSection(next);
+                  setNewRequest(true);
+                })
+              }
+            />
           )}
-          {section === 'mine' && ownerTab === 'yours' && <OwnLessons ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
-          {section === 'mine' && ownerTab === 'app' && <BuiltInLessons kind="vocabulary" draft={current} onChange={updateActive} accent={accent} />}
-          {section === 'ownerGrammar' && ownerTab === 'yours' && <OwnerGrammar draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
-          {section === 'ownerGrammar' && ownerTab === 'app' && <BuiltInLessons kind="grammar" draft={current} onChange={updateActive} accent={accent} />}
-          {section === 'chapters' && ownerTab === 'yours' && <ChaptersEditor ownerMode draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
-          {section === 'chapters' && ownerTab === 'app' && <BuiltInChapters draft={current} onChange={updateActive} accent={accent} />}
+          {section === 'mine' && (
+            <VocabularyPage
+              ownerMode
+              draft={current}
+              onChange={updateActive}
+              accent={accent}
+              onEditStart={scrollToTop}
+              register={setEditor}
+              newRequest={newRequest}
+              onNewHandled={newHandled}
+              query={pageQuery}
+              onQueryChange={setPageQuery}
+              showNewButton={!isPhone}
+            />
+          )}
+          {section === 'ownerGrammar' && (
+            <GrammarPage
+              draft={current}
+              onChange={updateActive}
+              accent={accent}
+              onEditStart={scrollToTop}
+              register={setEditor}
+              newRequest={newRequest}
+              onNewHandled={newHandled}
+              query={pageQuery}
+              onQueryChange={setPageQuery}
+              showNewButton={!isPhone}
+            />
+          )}
+          {section === 'chapters' && (
+            <ChaptersPage
+              ownerMode
+              draft={current}
+              onChange={updateActive}
+              onEditStart={scrollToTop}
+              register={setEditor}
+              newRequest={newRequest}
+              onNewHandled={newHandled}
+              query={pageQuery}
+              onQueryChange={setPageQuery}
+              showNewButton={!isPhone}
+            />
+          )}
           {section === 'teachers' && <AdminTeachers />}
         </>
       ) : (
         pack && (
           <>
             {section === 'home' && (
-              <HomeSection pack={pack} draft={current} isDirty={teacherDirty} onChange={updateActive} onGo={setSection} accent={accent} stats={stats} />
+              <TeacherHome pack={pack} draft={current} isDirty={teacherDirty} onChange={updateActive} onGo={setSection} stats={stats} />
             )}
             {section === 'library' && <LibraryPicker draft={current} onChange={updateActive} accent={accent} />}
-            {section === 'mine' && <OwnLessons draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
-            {section === 'chapters' && <ChaptersEditor draft={current} onChange={updateActive} accent={accent} onEditStart={scrollToTop} />}
+            {section === 'mine' && (
+              <VocabularyPage
+                ownerMode={false}
+                draft={current}
+                onChange={updateActive}
+                accent={accent}
+                onEditStart={scrollToTop}
+                register={setEditor}
+                newRequest={newRequest}
+                onNewHandled={newHandled}
+                query=""
+                onQueryChange={() => {}}
+                showNewButton={!isPhone}
+              />
+            )}
+            {section === 'chapters' && (
+              <ChaptersPage
+                ownerMode={false}
+                draft={current}
+                onChange={updateActive}
+                onEditStart={scrollToTop}
+                register={setEditor}
+                newRequest={newRequest}
+                onNewHandled={newHandled}
+                query=""
+                onQueryChange={() => {}}
+                showNewButton={!isPhone}
+              />
+            )}
             {section === 'grammar' && <GrammarTopics draft={current} onChange={updateActive} accent={accent} />}
             {section === 'teachers' && isAdmin && <AdminTeachers />}
           </>
@@ -655,43 +782,87 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     </View>
   );
 
-  const barText = isOriginal
-    ? activeDirty
-      ? t('pubDirty')
-      : live && live.version > 0
-        ? t('liveDone')
-        : t('liveEmpty')
-    : activeDirty
-      ? t('pubDirty')
-      : pack && pack.version > 1
-        ? t('pubDone')
-        : t('pubEmpty');
+  const activeSaved = isOriginal ? liveSaved : saved;
+  const changeLines = activeDirty && activeSaved ? describeChanges(summariseChanges(activeSaved, current), t) : [];
+
+  // The bar at the bottom: nothing to publish, changes to publish, or a draft in an open editor that is not saved yet.
+  const barState: 'published' | 'unpublished' | 'draft' = editorDirty ? 'draft' : activeDirty ? 'unpublished' : 'published';
+  const draftContext = editor
+    ? editor.meta.context === 'chapter'
+      ? editor.meta.level
+        ? t('pbDraftChapter', { level: editor.meta.level })
+        : t('pbDraftChapterNoLevel')
+      : editor.meta.context === 'adjust'
+        ? t('pbDraftAdjust')
+        : editor.meta.context === 'grammar'
+          ? t('pbDraftGrammar')
+          : t('pbDraftLesson')
+    : '';
+  const barDetail =
+    barState === 'draft'
+      ? draftContext
+      : [t('pbUnpublishedBody'), changeLines.join(' · '), draftSaved ? t('pbSavedHere') : ''].filter(Boolean).join(' ');
 
   return (
+    <KeptForOwnerProvider marked={ownerMarked}>
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      {topBar}
-      <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, { paddingBottom: 24 }]}>
-        <View style={[styles.layout, isWide && styles.layoutWide]}>
-          {nav}
-          {main}
-          {!isOriginal && <PhonePreview draft={current} accent={accent} />}
-        </View>
-      </ScrollView>
-
-      <View style={[styles.publishBar, { backgroundColor: colors.card, borderColor: colors.border, paddingBottom: insets.bottom + 12 }]}>
-        <View style={styles.publishStatus}>
-          <View style={[styles.publishDot, { backgroundColor: activeDirty ? '#E8A317' : '#2E9E5B' }]} />
-          <Text style={[styles.publishText, { color: colors.text }]}>{barText}</Text>
-        </View>
-        <Pressable
-          onPress={requestPublish}
-          disabled={isBusy || !activeDirty}
-          style={[styles.button, styles.publishButton, { backgroundColor: accent }, (isBusy || !activeDirty) && styles.disabled]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.buttonText}>{isBusy ? t('publishing') : t('publish')}</Text>
-        </Pressable>
+      {header}
+      <View style={styles.root}>
+        <ScrollView ref={scrollRef} contentContainerStyle={[styles.scroll, isPhone && styles.scrollPhone, { paddingBottom: isPhone && newLabel ? 96 : 32 }]}>
+          <View style={[styles.layout, isPhone && styles.layoutPhone, isWide && styles.layoutWide]}>
+            {sidebar}
+            {main}
+            {!isOriginal && isPhone && (
+              <>
+                <Pressable
+                  onPress={() => setShowPreview(!showPreview)}
+                  style={[styles.previewToggle, cardStyle]}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: showPreview }}
+                >
+                  <Text style={[styles.navLabel, { color: colors.text }]}>{t('previewHeading')}</Text>
+                  <MaterialIcons name={showPreview ? 'expand-less' : 'expand-more'} size={24} color={colors.secondaryText} />
+                </Pressable>
+                {showPreview && <PhonePreview draft={current} accent={accent} />}
+              </>
+            )}
+            {!isOriginal && !isPhone && <PhonePreview draft={current} accent={accent} />}
+          </View>
+        </ScrollView>
+        {isPhone && !!newLabel && !isTyping && !editor && (
+          <Pressable onPress={requestNew} style={[styles.fab, { backgroundColor: accent }]} accessibilityRole="button">
+            <MaterialIcons name="add" size={24} color="#FFFFFF" />
+            <Text style={styles.buttonText}>{newLabel}</Text>
+          </Pressable>
+        )}
       </View>
+
+      {undo && (
+        <View style={[styles.undoBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <Text style={[styles.publishText, { color: colors.text }]}>{t('undoDeleted')}</Text>
+          <Pressable onPress={undoDelete} style={[styles.smallButton, { borderColor: accent, backgroundColor: colors.primarySoft }]} accessibilityRole="button">
+            <Text style={[styles.chipText, { color: colors.text }]}>{t('undo')}</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {/* On a phone the bar steps aside while a field has the keyboard, unless a draft is open: saving it is the point. */}
+      {!(isPhone && isTyping && barState !== 'draft') && (
+        <PublishBar
+          state={barState}
+          detail={barDetail}
+          busy={isBusy}
+          phone={isPhone}
+          bottomInset={insets.bottom}
+          canSave={editor?.meta.canSave ?? false}
+          blockedReason={editor?.meta.blockedReason ?? ''}
+          onPublish={() => requestPublish()}
+          onDiscard={discardEditor}
+          onSaveDraft={() => saveEditor(false)}
+          onSaveAndPublish={() => saveEditor(true)}
+        />
+      )}
     </View>
+    </KeptForOwnerProvider>
   );
 }

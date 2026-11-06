@@ -58,9 +58,10 @@ export default function VocabRushScreen({ navigation }: any) {
     navigation?.getParent?.()?.navigate?.(tabName);
   };
 
-  const handleGoToAccount = () => {
+  const handleGoToAccount = (destination?: 'leaderboard') => {
     const rootNav = navigation?.getParent?.()?.getParent?.();
-    rootNav?.navigate?.('Account', { openAvatarPicker: true });
+    if (destination === 'leaderboard') rootNav?.navigate?.('Leaderboard');
+    else rootNav?.navigate?.('Account', { openAvatarPicker: true });
   };
 
   if (!fontsLoaded || !words) {

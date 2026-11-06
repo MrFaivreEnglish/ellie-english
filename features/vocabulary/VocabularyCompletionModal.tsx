@@ -20,6 +20,7 @@ import SessionResultCard, {
   type SessionResultStat,
 } from '../progress/SessionResultCard';
 import { getXP } from '../progress/xpStorage';
+import { useAccount } from '../account/AccountContext';
 import { getXPLevel, getXPLevelStats } from '../progress/xpLevels';
 import type { ThemeColors } from '../settings/ThemeContext';
 import { freshFontFamily } from '../shared/freshDirection';
@@ -62,7 +63,8 @@ interface CompletionModalProps {
   onSecondaryAction?: () => void;
   reviewWords?: Word[];
   onReviewWords?: () => void;
-  onGoToAccount?: () => void;
+  // Leaves for the Account screen, or for the leaderboard when asked to.
+  onGoToAccount?: (destination?: 'leaderboard') => void;
   title?: string;
   subtitle?: string;
   image?: any;
@@ -107,6 +109,7 @@ export default function VocabularyCompletionModal({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const animationsEnabled = !reducedMotion;
+  const { session } = useAccount();
   const { width: viewportWidth, height: viewportHeight } = useWindowDimensions();
   const desktopScale = getDesktopTypographyScale(viewportWidth, viewportHeight, 'fit');
   const { dense: denseLayout, veryShort: veryDenseLayout } = getSheetDensity(viewportWidth, viewportHeight, desktopScale);
@@ -522,6 +525,15 @@ export default function VocabularyCompletionModal({
     setTimeout(() => onGoToAccount?.(), 220);
   };
 
+  const handleGoToLeaderboard = () => {
+    flowActiveRef.current = false;
+    setFlowFinished(true);
+    setShowLevelUp(false);
+    pendingActionRef.current = null;
+    // Let the modal dismiss before navigation presents another screen.
+    setTimeout(() => onGoToAccount?.('leaderboard'), 220);
+  };
+
   const closeEndScreen = () => {
     flowActiveRef.current = false;
     barFillAnim.stopAnimation();
@@ -796,6 +808,8 @@ export default function VocabularyCompletionModal({
                               : `Claim ${earnedThisSessionXP} XP`}
                         onPrimary={earnedThisSessionXP === 0 || xpClaimed ? handlePostClaimAction : handleClaimXP}
                         primaryDisabled={claimingXP}
+                        // Only once the XP is banked, so the board already counts this session.
+                        onLeaderboard={session && onGoToAccount && (xpClaimed || earnedThisSessionXP === 0) ? handleGoToLeaderboard : undefined}
                         forceDense={denseLayout}
                       />
                     </Animated.View>

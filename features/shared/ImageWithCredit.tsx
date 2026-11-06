@@ -109,7 +109,9 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
     setLoading(hasImageSource);
     setHasImageError(!hasImageSource);
     setLoadingText(LOADING_MESSAGES[Math.floor(Math.random() * LOADING_MESSAGES.length)]);
-  }, [uri, source]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Keyed by the image itself: callers often pass a fresh `{ uri }` object on every render, and
+    // resetting the measured size then would drop the credit badge to the edge of the box.
+  }, [imageIdentity]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
 

@@ -12,6 +12,7 @@ jest.mock('../lib/config', () => ({
 jest.mock('../features/account/accountStorage', () => ({
   getSupabaseClient: jest.fn(),
   getSignedInAccountAccessToken: jest.fn(() => Promise.resolve('teacher-token')),
+  getSignedInAccountIdIfSignedIn: jest.fn(() => Promise.resolve(null)),
 }));
 
 import { parseDelimited, tableToWordText } from '../features/packs/wordTable';
@@ -33,9 +34,11 @@ import {
   type TeacherChapter,
 } from '../features/packs/teacherPackLogic';
 import { studioDictionaries, translateStudio } from '../features/packs/studioText';
+import { fillDailySeries, niceMax } from '../features/packs/historySeries';
 import {
   deleteTeacher,
   fetchAdminTeachers,
+  fetchOriginalHistory,
   fetchTeacherSpace,
   setTeacherSuspended,
 } from '../features/packs/teacherPackApi';
@@ -327,6 +330,24 @@ describe('usage and admin calls', () => {
     expect(await fetchTeacherSpace()).toMatchObject({ isAdmin: false, suspended: false, stats: [] });
   });
 
+  it('reads the connection history, with and without the account split', async () => {
+    respond({ days: [{ day: '2026-10-05', opens: '9', accounts: 20 }, { day: '2026-10-04', opens: 3 }, { nope: 1 }] });
+    expect(await fetchOriginalHistory()).toEqual([
+      { day: '2026-10-05', opens: 9, accounts: 9 },
+      { day: '2026-10-04', opens: 3 },
+    ]);
+    expect(calls.map((call) => call.body)).toEqual([{ action: 'admin-original-history' }]);
+  });
+
+  it('explains an out-of-date server instead of blaming a teacher', async () => {
+    for (const error of ['Unknown teacher.', 'Unknown action.']) {
+      (globalThis as any).fetch = jest.fn(() => Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error }) }));
+      await expect(fetchOriginalHistory()).rejects.toThrow(/Redeploy the class-packs function/);
+    }
+    (globalThis as any).fetch = jest.fn(() => Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: 'Could not load the history.' }) }));
+    await expect(fetchOriginalHistory()).rejects.toThrow('Could not load the history.');
+  });
+
   it('sends the three owner actions', async () => {
     respond({ teachers: [{ userId: 'u1', username: 'sam' }], ok: true });
     expect(await fetchAdminTeachers()).toHaveLength(1);
@@ -337,6 +358,30 @@ describe('usage and admin calls', () => {
       { action: 'admin-set-suspended', userId: 'u1', suspended: true },
       { action: 'admin-delete-teacher', userId: 'u1' },
     ]);
+  });
+});
+
+describe('connection history series', () => {
+  const today = new Date('2026-10-19T15:00:00Z');
+
+  it('fills the days nobody opened Ellie with zeros, oldest first, ending today', () => {
+    const series = fillDailySeries([{ day: '2026-10-17', opens: 5, accounts: 2 }, { day: '2026-10-19', opens: 1 }], 4, today);
+    expect(series).toEqual([
+      { day: '2026-10-16', opens: 0, accounts: 0 },
+      { day: '2026-10-17', opens: 5, accounts: 2 },
+      { day: '2026-10-18', opens: 0, accounts: 0 },
+      { day: '2026-10-19', opens: 1, accounts: 0 },
+    ]);
+  });
+
+  it('keeps plain totals when there is no account split, and "all" starts at the first day on record', () => {
+    const series = fillDailySeries([{ day: '2026-10-17', opens: 5 }], 'all', today);
+    expect(series.map((day) => day.day)).toEqual(['2026-10-17', '2026-10-18', '2026-10-19']);
+    expect(series.every((day) => day.accounts === undefined)).toBe(true);
+  });
+
+  it('rounds the top of the scale to 1, 2 or 5 times a power of ten', () => {
+    expect([0, 1, 3, 7, 12, 54, 120, 600].map(niceMax)).toEqual([1, 1, 5, 10, 20, 100, 200, 1000]);
   });
 });
 
@@ -507,8 +552,12 @@ describe('editing the original Ellie', () => {
 
   it('reads the openings of the original Ellie that come with it', async () => {
     const { fetchLiveContent } = require('../features/packs/teacherPackApi');
-    respond({ version: 1, publishedAt: '', customVocabularyLessons: [], customChapters: [], stats: [{ day: '2026-10-06', opens: 4 }, { day: '2026-10-07', opens: '9' }] });
-    expect((await fetchLiveContent()).stats).toEqual([{ day: '2026-10-06', opens: 4 }, { day: '2026-10-07', opens: 9 }]);
+    respond({ version: 1, publishedAt: '', customVocabularyLessons: [], customChapters: [], stats: [{ day: '2026-10-06', opens: 4, accounts: 3 }, { day: '2026-10-07', opens: '9', accounts: 20 }, { day: '2026-10-08', opens: 2 }] });
+    expect((await fetchLiveContent()).stats).toEqual([
+      { day: '2026-10-06', opens: 4, accounts: 3 },
+      { day: '2026-10-07', opens: 9, accounts: 9 },
+      { day: '2026-10-08', opens: 2 },
+    ]);
   });
 
   it('reads the owner’s edits and grammar lessons, and sends them back when publishing', async () => {
@@ -886,7 +935,14 @@ describe('counting openings of the original Ellie', () => {
     expect(calls.filter((url) => url.includes('record_original_open'))).toHaveLength(1);
     await storage.recordOriginalOpenOncePerDay(new Date('2026-10-08T08:00:00Z'));
     expect(calls.filter((url) => url.includes('record_original_open'))).toHaveLength(2);
-    expect((globalThis as any).fetch.mock.calls[0][1].body).toBe('{}');
+    expect((globalThis as any).fetch.mock.calls[0][1].body).toBe('{"p_account":false}');
+  });
+
+  it('only says whether the device has an account, never which one', async () => {
+    const storage = load();
+    jest.mocked(require('../features/account/accountStorage').getSignedInAccountIdIfSignedIn).mockResolvedValueOnce('user-123');
+    await storage.recordOriginalOpenOncePerDay(new Date('2026-10-07T10:00:00Z'));
+    expect((globalThis as any).fetch.mock.calls[0][1].body).toBe('{"p_account":true}');
   });
 
   it('leaves a teacher’s class to its own counter', async () => {

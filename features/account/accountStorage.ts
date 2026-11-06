@@ -2,11 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { bilingual } from '../shared/bilingual';
+import { looksLikeEmail } from '../shared/looksLikeEmail';
 
 const LEGACY_ACCOUNT_SESSION_KEY = '@ellie_account_session';
 const PROFILE_TABLE = 'student_profiles';
 const PROGRESS_TABLE = 'student_progress_items';
 const DELETE_ACCOUNT_RPC = 'delete_current_student_account';
+const DAILY_XP_TABLE = 'student_daily_xp';
+const LEADERBOARD_RPC = 'get_leaderboard';
 const ACCOUNT_PROGRESS_OWNER_KEY = '@ellie_account_progress_owner';
 const USERNAME_EMAIL_DOMAIN = 'ellie-students.example.com';
 // Messages about Supabase setup are for the teacher and stay English-only.
@@ -608,12 +611,44 @@ export const signInWithSupabase = async (username: string, password: string) => 
   return buildAccountSession(data.session, { fallbackUsername: normalizedUsername });
 };
 
+// The owner account: a real email address, not a student username. It never gets a student profile
+// (so it cannot be found, or reset, by username) and the app's own sign-in cannot reach it.
+export const signInWithEmail = async (email: string, password: string): Promise<AccountSession> => {
+  const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+    email: email.trim().toLowerCase(),
+    password,
+  });
+
+  if (error) {
+    throw new Error(getReadableAuthError(error));
+  }
+
+  if (!data.session) {
+    throw new Error('Sign in failed. Check the account settings in Supabase.');
+  }
+
+  const username = normalizeUsername(data.session.user.email?.split('@')[0] || '') || 'owner';
+
+  return {
+    token: data.session.access_token,
+    user: { id: data.session.user.id, username, displayName: username, xp: 0 },
+  };
+};
+
 export const createSupabaseAccount = async (
   username: string,
   password: string,
   initialXP: number
 ) => {
   const normalizedUsername = normalizeUsername(username);
+
+  // The username shows up in the app and, for older accounts, on the leaderboard: never an e-mail address.
+  if (looksLikeEmail(username)) {
+    throw new Error(bilingual(
+      'Do not use your email address as a username. Choose a nickname that does not show your real name.',
+      'N’utilise pas ton adresse e-mail comme nom d’utilisateur. Choisis un pseudo qui ne montre pas ton vrai nom.'
+    ));
+  }
 
   if (normalizedUsername.length < 3) {
     throw new Error(bilingual('Choose a username with at least 3 characters.', 'Choisis un nom d’utilisateur d’au moins 3 caractères.'));
@@ -708,6 +743,13 @@ export const updateSupabaseDisplayName = async (
 
   assertStudentNameIsAllowed(cleanedDisplayName, 'Name');
 
+  if (looksLikeEmail(cleanedDisplayName)) {
+    throw new Error(bilingual(
+      'Do not use your email address as your name. Choose a nickname.',
+      'N’utilise pas ton adresse e-mail comme nom. Choisis un pseudo.'
+    ));
+  }
+
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
     .from(PROFILE_TABLE)
@@ -733,6 +775,117 @@ export const updateSupabaseDisplayName = async (
     token: authSession.access_token,
     user: mapProfileToUser(authSession.user, data),
   };
+};
+
+// ---- Leaderboard (supabase/migrations/20261029100000_leaderboard.sql) ----
+
+type ErrorWithCode = Error & { code?: string };
+
+const LEADERBOARD_UNAVAILABLE_CODE = 'leaderboard-unavailable';
+
+// True when the migration hasn't been run in Supabase yet, so the screen can say "not open yet"
+// instead of showing a technical message to a student.
+export const isLeaderboardUnavailable = (error: unknown) =>
+  (error as ErrorWithCode | null)?.code === LEADERBOARD_UNAVAILABLE_CODE;
+
+const isMissingLeaderboardSetup = (error: unknown) => {
+  const record = (error && typeof error === 'object' ? error : {}) as Record<string, unknown>;
+  const text = [record.message, record.details, record.hint]
+    .filter((value): value is string => typeof value === 'string')
+    .join(' ')
+    .toLowerCase();
+
+  return record.code === 'PGRST202' || text.includes(LEADERBOARD_RPC) || text.includes(DAILY_XP_TABLE);
+};
+
+// Returns the raw answer; features/leaderboard/leaderboardLogic.ts (parseLeaderboard) reads it.
+export const fetchLeaderboard = async (scope: 'week' | 'year'): Promise<unknown> => {
+  const authSession = await getActiveAuthSession();
+
+  if (!authSession) {
+    throw new Error(NOT_SIGNED_IN_MESSAGE);
+  }
+
+  const { data, error } = await getSupabaseClient().rpc(LEADERBOARD_RPC, { p_scope: scope });
+
+  if (error) {
+    if (isMissingLeaderboardSetup(error)) {
+      const unavailable: ErrorWithCode = new Error('The leaderboard is not set up in Supabase yet.');
+      unavailable.code = LEADERBOARD_UNAVAILABLE_CODE;
+      throw unavailable;
+    }
+
+    throw new Error(getReadableAuthError(error));
+  }
+
+  return data;
+};
+
+// Copies per-day XP totals for the weekly board. Quiet when nobody is signed in or the local
+// progress belongs to someone else; throws on a real upload failure so callers can decide.
+export const upsertDailyXpIfSignedIn = async (days: Array<{ day: string; xp: number }>) => {
+  if (!isAccountBackendConfigured()) return null;
+
+  const authSession = await getActiveAuthSession();
+  if (!authSession) return null;
+  if (!(await localProgressBelongsToAccount(authSession.user.id))) return null;
+
+  const now = new Date().toISOString();
+  const rows = days
+    .filter((item) => /^\d{4}-\d{2}-\d{2}$/.test(item.day) && item.xp > 0)
+    .map((item) => ({
+      user_id: authSession.user.id,
+      day: item.day,
+      xp: normalizeXP(item.xp),
+      updated_at: now,
+    }));
+
+  if (rows.length === 0) return null;
+
+  const { error } = await getSupabaseClient().from(DAILY_XP_TABLE).upsert(rows, { onConflict: 'user_id,day' });
+
+  if (error) {
+    throw new Error(getReadableAuthError(error));
+  }
+
+  return rows.length;
+};
+
+export const clearCloudDailyXp = async () => {
+  const authSession = await getActiveAuthSession();
+
+  if (!authSession) {
+    throw new Error(NOT_SIGNED_IN_MESSAGE);
+  }
+
+  const { error } = await getSupabaseClient().from(DAILY_XP_TABLE).delete().eq('user_id', authSession.user.id);
+
+  if (error && !isMissingLeaderboardSetup(error)) {
+    throw new Error(getReadableAuthError(error));
+  }
+};
+
+export const setLeaderboardHidden = async (hidden: boolean) => {
+  const authSession = await getActiveAuthSession();
+
+  if (!authSession) {
+    throw new Error(NOT_SIGNED_IN_MESSAGE);
+  }
+
+  const { error } = await getSupabaseClient()
+    .from(PROFILE_TABLE)
+    .update({ hide_from_leaderboard: hidden })
+    .eq('id', authSession.user.id);
+
+  if (error) {
+    if (isMissingLeaderboardSetup(error) || `${error.message}`.includes('hide_from_leaderboard')) {
+      const unavailable: ErrorWithCode = new Error('The leaderboard is not set up in Supabase yet.');
+      unavailable.code = LEADERBOARD_UNAVAILABLE_CODE;
+      throw unavailable;
+    }
+
+    throw new Error(getReadableAuthError(error));
+  }
 };
 
 export const syncXPToCloudIfSignedIn = async (xp: number) => {

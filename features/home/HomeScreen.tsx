@@ -194,8 +194,8 @@ export default function HomeScreen() {
     );
   }, [packGrammarHidden, builtInEdits, grammarCatalog.categories]);
   const tileHighlights: Record<string, LessonHighlightKind | undefined> = {
-    Grammar: getSectionHighlightKind('grammar', seenLessonHighlights, Date.now(), visibleGrammarIds),
-    Vocabulary: getSectionHighlightKind('vocabulary', seenLessonHighlights, Date.now(), visibleVocabularyIds),
+    Grammar: getSectionHighlightKind('grammar', seenLessonHighlights, Date.now(), visibleGrammarIds, grammarCatalog.lessons.filter((lesson: any) => lesson.isCustom && (!visibleGrammarIds || visibleGrammarIds.has(String(lesson.id))))),
+    Vocabulary: getSectionHighlightKind('vocabulary', seenLessonHighlights, Date.now(), visibleVocabularyIds, customVocabularyLessons),
   };
   const localizedCategories = React.useMemo(() => [
     {
@@ -390,6 +390,16 @@ export default function HomeScreen() {
             </Text>
           </View>
           <View style={styles.headerRightGroup}>
+            {session && (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Leaderboard')}
+                style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel="Open the leaderboard"
+              >
+                <MaterialIcons name="emoji-events" size={24} color={isDarkMode ? '#FFD166' : '#B7791F'} />
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               onPress={() => navigation.navigate('Search')}
               style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}

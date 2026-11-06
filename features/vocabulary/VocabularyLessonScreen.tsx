@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Platform, View, StyleSheet, TouchableOpacity, ScrollView, Modal, Keyboard } from 'react-native';
 import ImageWithCredit from '../shared/ImageWithCredit';
+import MixedImageCarousel from '../grammar/MixedImageCarousel';
 import { getLessonCredit } from './lessonCredit';
 import LessonHeaderRow from '../shared/LessonHeaderRow';
 import VocabularyFlashcard from './VocabularyFlashcard';
@@ -18,7 +19,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useLessonSheetLayout, VocabularyMode } from './useLessonSheetLayout';
-import { useVocabularyLessonContent, type MixedVocabularyImageCard } from './useVocabularyLessonContent';
+import { useVocabularyLessonContent } from './useVocabularyLessonContent';
 import { useVocabularyFlashcards } from './useVocabularyFlashcards';
 import { isModeUnlocked, unlockMode } from '../progress/modeUnlockStorage';
 import { saveLastLesson } from '../progress/lastLessonStorage';
@@ -645,7 +646,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
 
   const handleLessonTypingComplete = () => {};
 
-  const handleGoToAccount = useCallback(() => {
+  const handleGoToAccount = useCallback((destination?: 'leaderboard') => {
     completionAcknowledgedRef.current = true;
     setCompletionVisible(false);
     // Close the practice sheet too. Leaving it open meant coming back from Account landed
@@ -655,7 +656,8 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     setSheetEntered(false);
     Keyboard.dismiss();
     const rootNav = navigation.getParent?.()?.getParent?.();
-    (rootNav?.navigate as any)?.('Account', { openAvatarPicker: true });
+    if (destination === 'leaderboard') (rootNav?.navigate as any)?.('Leaderboard');
+    else (rootNav?.navigate as any)?.('Account', { openAvatarPicker: true });
   }, [navigation]);
 
   const handleReplay = (activateTimerMode = false) => {
@@ -1043,36 +1045,19 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                 ]}
               >
                 {shouldShowMixedImageCarousel ? (
-                  <ScrollView
-                    horizontal
-                    pagingEnabled
-                    showsHorizontalScrollIndicator={false}
-                    snapToInterval={imageStageContentSize.width}
-                    decelerationRate="fast"
-                    directionalLockEnabled
-                    disableIntervalMomentum
-                    nestedScrollEnabled
-                    style={{ width: imageStageContentSize.width, height: imageStageContentSize.height }}
-                  >
-                    {mixedLessonImageCards.map((imageCard: MixedVocabularyImageCard, imageIndex: number) => (
-                      <View
-                        key={`${imageCard.id}-${imageIndex}`}
-                        style={{ width: imageStageContentSize.width, height: imageStageContentSize.height, alignItems: 'center', justifyContent: 'center' }}
-                      >
-                        <ImageWithCredit
-                          source={{ uri: imageCard.imageUrl }}
-                          style={[{ width: imageStageContentSize.width, height: imageStageContentSize.height, borderRadius: isDesktopWebLesson ? 12 : 10 }]}
-                          accessibilityLabel={imageCard.title ? `${imageCard.title} lesson image` : 'Lesson image'}
-                          onPress={() =>
-                            navigation.navigate('FullImageModal', {
-                              source: { uri: imageCard.imageUrl },
-                              uri: imageCard.imageUrl,
-                            })
-                          }
-                        />
-                      </View>
-                    ))}
-                  </ScrollView>
+                  <MixedImageCarousel
+                    cards={mixedLessonImageCards}
+                    width={imageStageContentSize.width}
+                    height={imageStageContentSize.height}
+                    isDesktopWeb={isDesktopWebLesson}
+                    borderRadius={isDesktopWebLesson ? 12 : 10}
+                    onPressImage={(imageCard) =>
+                      navigation.navigate('FullImageModal', {
+                        source: { uri: imageCard.imageUrl },
+                        uri: imageCard.imageUrl,
+                      })
+                    }
+                  />
                 ) : (
                   <ImageWithCredit
                     key={`${lessonIdentity}:${preferredImageUri}`}

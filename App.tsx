@@ -26,6 +26,7 @@ import VocabRushScreen from "./features/vocabulary/vocabRush/VocabRushScreen";
 import SettingsScreen from "./features/settings/SettingsScreen";
 import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
+import LeaderboardScreen from "./features/leaderboard/LeaderboardScreen";
 import SearchScreen from "./features/home/SearchScreen";
 import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
 import { applyEntryTeacherCode, isTeacherLinkBlocked } from "./features/packs/packStorage";
@@ -476,6 +477,11 @@ function RootStack() {
       <RootStackNav.Screen
         name="MyWords"
         component={MyWordsScreen}
+        options={{ headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="Leaderboard"
+        component={LeaderboardScreen}
         options={{ headerShown: false }}
       />
       <RootStackNav.Screen

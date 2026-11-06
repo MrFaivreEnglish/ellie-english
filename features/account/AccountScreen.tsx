@@ -195,6 +195,17 @@ export default function AccountScreen() {
               : 'Local profile - online backup optional.'}
           </Text>
         </View>
+        {session && (
+          <TouchableOpacity
+            onPress={() => navigation.navigate('Leaderboard')}
+            style={[styles.leaderboardButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+            accessibilityRole="button"
+            accessibilityLabel="Open the leaderboard"
+          >
+            <MaterialIcons name="emoji-events" size={22} color={isDarkMode ? '#FFD166' : '#B7791F'} />
+            <Text style={[styles.leaderboardButtonText, { color: colors.text }]}>Leaderboard</Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       <View onLayout={(event) => { accountPanelYRef.current = event.nativeEvent.layout.y; }}>
@@ -349,6 +360,19 @@ const styles = StyleSheet.create({
   headerCopy: {
     flex: 1,
     minWidth: 0,
+  },
+  leaderboardButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 22,
+    borderWidth: 1,
+  },
+  leaderboardButtonText: {
+    fontSize: 14,
+    fontWeight: '800',
   },
   title: {
     fontSize: 30,

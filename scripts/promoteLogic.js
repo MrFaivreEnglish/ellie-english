@@ -191,7 +191,8 @@ const toBundledGrammarLesson = (lesson) => {
   const cards = Array.isArray(lesson.cards) ? lesson.cards : [];
   const exercises = Array.isArray(lesson.exercises) ? lesson.exercises : [];
   const translateExercises = Array.isArray(lesson.translateExercises) ? lesson.translateExercises : [];
-  if (!id || !title || (!cards.length && !exercises.length && !translateExercises.length)) return null;
+  const reorderExercises = Array.isArray(lesson.reorderExercises) ? lesson.reorderExercises : [];
+  if (!id || !title || (!cards.length && !exercises.length && !translateExercises.length && !reorderExercises.length)) return null;
 
   return {
     id,
@@ -203,7 +204,10 @@ const toBundledGrammarLesson = (lesson) => {
     reorder: lesson.reorder === true,
     cards,
     exercises,
+    // Only when there are some, so a lesson promoted before reorder lists existed keeps its file as it was.
+    ...(reorderExercises.length ? { reorderExercises } : {}),
     translateExercises,
+    ...(lesson.hideFill === true ? { hideFill: true } : {}),
   };
 };
 
@@ -332,8 +336,190 @@ const planRemoval = (existing, query) => {
   return { match, order, indexSource: renderIndex(order) };
 };
 
+// ---- Edits to the chapters already in the app ----
+// The owner renames a built-in chapter or changes its link in Studio ("Already in Ellie"). Those edits live in
+// the live row and are applied on top of the app; promote also writes the new title and link into the chapter
+// files (content/lessons/*Chapters.ts), so the app no longer needs the edit. Hiding a chapter and re-linking its
+// lessons are not copied.
+
+const STRING = `(?:'((?:\\\\.|[^'\\\\\\n])*)'|"((?:\\\\.|[^"\\\\\\n])*)")`;
+// A chapter in a source file: its title, then its link on the next line.
+const CHAPTER = new RegExp(`(^[ \\t]*title:[ \\t]*)${STRING}(,[ \\t]*\\r?\\n[ \\t]*url:[ \\t]*)${STRING}`, 'gm');
+const CATEGORY_TITLE = new RegExp(`ChapterCategory\\s*=\\s*\\{\\s*title:\\s*${STRING}`);
+
+const unescapeLiteral = (body) => body.replace(/\\(.)/g, (_match, char) => char);
+// Written with the quotes the file already uses for that value.
+const literal = (value, quote) => {
+  const body = value.replace(/\\/g, '\\\\').split(quote).join(`\\${quote}`);
+  return `${quote}${body}${quote}`;
+};
+const literalOf = (single, double) => (single !== undefined ? unescapeLiteral(single) : unescapeLiteral(double));
+
+const chaptersIn = (source) =>
+  [...source.matchAll(CHAPTER)].map((match) => ({
+    index: match.index,
+    length: match[0].length,
+    head: match[1],
+    titleQuote: match[2] !== undefined ? "'" : '"',
+    title: literalOf(match[2], match[3]),
+    middle: match[4],
+    urlQuote: match[5] !== undefined ? "'" : '"',
+    url: literalOf(match[5], match[6]),
+  }));
+
+const levelOf = (source) => {
+  const match = source.match(CATEGORY_TITLE);
+  return match ? literalOf(match[1], match[2]).trim() : '';
+};
+
+const usableTitle = (value) => {
+  const title = text(value).replace(/\s+/g, ' ');
+  return title && title.length <= 120 ? title : '';
+};
+const usableUrl = (value) => {
+  const url = text(value);
+  return /^https?:\/\/\S+$/i.test(url) && url.length <= 500 ? url : '';
+};
+
+// `files`: [{ name, source }] for the chapter files. `edits`: the live row's chapterEdits, keyed "6e::Original title".
+// Returns the changed files and what happened to every edit.
+const planChapterEditPromotion = (edits, files) => {
+  const levels = files.map((file) => ({ ...file, level: levelOf(file.source) }));
+  const result = { files: [], applied: [], unchanged: [], notFound: [], ambiguous: [] };
+  const sources = new Map(levels.map((file) => [file.name, file.source]));
+
+  Object.entries(edits && typeof edits === 'object' ? edits : {}).forEach(([id, edit]) => {
+    const title = usableTitle(edit && edit.title);
+    const url = usableUrl(edit && edit.url);
+    if (!title && !url) return;
+    const split = id.indexOf('::');
+    const level = id.slice(0, split).trim();
+    const original = id.slice(split + 2).trim();
+    const file = split > 0 ? levels.find((candidate) => candidate.level === level) : null;
+    const label = `${level}  ${original}`;
+    if (!file) {
+      result.notFound.push(label);
+      return;
+    }
+
+    const source = sources.get(file.name);
+    const chapters = chaptersIn(source);
+    const matches = chapters.filter((chapter) => chapter.title.trim() === original);
+    if (matches.length > 1) {
+      result.ambiguous.push(label);
+      return;
+    }
+    if (!matches.length) {
+      // Promoted before: the chapter already has the new title.
+      if (title && chapters.some((chapter) => chapter.title.trim() === title)) result.unchanged.push(label);
+      else result.notFound.push(label);
+      return;
+    }
+
+    const [chapter] = matches;
+    const nextTitle = title || chapter.title;
+    const nextUrl = url || chapter.url;
+    if (nextTitle === chapter.title && nextUrl === chapter.url) {
+      result.unchanged.push(label);
+      return;
+    }
+    const rewritten = chapter.head + literal(nextTitle, chapter.titleQuote) + chapter.middle + literal(nextUrl, chapter.urlQuote);
+    sources.set(file.name, source.slice(0, chapter.index) + rewritten + source.slice(chapter.index + chapter.length));
+    result.applied.push({ label, title: nextTitle !== chapter.title ? nextTitle : '', url: nextUrl !== chapter.url ? nextUrl : '' });
+  });
+
+  levels.forEach((file) => {
+    if (sources.get(file.name) !== file.source) result.files.push({ name: file.name, source: sources.get(file.name) });
+  });
+  return result;
+};
+
+// ---- Adjustments to lessons that are already promoted ----
+// A lesson promoted from Studio is part of the app, so changing it in Studio (Adjust, under "Ellie's lessons") is an
+// edit applied on top of the app. Promote also writes that edit into the lesson's file, so the app no longer needs it.
+// The file is read back into the lesson it was made from, the edit is applied, and the result goes through the same
+// path as any other lesson (including saving a changed card picture inside the app).
+
+// The lesson a promoted file holds, or null when the file is not in the shape promote writes.
+const readPromotedFile = (source) => {
+  const start = source.search(/\nconst [A-Za-z0-9_$]+ = /);
+  const end = source.lastIndexOf('\n};\n\nexport default');
+  if (start < 0 || end < 0 || end < start) return null;
+  const literal = source.slice(source.indexOf(' = ', start) + 3, end + 2);
+  try {
+    // The file is code promote wrote; the only call in it is require() for the card picture, which is stubbed.
+    const value = new Function('require', 'return (' + literal + ');')(() => '');
+    return value && typeof value === 'object' ? value : null;
+  } catch {
+    return null;
+  }
+};
+
+const flattenCards = (cards) =>
+  (Array.isArray(cards) ? cards : []).flatMap((card) =>
+    card && Array.isArray(card.words)
+      ? card.words.map((word) => ({ english: word.english, french: word.french, group: card.category }))
+      : [{ english: card && card.english, french: card && card.french }]
+  );
+
+const hasVocabularyChange = (edit) =>
+  !!edit && (!!text(edit.title) || !!text(edit.description) || !!text(edit.imageUrl) || !!text(edit.thumbnailUrl) || [1, 2, 3].includes(Number(edit.difficulty)) || (Array.isArray(edit.flashcards) && edit.flashcards.length > 0));
+
+// The promoted vocabulary lessons that have an adjustment, as lessons ready to be written again (the shape Studio
+// publishes). `existing` is what readExisting finds on disk; `edits` is the live row's lessonEdits.vocabulary.
+const adjustedVocabularyLessons = (existing, edits) => {
+  const adjusted = [];
+  existing.forEach((entry) => {
+    const edit = edits && edits[entry.id];
+    if (!hasVocabularyChange(edit)) return;
+    const file = readPromotedFile(entry.source);
+    if (!file) return;
+    adjusted.push({
+      id: entry.id,
+      title: text(edit.title) || file.title,
+      description: text(edit.description) || file.description || '',
+      imageUrl: text(edit.imageUrl) || file.imageUrl || '',
+      thumbnailUrl: text(edit.thumbnailUrl) || file.thumbnailUrl || '',
+      category: file.category,
+      difficulty: [1, 2, 3].includes(Number(edit.difficulty)) ? Number(edit.difficulty) : file.difficulty,
+      flashcards: Array.isArray(edit.flashcards) && edit.flashcards.length ? edit.flashcards : flattenCards(file.flashcards),
+    });
+  });
+  return adjusted;
+};
+
+const hasGrammarChange = (edit) => !!edit && (!!text(edit.title) || !!text(edit.description) || !!text(edit.imageUrl));
+
+// The same for promoted grammar lessons: a new title, description or picture.
+const adjustedGrammarLessons = (existing, edits) => {
+  const adjusted = [];
+  existing.forEach((entry) => {
+    const edit = edits && edits[entry.id];
+    if (!hasGrammarChange(edit)) return;
+    const file = readPromotedFile(entry.source);
+    if (!file) return;
+    adjusted.push({
+      ...file,
+      title: text(edit.title) || file.title,
+      description: text(edit.description) || file.description || '',
+      imageUrl: text(edit.imageUrl) || file.imageUrl,
+    });
+  });
+  return adjusted;
+};
+
+// A Studio lesson with the id of one of the app's own lessons is that lesson, edited in Studio. It stays in Studio and
+// is not promoted: written as a file, it would be a second lesson with the same id.
+const splitBuiltInEdits = (published, builtInIds) => {
+  const edited = [];
+  const rest = [];
+  published.forEach((lesson) => (lesson && builtInIds.has(String(lesson.id)) ? edited : rest).push(lesson));
+  return { edited, rest };
+};
+
 module.exports = {
   MARKER,
+  splitBuiltInEdits,
   THUMBNAIL_DIR,
   toBundledVocabularyLesson,
   toBundledGrammarLesson,
@@ -348,5 +534,9 @@ module.exports = {
   planPromotion,
   planGrammarPromotion,
   planChapterPromotion,
+  planChapterEditPromotion,
+  readPromotedFile,
+  adjustedVocabularyLessons,
+  adjustedGrammarLessons,
   planRemoval,
 };

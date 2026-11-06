@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { syncXPToCloudIfSignedIn } from '../account/accountStorage';
+import type { XpSourceId } from '../leaderboard/leaderboardLogic';
+import { DAILY_XP_KEY, recordDailyXp, syncDailyXpToCloud } from './dailyXpStorage';
 import { applyDailyXpTaper, REPLAY_XP_FRACTION } from './xpRewards';
 
 const XP_KEY = 'TOTAL_XP';
@@ -151,7 +153,8 @@ export const clearLocalXPProgress = async () => {
         key.startsWith(`${DAILY_WORD_XP_PREFIX}_`) ||
         key.startsWith(`${DAILY_ACTIVITY_XP_PREFIX}_`) ||
         key.startsWith(`${DAILY_PRACTICE_PREFIX}_`) ||
-        key.startsWith(`${DAILY_GRANTED_XP_PREFIX}_`)
+        key.startsWith(`${DAILY_GRANTED_XP_PREFIX}_`) ||
+        key === DAILY_XP_KEY
     );
 
     pendingStringSetAdds.clear();
@@ -167,12 +170,21 @@ export const clearLocalXPProgress = async () => {
 /**
  * Adds XP verbatim. Earning paths should use `grantXP` instead so the day's soft cap
  * applies — this stays for corrections and restores, where a figure is already final.
+ * Every gain is also written to the day's log (with `source`, for the leaderboard chip) and
+ * copied to the weekly leaderboard.
  */
-export const addXP = async (amount: number): Promise<number> => {
+export const addXP = async (amount: number, source: XpSourceId = 'other'): Promise<number> => {
   if (!Number.isFinite(amount)) return getXP();
   const currentXP = await getXP();
   const newXP = normalizeXP(currentXP + amount);
   await setXP(newXP);
+
+  const gained = newXP - currentXP;
+  if (gained > 0) {
+    await recordDailyXp(gained, source);
+    void syncDailyXpToCloud();
+  }
+
   return newXP;
 };
 
@@ -191,7 +203,7 @@ export const getGrantedXPToday = async (): Promise<number> => {
  * the returned figure rather than what they asked for, or the "+N XP" they promised won't
  * match what the student's total actually moved by.
  */
-export const grantXP = async (amount: number): Promise<number> => {
+export const grantXP = async (amount: number, source: XpSourceId = 'other'): Promise<number> => {
   const requested = normalizeXP(amount);
   if (requested <= 0) return 0;
 
@@ -204,7 +216,7 @@ export const grantXP = async (amount: number): Promise<number> => {
       todayKey(DAILY_GRANTED_XP_PREFIX),
       `${grantedToday + granted}`
     );
-    await addXP(granted);
+    await addXP(granted, source);
     return granted;
   } catch {
     return 0;
@@ -275,7 +287,8 @@ export const markPracticeActivityToday = async (activityKey: string) => {
 export const awardActivityXPOnceToday = async (
   activityKey: string,
   amount: number,
-  replayFraction: number = REPLAY_XP_FRACTION
+  replayFraction: number = REPLAY_XP_FRACTION,
+  source: XpSourceId = 'other'
 ): Promise<number> => {
   const normalizedKey = activityKey.trim();
   const normalizedAmount = normalizeXP(amount);
@@ -291,11 +304,11 @@ export const awardActivityXPOnceToday = async (
     // Already earned full XP for this today — give a smaller replay reward instead of
     // nothing, so redoing an exercise still feels worthwhile.
     if (awardedKeys.has(normalizedKey)) {
-      return grantXP(Math.round(normalizedAmount * replayFraction));
+      return grantXP(Math.round(normalizedAmount * replayFraction), source);
     }
 
     await addStringSetValue(storageKey, normalizedKey);
-    return grantXP(normalizedAmount);
+    return grantXP(normalizedAmount, source);
   } catch {
     return 0;
   }

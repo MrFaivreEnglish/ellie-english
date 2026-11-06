@@ -6,6 +6,7 @@ import { clearAccountSession, loadAccountSession, type AccountSession } from '..
 import TeacherSpaceScreen from '../features/packs/TeacherSpaceScreen';
 import { StudioTextProvider } from '../features/packs/studioText';
 import StudioLogin from './StudioLogin';
+import { installStudioWebStyles } from '../features/packs/studioWebStyles';
 
 // Ellie Studio: a separate web app (same repo, same backend) where teachers build their own
 // version of Ellie. Students never see it; they use the Ellie app with a teacher's code.
@@ -16,6 +17,7 @@ function StudioInner() {
 
   useEffect(() => {
     if (Platform.OS === 'web' && typeof document !== 'undefined') document.title = 'Ellie Studio';
+    installStudioWebStyles();
     let active = true;
     loadAccountSession()
       .then((existing) => {

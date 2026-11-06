@@ -67,7 +67,7 @@ const awardBonusXpOnce = async (dayKey: string) => {
     await AsyncStorage.setItem(BONUS_DAYS_AWARDED_KEY, JSON.stringify([...awarded, dayKey].slice(-MAX_TRACKED_DAYS)));
     // Loaded lazily: xpStorage pulls in the account/cloud layer, which the streak code shouldn't.
     const { addXP } = require('./xpStorage') as typeof import('./xpStorage');
-    await addXP(BONUS_DAY_XP);
+    await addXP(BONUS_DAY_XP, 'bonus');
   } catch {}
 };
 

@@ -87,7 +87,7 @@ describe('weekly goal', () => {
     setDay('2026-03-12');
     await answer(DAILY_GOAL + 5); // answers past the goal don't pay again
     expect(mockAddXP).toHaveBeenCalledTimes(1);
-    expect(mockAddXP).toHaveBeenCalledWith(BONUS_DAY_XP);
+    expect(mockAddXP).toHaveBeenCalledWith(BONUS_DAY_XP, 'bonus');
 
     const week = await getGoalWeek();
     expect(week.states).toEqual(['goal', 'goal', 'goal', 'bonus', 'bonusSlot', 'bonusSlot', 'bonusSlot']);

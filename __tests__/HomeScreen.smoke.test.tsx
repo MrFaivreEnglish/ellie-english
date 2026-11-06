@@ -1,12 +1,14 @@
 import { act, render } from '@testing-library/react-native';
 
+const mockSession: { current: unknown } = { current: null };
+
 jest.mock('../features/account/AccountContext', () => ({
   useAccount: () => ({
     isConfigured: true,
     isLoading: false,
     isSyncing: false,
     syncStatus: 'idle',
-    session: null,
+    session: mockSession.current,
     error: null,
     lastSyncAt: null,
     signIn: jest.fn(),
@@ -59,6 +61,28 @@ jest.mock('../features/lessons/customLessonStorage', () => ({
 }));
 
 describe('HomeScreen', () => {
+  beforeEach(() => {
+    mockSession.current = null;
+  });
+
+  it('offers the leaderboard only to a student with an account connected', async () => {
+    const signedOut = render(<HomeScreen />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(signedOut.queryByLabelText('Open the leaderboard')).toBeNull();
+    signedOut.unmount();
+
+    mockSession.current = { token: 't', user: { id: 'me', username: 'me', displayName: 'me', xp: 0 } };
+    const signedIn = render(<HomeScreen />);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(signedIn.getByLabelText('Open the leaderboard')).toBeTruthy();
+  });
+
   it('renders without crashing', async () => {
     const { getAllByText } = render(<HomeScreen />);
     await act(async () => {

@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
-import Text from '../features/shared/ThemedText';
-import { useTheme } from '../features/settings/ThemeContext';
+import Text from '../features/packs/StudioFontText';
+import { useTheme } from '../features/packs/studioTokens';
 import {
   createSupabaseAccount,
+  signInWithEmail,
   signInWithSupabase,
   type AccountSession,
 } from '../features/account/accountStorage';
 import { useStudioText } from '../features/packs/studioText';
-import { LanguageSwitch, ThemeToggle, useStudioTones } from '../features/packs/StudioParts';
+import { useStudioTones } from '../features/packs/StudioParts';
+import { LanguageSegmented, ThemeButton } from '../features/packs/StudioShell';
 
 const FONT_FAMILY = Platform.select({
   web: 'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
@@ -31,8 +33,11 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
     setError('');
     setIsBusy(true);
     try {
+      // An email address is the owner's separate account; anything else is a normal Ellie username.
       const session = mode === 'signin'
-        ? await signInWithSupabase(username, password)
+        ? username.includes('@')
+          ? await signInWithEmail(username, password)
+          : await signInWithSupabase(username, password)
         : await createSupabaseAccount(username, password, 0);
       onSignedIn(session);
     } catch (caught) {
@@ -50,8 +55,8 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
         <View style={styles.header}>
           <Text style={[styles.brand, { color: colors.primary }]}>{t('loginTitle')}</Text>
           <View style={styles.headerTools}>
-            <LanguageSwitch />
-            <ThemeToggle />
+            <LanguageSegmented />
+            <ThemeButton />
           </View>
         </View>
         <Text style={[styles.body, { color: colors.secondaryText }]}>
@@ -60,12 +65,12 @@ export default function StudioLogin({ onSignedIn }: { onSignedIn: (session: Acco
         <TextInput
           value={username}
           onChangeText={setUsername}
-          placeholder={t('username')}
+          placeholder={mode === 'signin' ? t('usernameOrEmail') : t('username')}
           placeholderTextColor={colors.secondaryText}
           autoCapitalize="none"
           autoCorrect={false}
           style={[styles.input, { color: colors.text, borderColor: colors.border, backgroundColor: colors.surface }]}
-          accessibilityLabel={t('username')}
+          accessibilityLabel={mode === 'signin' ? t('usernameOrEmail') : t('username')}
         />
         <TextInput
           value={password}
