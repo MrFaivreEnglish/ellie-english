@@ -16,7 +16,7 @@ const ShouldGrammar = {
         ],
         examples: [
           { en: '**You should confess** to her.', fr: 'Tu devrais lui avouer tes sentiments.' },
-          { en: '**They should speak**.', fr: 'Ils devraient se parler.' },
+          { en: '**They should speak**.', fr: 'Ils devraient parler.' },
         ],
       },
       {

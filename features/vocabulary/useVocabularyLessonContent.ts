@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Image as ExpoImage } from 'expo-image';
 import { getLessonImage, getLessonThumbnailSource } from './vocabularyUtils';
 import { Word } from '../../types/VocabularyTypes';
+import { dedupeWordsByCardText } from './knownWords';
 import type { VocabGroup } from '../../types/lessonTypes';
 
 export type MixedVocabularyImageCard = {
@@ -198,15 +199,17 @@ export function useVocabularyLessonContent(
   }, [imageAspectRatio, imageStageContentSize]);
 
 
+  // Each card text appears once, so matching never shows the same word twice (a word listed in
+  // two groups, or shared by mixed lessons).
   const filteredWords = useMemo(() => {
-    if (!categories.length) return allWords;
-    if (!selectedCategories?.length) return allWords;
+    if (!categories.length) return dedupeWordsByCardText(allWords);
+    if (!selectedCategories?.length) return dedupeWordsByCardText(allWords);
 
     const chosen = lesson.flashcards
       .filter((c: any) => selectedCategories.includes(c.category))
       .flatMap((c: any) => c.words);
 
-    return chosen.length ? chosen : allWords;
+    return dedupeWordsByCardText(chosen.length ? chosen : allWords);
   }, [lesson?.flashcards, allWords, categories.length, selectedCategories]);
 
   const activeCategoryKey = useMemo(() => {

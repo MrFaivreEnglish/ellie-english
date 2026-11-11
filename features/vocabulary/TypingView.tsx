@@ -399,8 +399,8 @@ export default function TypingView({
       ? 'Great typing!'
       : 'Nice work!';
   const completionSubtitleText = accuracy === 100
-    ? 'Clean round. You got every word.'
-    : 'You finished the round. Nice work!';
+    ? 'You got every word right.'
+    : `You typed all ${safeWords.length} words.`;
   const playSuccessSound = useCallback(() => {
     replayPooledSoundEffect([successPlayer, successPlayerAlt], successVoiceCursor);
   }, [successPlayer, successPlayerAlt]);
@@ -1746,6 +1746,7 @@ export default function TypingView({
           { emoji: XP_EMOJI, value: displayedTypingSessionXp, label: 'XP' },
           ...(typingBonusXp > 0 ? [{ emoji: '⭐', value: `+${typingBonusXp}`, label: 'Perfect bonus' }] : []),
         ]}
+        mainStat={`${accuracy}% correct`}
         reviewWords={weakWords}
         colors={colors as any}
         isDarkMode={isDarkMode ?? false}

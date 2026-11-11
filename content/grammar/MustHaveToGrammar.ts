@@ -58,7 +58,7 @@ const MustHaveToGrammar = {
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Je dois aller.",
+    prompt: "Je dois y aller.",
     answer: "I have to go.",
     wordBank: ["I", "have", "to", "go."]
   },

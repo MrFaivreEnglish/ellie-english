@@ -395,6 +395,8 @@ const planChapterEditPromotion = (edits, files) => {
     const split = id.indexOf('::');
     const level = id.slice(0, split).trim();
     const original = id.slice(split + 2).trim();
+    // "6e::" renames a level for students. That stays an edit in the live row (the level's name is how the app finds its chapters).
+    if (split > 0 && !original) return;
     const file = split > 0 ? levels.find((candidate) => candidate.level === level) : null;
     const label = `${level}  ${original}`;
     if (!file) {

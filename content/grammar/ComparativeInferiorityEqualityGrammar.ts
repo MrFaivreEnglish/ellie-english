@@ -39,11 +39,11 @@ translateExercises: [
     wordBank: ["This", "bag", "is", "less", "expensive.", "more"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Cette boîte est aussi lourde.",
-    answer: "This box is as heavy.",
-    wordBank: ["This", "box", "is", "as", "heavy.", "than"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Cette boîte est aussi lourde que la valise.",
+    answer: "This box is as heavy as the suitcase.",
+    wordBank: ["This box","is","as","heavy","as","the suitcase.","than"]
   },
   {
     type: 'translate',
@@ -53,11 +53,11 @@ translateExercises: [
     wordBank: ["This", "work", "is", "less", "tiring.", "more"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Ce film est aussi intéressant.",
-    answer: "This movie is as interesting.",
-    wordBank: ["This", "movie", "is", "as", "interesting.", "than"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Ce film est aussi intéressant que le livre.",
+    answer: "This movie is as interesting as the book.",
+    wordBank: ["This movie","is","as","interesting","as","the book.","than"]
   },
   {
     type: 'translate',
@@ -67,11 +67,11 @@ translateExercises: [
     wordBank: ["This", "test", "is", "more", "difficult.", "less"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Le train est aussi rapide.",
-    answer: "The train is as fast.",
-    wordBank: ["The", "train", "is", "as", "fast.", "than"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Le train est aussi rapide que la voiture.",
+    answer: "The train is as fast as the car.",
+    wordBank: ["The train","is","as","fast","as","the car.","than"]
   },
   {
     type: 'translate',
@@ -102,11 +102,11 @@ translateExercises: [
     wordBank: ["This", "cake", "is", "less", "sweet.", "more"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Cette image est aussi claire.",
-    answer: "This picture is as clear.",
-    wordBank: ["This", "picture", "is", "as", "clear.", "than"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Cette image est aussi claire que la photo.",
+    answer: "This picture is as clear as the photo.",
+    wordBank: ["This picture","is","as","clear","as","the photo.","than"]
   },
   {
     type: 'translate',
@@ -116,11 +116,11 @@ translateExercises: [
     wordBank: ["This", "street", "is", "less", "safe.", "more"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Ce jeu est aussi populaire.",
-    answer: "This game is as popular.",
-    wordBank: ["This", "game", "is", "as", "popular.", "than"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Ce jeu est aussi populaire que le football.",
+    answer: "This game is as popular as football.",
+    wordBank: ["This game","is","as","popular","as","football.","than"]
   },
   {
     type: 'translate',
@@ -137,11 +137,11 @@ translateExercises: [
     wordBank: ["The", "bus", "is", "more", "crowded.", "less"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "L'eau est aussi froide.",
-    answer: "The water is as cold.",
-    wordBank: ["The", "water", "is", "as", "cold.", "than"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "L'eau est aussi froide que la glace.",
+    answer: "The water is as cold as ice.",
+    wordBank: ["The water","is","as","cold","as","ice.","than"]
   },
   {
     type: 'translate',
@@ -165,11 +165,11 @@ translateExercises: [
     wordBank: ["This", "door", "is", "less", "narrow.", "more"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Son bureau est aussi soigné.",
-    answer: "His desk is as neat.",
-    wordBank: ["His", "desk", "is", "as", "neat.", "than"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Son bureau est aussi soigné que le mien.",
+    answer: "His desk is as neat as mine.",
+    wordBank: ["His desk","is","as","neat","as","mine.","than"]
   }
 ],
 

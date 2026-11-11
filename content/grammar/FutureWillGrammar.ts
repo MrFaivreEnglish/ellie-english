@@ -8,7 +8,7 @@ const FutureWillGrammar = {
     cards: [
       {
         eyebrow: 'Le futur (will)',
-        paragraph: 'Pour parler de ce qui arrivera dans longtemps.',
+        paragraph: "Pour parler de l'avenir : prévisions, promesses, décisions.",
         tip: 'Formule : sujet + will + base verbale.',
         columns: [
           {

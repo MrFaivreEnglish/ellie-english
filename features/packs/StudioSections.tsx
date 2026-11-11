@@ -23,6 +23,7 @@ export type Section =
   | 'chapters'
   | 'grammar'
   | 'teachers'
+  | 'leaderboard'
   // The owner's grammar page.
   | 'ownerGrammar';
 type Draft = PackDraft;

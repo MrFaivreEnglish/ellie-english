@@ -189,6 +189,7 @@ const en = {
   urlPlaceholder: 'https://digipad.app/...',
   urlProblem: 'The link must start with http:// or https://',
   renameGroup: 'Rename group',
+  levelNameLabel: 'Name students see',
   groupNamePlaceholder: 'New group name',
 
   // Grammar
@@ -386,6 +387,20 @@ const en = {
   descriptionLabel: 'Short description (optional)',
   descriptionPlaceholder: 'One sentence about the lesson',
   fixedPlace: 'Fixed place {count}',
+
+  // Leaderboard (owner)
+  navLeaderboard: 'Leaderboard',
+  navLeaderboardHint: 'Who is earning XP',
+  lbTitle: 'Leaderboard',
+  lbSubtitle: 'Every student with an account, ranked by XP. Only you see the full list.',
+  lbWeek: 'This week',
+  lbYear: 'School year',
+  lbRefresh: 'Refresh',
+  lbCount: '{count} students',
+  lbHiddenCount: '{count} hidden',
+  lbHidden: 'Hidden',
+  lbEmpty: 'No student has an account yet.',
+  lbNote: 'Students who hid themselves from the leaderboard are marked Hidden: the students cannot see them, you can. The week starts on Monday; the school year on 1 September.',
 
   // Admin
   adminTitle: 'Teachers',
@@ -746,6 +761,7 @@ const fr: Record<keyof typeof en, string> = {
   urlPlaceholder: 'https://digipad.app/...',
   urlProblem: 'Le lien doit commencer par http:// ou https://',
   renameGroup: 'Renommer le groupe',
+  levelNameLabel: 'Nom que voient les élèves',
   groupNamePlaceholder: 'Nouveau nom du groupe',
 
   grammarTitle: 'Grammaire visible par vos élèves',
@@ -939,6 +955,19 @@ const fr: Record<keyof typeof en, string> = {
   descriptionLabel: 'Courte description (facultatif)',
   descriptionPlaceholder: 'Une phrase sur la leçon',
   fixedPlace: 'Place fixe {count}',
+
+  navLeaderboard: 'Classement',
+  navLeaderboardHint: 'Qui gagne de l’XP',
+  lbTitle: 'Classement',
+  lbSubtitle: 'Tous les élèves ayant un compte, classés par XP. Vous seul voyez la liste complète.',
+  lbWeek: 'Cette semaine',
+  lbYear: 'Année scolaire',
+  lbRefresh: 'Actualiser',
+  lbCount: '{count} élèves',
+  lbHiddenCount: '{count} masqués',
+  lbHidden: 'Masqué',
+  lbEmpty: 'Aucun élève n’a encore de compte.',
+  lbNote: 'Les élèves qui se sont masqués du classement sont marqués Masqué : les élèves ne les voient pas, vous si. La semaine commence le lundi ; l’année scolaire le 1er septembre.',
 
   adminTitle: 'Enseignants',
   adminSubtitle: 'Toutes les personnes qui construisent un Ellie. Suspendez un enseignant pour arrêter de servir son Ellie, ou supprimez-le.',

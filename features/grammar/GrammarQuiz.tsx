@@ -30,8 +30,8 @@ import {
   warmUpSoundEffect,
 } from '../shared/soundEffects';
 import { getGrammarLessonProgressKey } from './grammarProgressStorage';
-import { getXP, grantXP, previewGrantXP } from '../progress/xpStorage';
-import { PERFECT_RUN_XP_MULTIPLIER } from '../progress/xpRewards';
+import { awardActivityXPBatch, getXP, previewActivityXPBatch } from '../progress/xpStorage';
+import { PERFECT_RUN_XP_MULTIPLIER, REPLAY_XP_FRACTION } from '../progress/xpRewards';
 import { saveLastLesson } from '../progress/lastLessonStorage';
 import { unlockMode } from '../progress/modeUnlockStorage';
 import PracticeSheet from '../shared/PracticeSheet';
@@ -175,6 +175,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     incorrectAnswer,
     answerSaveMessage,
     grammarSessionXp,
+    pendingXp,
     lastGrammarXpGain,
     isComplete,
     isGameMode,
@@ -397,20 +398,29 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   // The day's soft cap can reduce what this session is actually worth, and that isn't
   // knowable from the session alone — resolve it (read-only) before the completion screen
   // promises a figure. Falls back to the earned amount until the preview lands.
+  // Each question is priced on its own (full the first time today, replay share after) with
+  // the perfect-run bonus applied per question, exactly as claiming will bank it.
+  const pendingXpToBank = useMemo(
+    () => pendingXp.map((item) => ({
+      activityKey: item.activityKey,
+      amount: isGrammarSessionPerfect ? Math.round(item.amount * PERFECT_RUN_XP_MULTIPLIER) : item.amount,
+    })),
+    [pendingXp, isGrammarSessionPerfect]
+  );
   const [resolvedGrammarSessionXp, setResolvedGrammarSessionXp] = useState<number | null>(null);
   useEffect(() => {
-    if (!isComplete || earnedGrammarSessionXp <= 0) {
+    if (!isComplete || pendingXpToBank.length === 0) {
       setResolvedGrammarSessionXp(null);
       return;
     }
 
     let active = true;
-    previewGrantXP(earnedGrammarSessionXp)
-      .then((granted) => { if (active) setResolvedGrammarSessionXp(granted); })
+    previewActivityXPBatch(pendingXpToBank, REPLAY_XP_FRACTION)
+      .then((granted) => { if (active && !sessionXpAwardedRef.current) setResolvedGrammarSessionXp(granted); })
       .catch(() => {});
 
     return () => { active = false; };
-  }, [isComplete, earnedGrammarSessionXp]);
+  }, [isComplete, pendingXpToBank]);
 
   const displayedGrammarSessionXp = resolvedGrammarSessionXp ?? earnedGrammarSessionXp;
   const grammarBonusXp = Math.max(0, displayedGrammarSessionXp - grammarSessionXp);
@@ -426,14 +436,14 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   // Banked only when the student claims it on the end screen — leaving without
   // claiming forfeits the session's XP.
   const claimGrammarSessionXp = useCallback(async () => {
-    if (sessionXpAwardedRef.current || grammarSessionXp <= 0) return 0;
+    if (sessionXpAwardedRef.current || pendingXpToBank.length === 0) return 0;
     sessionXpAwardedRef.current = true;
 
-    const granted = await grantXP(earnedGrammarSessionXp, 'grammar');
+    const granted = await awardActivityXPBatch(pendingXpToBank, REPLAY_XP_FRACTION, 'grammar');
     setResolvedGrammarSessionXp(granted);
     dispatchSession({ type: 'SET_TOTAL_XP', totalXp: await getXP() });
     return granted;
-  }, [grammarSessionXp, earnedGrammarSessionXp, dispatchSession]);
+  }, [pendingXpToBank, dispatchSession]);
 
   useEffect(() => {
     setActiveCardHeight(fitQuizCardHeight);
@@ -528,6 +538,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     userAnswer,
     isGameMode,
     lives,
+    pendingXp,
     isGrammarSpeechEnabled,
     activeContentRef: optionsContainerRef,
     containerRef: exerciseContainerRef,

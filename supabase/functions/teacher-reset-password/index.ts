@@ -31,6 +31,8 @@ const normalizeUsername = (username: string) =>
   username
     .trim()
     .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
     .replace(/\s+/g, '')
     .replace(/[^a-z0-9._-]/g, '');
 

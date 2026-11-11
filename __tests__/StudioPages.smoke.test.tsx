@@ -805,6 +805,23 @@ describe('Chapters page', () => {
       expect(getByText(`Ellie's chapters`)).toBeTruthy();
     });
 
+    it('renames a level for students under its real name, and puts the original name back', () => {
+      const { getByLabelText, getByText } = show(ChaptersPage);
+      fireEvent.press(getByLabelText(header));
+      fireEvent.changeText(getByLabelText(`Name students see: ${level.title}`), 'Sixième');
+      fireEvent.press(getByText('Save'));
+      expect(latest.builtInEdits!.chapters).toEqual({ [`${level.title}::`]: { title: 'Sixième' } });
+      // The list shows the new name, and its chapters are still found under the real one.
+      expect(getByText(`${level.icon ?? ''} Sixième`.trim())).toBeTruthy();
+      fireEvent.press(getByLabelText(`Adjust: ${first.title}`));
+      fireEvent.changeText(getByLabelText('Chapter title'), 'A better title');
+      saveDraft();
+      expect(Object.keys(latest.builtInEdits!.chapters).sort()).toEqual([id, `${level.title}::`].sort());
+      fireEvent.press(getByText('Restore the original'));
+      expect(latest.builtInEdits!.chapters[`${level.title}::`]).toBeUndefined();
+      expect(latest.builtInEdits!.chapters[id]).toEqual({ title: 'A better title' });
+    });
+
     it('stores only what changed and refuses a link that is not a web address', () => {
       const { getByLabelText, getByText } = show(ChaptersPage);
       fireEvent.press(getByLabelText(header));

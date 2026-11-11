@@ -26,7 +26,7 @@ const CanGrammar = {
         paragraph: "Formule : sujet + can't + base verbale.",
         examples: [
           { en: "No, **Lyra can't swim**.", fr: 'Non, Lyra ne sait pas nager.' },
-          { en: "**They can't speak**.", fr: 'Ils ne peuvent pas se parler.' },
+          { en: "**They can't speak**.", fr: 'Ils ne peuvent pas parler.' },
         ],
       },
     ],

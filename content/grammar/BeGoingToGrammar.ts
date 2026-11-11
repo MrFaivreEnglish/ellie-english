@@ -116,7 +116,7 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Je ne vais pas acheter une voiture.",
+    prompt: "Je ne vais pas acheter de voiture.",
     answer: "I am not going to buy a car.",
     wordBank: ["I", "am", "is", "are", "not", "going to", "buy", "a car."]
   },

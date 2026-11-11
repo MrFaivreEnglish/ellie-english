@@ -54,18 +54,16 @@ export default function VocabRushGameOverCard({
   const [xpReady, setXpReady] = useState(false);
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [flowFinished, setFlowFinished] = useState(false);
-  const hasShownLevelUpRef = useRef(false);
+  const [xpClaimed, setXpClaimed] = useState(false);
   const claimStartedRef = useRef(false);
-  const pendingActionRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!visible) {
       setXpReady(false);
       setShowLevelUp(false);
       setFlowFinished(false);
-      hasShownLevelUpRef.current = false;
+      setXpClaimed(false);
       claimStartedRef.current = false;
-      pendingActionRef.current = null;
       return;
     }
 
@@ -93,30 +91,38 @@ export default function VocabRushGameOverCard({
   const previousXP = currentXP;
   const totalAfterRunXP = currentXP + sessionXp;
   const didLevelUp = sessionXp > 0 && getXPLevel(previousXP) < getXPLevel(totalAfterRunXP);
-  const continueAfterClaim = (action: () => void) => {
+  // Same flow as the shared end screen: Claim banks the XP and the card stays; a level-up
+  // opens as a popup on top; then the button offers the next round.
+  const claimXP = () => {
     if (claimStartedRef.current) return;
     claimStartedRef.current = true;
     void Promise.resolve(onClaimXP?.()).catch(() => {});
-    if (didLevelUp && !hasShownLevelUpRef.current) {
-      hasShownLevelUpRef.current = true;
-      pendingActionRef.current = action;
-      setShowLevelUp(true);
-      return;
-    }
-    setFlowFinished(true);
-    action();
+    setXpClaimed(true);
+    if (didLevelUp) setShowLevelUp(true);
   };
+  const playAgain = () => {
+    setFlowFinished(true);
+    onPlayAgain();
+  };
+  // Back arrow. Leaving before claiming still saves the run's XP.
   const closeResult = () => {
-    if (claimStartedRef.current) return;
-    claimStartedRef.current = true;
+    if (!claimStartedRef.current && sessionXp > 0) {
+      claimStartedRef.current = true;
+      void Promise.resolve(onClaimXP?.()).catch(() => {});
+    }
     setFlowFinished(true);
     onBack();
   };
+  const goToLeaderboard = () => {
+    setFlowFinished(true);
+    setTimeout(() => onGoToAccount?.('leaderboard'), 220);
+  };
+  const needsClaim = sessionXp > 0 && !xpClaimed;
 
   return (
     <DesktopTypographyProvider mode="fit">
       <>
-      {!showLevelUp && !flowFinished && (
+      {!flowFinished && (
         <View style={[styles.pageBackground, { backgroundColor: isDarkMode ? 'rgba(7,15,28,0.62)' : 'rgba(20,20,25,0.55)' }]}>
           <ScrollView
             style={styles.scroll}
@@ -156,15 +162,21 @@ export default function VocabRushGameOverCard({
                   ]}
                 />
 
-                <SessionResultActions
-                  colors={themeColors}
-                  isDarkMode={isDarkMode}
-                  primaryLabel={`Claim ${sessionXp} XP`}
-                  onPrimary={() => continueAfterClaim(onPlayAgain)}
-                  // Banks the XP first, so the board already counts this round.
-                  leaderboardLabel="Claim XP and see the leaderboard"
-                  onLeaderboard={session && onGoToAccount ? () => continueAfterClaim(() => { setTimeout(() => onGoToAccount('leaderboard'), 220); }) : undefined}
-                />
+                <View>
+                  <SessionResultActions
+                    colors={themeColors}
+                    isDarkMode={isDarkMode}
+                    primaryLabel={needsClaim ? `Claim ${sessionXp} XP` : 'Play again'}
+                    onPrimary={needsClaim ? claimXP : playAgain}
+                    // Only once the XP is banked, so the board already counts this round.
+                    onLeaderboard={session && onGoToAccount && !needsClaim ? goToLeaderboard : undefined}
+                  />
+                  {needsClaim && (
+                    <Text style={[styles.claimHint, { color: themeColors.secondaryText }]}>
+                      Your XP is saved when you claim it.
+                    </Text>
+                  )}
+                </View>
               </SessionResultCard>
             </View>
           </ScrollView>
@@ -177,17 +189,10 @@ export default function VocabRushGameOverCard({
         sessionXP={sessionXp}
         colors={themeColors}
         isDarkMode={isDarkMode}
-        onDismiss={() => {
-          setFlowFinished(true);
-          setShowLevelUp(false);
-          const action = pendingActionRef.current;
-          pendingActionRef.current = null;
-          action?.();
-        }}
-        dismissLabel="Continue"
+        // Closing the popup (or "Not now" on a reward) goes back to the card.
+        onDismiss={() => setShowLevelUp(false)}
+        hasBackdropUnderlay
         onGoToAccount={onGoToAccount ? () => {
-
-          pendingActionRef.current = null;
           setFlowFinished(true);
           setShowLevelUp(false);
 
@@ -227,6 +232,12 @@ const styles = StyleSheet.create({
   scroll: {
     flex: 1,
     width: '100%',
+  },
+  claimHint: {
+    marginTop: 8,
+    fontSize: 12.5,
+    lineHeight: 16,
+    textAlign: 'center',
   },
   scrollContent: {
     flexGrow: 1,

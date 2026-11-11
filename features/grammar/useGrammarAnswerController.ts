@@ -2,7 +2,7 @@ import { useCallback, type Dispatch, type RefObject } from 'react';
 import type { View } from 'react-native';
 
 import type { GrammarLesson } from '../../types/lessonTypes';
-import { markPracticeActivityToday } from '../progress/xpStorage';
+import { hasActivityXpAwardedToday, markPracticeActivityToday } from '../progress/xpStorage';
 import { XP_REWARDS, REPLAY_XP_FRACTION } from '../progress/xpRewards';
 import { triggerSuccessHaptic, triggerWarningHaptic } from '../shared/haptics';
 import {
@@ -10,7 +10,7 @@ import {
   recordGrammarCorrectAnswer,
 } from './grammarProgressStorage';
 import type { Exercise, ExerciseMode } from './grammarExercises/GrammarExerciseUtils';
-import type { GrammarSessionAction } from './grammarSessionReducer';
+import type { GrammarPendingXp, GrammarSessionAction } from './grammarSessionReducer';
 import type { ShowGrammarFeedback } from './useGrammarFeedback';
 import type { ScheduleGrammarQuizTimer } from './useGrammarQuizTimers';
 
@@ -22,6 +22,7 @@ interface GrammarAnswerControllerOptions {
   userAnswer: string;
   isGameMode: boolean;
   lives: number;
+  pendingXp: GrammarPendingXp[];
   isGrammarSpeechEnabled: boolean;
   activeContentRef: RefObject<View | null>;
   containerRef: RefObject<View | null>;
@@ -47,6 +48,7 @@ export const useGrammarAnswerController = ({
   userAnswer,
   isGameMode,
   lives,
+  pendingXp,
   isGrammarSpeechEnabled,
   activeContentRef,
   containerRef,
@@ -91,16 +93,19 @@ export const useGrammarAnswerController = ({
     const lessonProgressKey = getGrammarLessonProgressKey(current.sourceLesson ?? lesson);
     const answerProgressKey = `${exerciseMode}:${current.question}:${String(current.answer)}`;
 
-    void markPracticeActivityToday(`grammar:${lessonProgressKey}:${answerProgressKey}`);
-    const saveMessage = await recordGrammarCorrectAnswer(lessonProgressKey, answerProgressKey);
+    const activityKey = `grammar:${lessonProgressKey}:${answerProgressKey}`;
+    void markPracticeActivityToday(activityKey);
+    // saveMessage is the lesson's progress (first time ever right, or reviewed); XP follows the
+    // same rule as vocabulary instead: full unless paid full in the last few days
+    // (FULL_XP_SPACING_DAYS), the replay share otherwise
+    // (also for a question met again in this session, e.g. after a Game Mode restart).
+    const [saveMessage, alreadyPaidToday] = await Promise.all([
+      recordGrammarCorrectAnswer(lessonProgressKey, answerProgressKey),
+      hasActivityXpAwardedToday(activityKey),
+    ]);
     const baseXpGain = XP_REWARDS.grammarCorrect + (isGameMode ? XP_REWARDS.grammarGameModeBonus : 0);
-    // 'reviewed' means this exact question was already answered correctly before — still
-    // give a reduced reward so replaying a lesson stays worthwhile instead of a dead end.
-    const xpGain = saveMessage === 'saved'
-      ? baseXpGain
-      : saveMessage === 'reviewed'
-        ? Math.round(baseXpGain * REPLAY_XP_FRACTION)
-        : 0;
+    const isReplay = alreadyPaidToday || pendingXp.some((item) => item.activityKey === activityKey);
+    const xpGain = isReplay ? Math.round(baseXpGain * REPLAY_XP_FRACTION) : baseXpGain;
 
     // XP is only persisted to the account once the lesson is actually completed
     // (see GrammarQuiz's completion effect) — not per answer, so quitting mid-lesson
@@ -109,6 +114,7 @@ export const useGrammarAnswerController = ({
       type: 'SAVE_CORRECT_ANSWER',
       saveMessage,
       xpGain,
+      pending: { activityKey, amount: baseXpGain },
     });
 
     if (isGrammarSpeechEnabled && typeof current.answer === 'string' && current.answer.trim()) {
@@ -137,6 +143,7 @@ export const useGrammarAnswerController = ({
     isGrammarSpeechEnabled,
     lesson,
     lives,
+    pendingXp,
     playSuccess,
     scheduleTimer,
     selectedQuestions,

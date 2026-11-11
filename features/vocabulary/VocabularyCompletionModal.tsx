@@ -27,7 +27,7 @@ import { freshFontFamily } from '../shared/freshDirection';
 import { SOUND_EFFECT_OPTIONS, replaySoundEffect } from '../shared/soundEffects';
 import Text from '../shared/ThemedText';
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
-import { getDesktopTypographyScale, getSheetDensity, isDesktopWebWidth } from '../shared/responsiveLayout';
+import { getDesktopTypographyScale, getSheetDensity } from '../shared/responsiveLayout';
 import useReducedMotion from '../shared/useReducedMotion';
 
 export type SessionResultBanner = {
@@ -71,6 +71,9 @@ interface CompletionModalProps {
   isPerfect?: boolean;
   banner?: SessionResultBanner | null;
   statsItems?: Array<{ emoji: string; value: string | number; label: string }>;
+  // The one stat shown as a pill on the XP card, e.g. "Matched 7 / 7" or "100% correct".
+  // Falls back to the first of statsItems.
+  mainStat?: string;
   sectionLabel?: string;
 }
 
@@ -101,6 +104,7 @@ export default function VocabularyCompletionModal({
   isPerfect,
   banner,
   statsItems,
+  mainStat,
   sectionLabel = 'Vocabulary',
 }: CompletionModalProps) {
   const bigSuccessPlayer = useAudioPlayer(Assets.bigsuccess, SOUND_EFFECT_OPTIONS);
@@ -121,7 +125,6 @@ export default function VocabularyCompletionModal({
   const actionAnim = useRef(new Animated.Value(0)).current;
   const barFillAnim = useRef(new Animated.Value(0)).current;
   const revealTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
-  const pendingActionRef = useRef<(() => void) | null>(null);
   const flowActiveRef = useRef(visible);
   const claimStartedRef = useRef(false);
   const hasPlayedOpenSoundRef = useRef(false);
@@ -134,6 +137,9 @@ export default function VocabularyCompletionModal({
   const [showLevelUp, setShowLevelUp] = useState(false);
   const [flowFinished, setFlowFinished] = useState(false);
   const [displayedPersonalBest, setDisplayedPersonalBest] = useState(isPersonalBest);
+  // The level bar first fills the level the student was on ('old'); after a level-up it
+  // switches to the new level and fills with the XP carried over into it ('new').
+  const [barPhase, setBarPhase] = useState<'old' | 'new'>('old');
 
   const timerModeUnlocked = timerModeUnlockedProp
     ?? (!timerMode && !startedTimerMode && isFirstCompletion);
@@ -149,35 +155,42 @@ export default function VocabularyCompletionModal({
   const currentStats = React.useMemo(() => getXPLevelStats(totalAfterSessionXP), [totalAfterSessionXP]);
   const didLevelUpThisSession = earnedThisSessionXP > 0
     && getXPLevel(previousXPBeforeSession) < getXPLevel(totalAfterSessionXP);
-  const barFromPercent = previousStats.progressPercent;
-  const barToPercent = didLevelUpThisSession ? 100 : currentStats.progressPercent;
-  const barFromXP = previousStats.progressXP;
-  const barToXP = didLevelUpThisSession ? previousStats.neededXP : currentStats.progressXP;
-  const barNeededXP = didLevelUpThisSession ? previousStats.neededXP : currentStats.neededXP;
-  const displayedCurrentLevel = didLevelUpThisSession ? previousStats.level : currentStats.level;
+  const inNewLevel = barPhase === 'new';
+  const barFromPercent = inNewLevel ? 0 : previousStats.progressPercent;
+  const barToPercent = inNewLevel
+    ? currentStats.progressPercent
+    : didLevelUpThisSession ? 100 : currentStats.progressPercent;
+  const barFromXP = inNewLevel ? 0 : previousStats.progressXP;
+  const barToXP = inNewLevel
+    ? currentStats.progressXP
+    : didLevelUpThisSession ? previousStats.neededXP : currentStats.progressXP;
+  const barNeededXP = inNewLevel ? currentStats.neededXP : previousStats.neededXP;
+  const displayedCurrentLevel = inNewLevel ? currentStats.level : previousStats.level;
   const displayedNextLevel = displayedCurrentLevel + 1;
-  const [displayedBarXP, setDisplayedBarXP] = useState(barFromXP);
-
-
-
-
+  // Before claiming, the XP about to be added shows as a paler stretch of the bar.
+  const waitingPercent = Math.min(
+    100,
+    ((previousStats.progressXP + earnedThisSessionXP) / Math.max(1, previousStats.neededXP)) * 100
+  );
+  // How far the bar animation is (0-1). The XP number is derived from it, so it is right
+  // even when the bar jumps straight to the end (reduced motion) or switches level.
+  const [barProgress, setBarProgress] = useState(0);
   useEffect(() => {
-    setDisplayedBarXP(barFromXP);
     const listenerId = barFillAnim.addListener(({ value }) => {
-      const progress = Math.max(0, Math.min(1, value));
-      const nextXP = Math.round(barFromXP + (barToXP - barFromXP) * progress);
-      setDisplayedBarXP((current) => current === nextXP ? current : nextXP);
+      const next = Math.max(0, Math.min(1, value));
+      setBarProgress((current) => (current === next ? current : next));
     });
 
     return () => barFillAnim.removeListener(listenerId);
-  }, [barFillAnim, barFromXP, barToXP]);
+  }, [barFillAnim]);
+  const displayedBarXP = Math.round(barFromXP + (barToXP - barFromXP) * barProgress);
 
   const resultBanner: SessionResultBanner | null = banner !== undefined
     ? banner
     : (timerModeUnlocked
       ? {
           kind: 'unlock',
-          emoji: '🏅',
+          emoji: '⏱️',
           label: 'Timer Mode',
           message: 'Race the clock on this lesson for bonus XP.',
         }
@@ -198,33 +211,50 @@ export default function VocabularyCompletionModal({
   const defaultTitle = displayedPersonalBest ? 'New Best Time!' : 'Great job!';
   const defaultSubtitle = displayedPersonalBest
     ? 'Your fastest time yet.'
-    : `You completed all ${wordsLength} items. Nice work!`;
+    : `You matched all ${wordsLength} pairs.`;
+  // One headline and one plain sentence.
   const firstCardTitle = recordBanner?.label ?? title ?? defaultTitle;
   const firstCardSubtitle = recordBanner?.message ?? subtitle ?? defaultSubtitle;
-  const firstCardEyebrow = recordBanner?.kicker
-    ?? (displayedPersonalBest
-      ? 'New record'
-      : isPerfect
-        ? 'Perfect session'
-        : 'You did it!');
   const firstCardTone = recordBanner
     ? (isPerfect ? 'perfect' : 'celebration')
     : isPerfect
       ? 'perfect'
       : 'success';
 
-  // Only the first 2 non-XP stats are shown to keep this row compact — but the perfect-run
-  // bonus indicator (when present) always gets one of those 2 slots instead of being pushed
-  // out by whichever other stats happen to come first in the caller's array.
-  // Memoised so the array keeps a stable identity across the many re-renders this screen
-  // does while the XP counter runs — a fresh array each time restarted the stats reveal.
-  const supportingStats: SessionResultStat[] = React.useMemo(() => {
-    const nonXpStats = (statsItems ?? []).filter((item) => !/xp/i.test(item.label));
-    const perfectBonusStat = nonXpStats.find((item) => item.label === 'Perfect bonus');
-    return perfectBonusStat
-      ? [...nonXpStats.filter((item) => item.label !== 'Perfect bonus').slice(0, 1), perfectBonusStat]
-      : nonXpStats.slice(0, 2);
-  }, [statsItems]);
+  // The XP card shows one main stat as a pill; other stats stay off this screen to keep it calm.
+  const mainStatLabel = React.useMemo(() => {
+    if (mainStat) return mainStat;
+    const items = statsItems ?? [];
+    // Timer Mode keeps the time to beat next to the time.
+    const time = items.find((item) => item.label === 'Time');
+    const best = items.find((item) => item.label === 'Best');
+    if (time && best) return `Time ${time.value} · Best ${best.value}`;
+    const first = items.find((item) => !/xp|bonus/i.test(item.label));
+    return first ? `${first.label} ${first.value}` : '';
+  }, [mainStat, statsItems]);
+  const xpCardTitle = earnedThisSessionXP === 0
+    ? 'No new XP this time'
+    : xpClaimed || claimingXP
+      ? `You've earned ${earnedThisSessionXP} XP`
+      : `${earnedThisSessionXP} XP ready to claim`;
+  const xpCaption = earnedThisSessionXP > 0 && !xpClaimed && !claimingXP
+    ? `${barFromXP} / ${barNeededXP} XP, plus ${earnedThisSessionXP} waiting`
+    : `${displayedBarXP} / ${barNeededXP} XP, ${Math.max(0, barNeededXP - displayedBarXP)} to Level ${displayedNextLevel}`;
+
+  // The game's stats sit in the XP card. The one already in the pill is left out, and so are
+  // XP figures (the card is about them already) and the perfect bonus (it has its own pill).
+  const statTiles: SessionResultStat[] = React.useMemo(() => {
+    const pill = mainStatLabel.toLowerCase();
+    return (statsItems ?? [])
+      .filter((item) => !/xp|bonus/i.test(item.label))
+      .filter((item) => {
+        if (!pill) return true;
+        if (pill.includes(item.label.toLowerCase())) return false;
+        const value = String(item.value).toLowerCase();
+        return !(/[%/:]/.test(value) && pill.includes(value));
+      })
+      .slice(0, 3);
+  }, [mainStatLabel, statsItems]);
 
   const clearRevealTimers = () => {
     revealTimersRef.current.forEach(clearTimeout);
@@ -241,8 +271,8 @@ export default function VocabularyCompletionModal({
     setClaimingXP(false);
     setShowLevelUp(false);
     setFlowFinished(false);
+    setBarPhase('old');
     claimStartedRef.current = false;
-    pendingActionRef.current = null;
   };
 
   useEffect(() => {
@@ -283,6 +313,7 @@ export default function VocabularyCompletionModal({
     setRevealStage(1);
     setXpClaimed(false);
     setClaimingXP(false);
+    setBarPhase('old');
     backdropOpacity.setValue(animationsEnabled ? 0 : 1);
     firstCardAnim.setValue(animationsEnabled ? 0 : 1);
     unlockCardAnim.setValue(animationsEnabled ? 0 : 1);
@@ -419,18 +450,11 @@ export default function VocabularyCompletionModal({
     }).start();
   };
 
+  // The result screen stays in place; a level-up opens as a popup on top of it.
   const finishXPClaim = () => {
     if (!flowActiveRef.current) return;
-
-    if (!didLevelUpThisSession) {
-      revealPostClaimAction();
-      return;
-    }
-
-    setClaimingXP(false);
-    setXpClaimed(true);
-    pendingActionRef.current = defaultContinueAction;
-    setShowLevelUp(true);
+    revealPostClaimAction();
+    if (didLevelUpThisSession) setShowLevelUp(true);
   };
 
   const handleClaimXP = () => {
@@ -444,6 +468,7 @@ export default function VocabularyCompletionModal({
     void Promise.resolve(onClaimXP?.()).catch(() => {});
 
     if (!animationsEnabled) {
+      if (didLevelUpThisSession) setBarPhase('new');
       barFillAnim.setValue(1);
       finishXPClaim();
       return;
@@ -453,21 +478,33 @@ export default function VocabularyCompletionModal({
     // bar and the number that counts with it.
     Animated.timing(barFillAnim, {
       toValue: 1,
-      duration: earnedThisSessionXP > 0 ? 1650 : 600,
+      duration: earnedThisSessionXP > 0 ? (didLevelUpThisSession ? 1100 : 1650) : 600,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start(({ finished }) => {
-      if (finished && flowActiveRef.current) finishXPClaim();
+      if (!finished || !flowActiveRef.current) return;
+      if (!didLevelUpThisSession) {
+        finishXPClaim();
+        return;
+      }
+      // Level reached: the bar moves to the new level and fills with the carried-over XP.
+      setBarPhase('new');
+      barFillAnim.setValue(0);
+      Animated.timing(barFillAnim, {
+        toValue: 1,
+        duration: 650,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: false,
+      }).start(({ finished: done }) => {
+        if (done && flowActiveRef.current) finishXPClaim();
+      });
     });
   };
 
+  // Closing the level-up (or "Not now" on the reward) goes back to the result screen,
+  // which shows the usual next-action button and the leaderboard link.
   const handleLevelUpDismiss = () => {
-    flowActiveRef.current = false;
-    setFlowFinished(true);
     setShowLevelUp(false);
-    const action = pendingActionRef.current;
-    pendingActionRef.current = null;
-    action?.();
   };
 
   const handlePostClaimAction = () => {
@@ -512,15 +549,6 @@ export default function VocabularyCompletionModal({
     flowActiveRef.current = false;
     setFlowFinished(true);
     setShowLevelUp(false);
-    pendingActionRef.current = null;
-
-
-
-
-
-
-
-
     // Let the nested native modal dismiss before navigation presents another screen.
     setTimeout(() => onGoToAccount?.(), 220);
   };
@@ -529,12 +557,16 @@ export default function VocabularyCompletionModal({
     flowActiveRef.current = false;
     setFlowFinished(true);
     setShowLevelUp(false);
-    pendingActionRef.current = null;
     // Let the modal dismiss before navigation presents another screen.
     setTimeout(() => onGoToAccount?.('leaderboard'), 220);
   };
 
+  // Back arrow / Android back. Leaving before claiming still saves the session's XP.
   const closeEndScreen = () => {
+    if (!claimStartedRef.current && earnedThisSessionXP > 0) {
+      claimStartedRef.current = true;
+      void Promise.resolve(onClaimXP?.()).catch(() => {});
+    }
     flowActiveRef.current = false;
     barFillAnim.stopAnimation();
     setFlowFinished(true);
@@ -551,22 +583,6 @@ export default function VocabularyCompletionModal({
   const bottomPad = denseLayout
     ? Platform.OS === 'web' ? 8 * desktopScale : Math.max(insets.bottom, 6)
     : Platform.OS === 'web' ? 18 * desktopScale : Math.max(insets.bottom, 12) + 4;
-  const availableEndCardHeight = Math.max(320, viewportHeight - topPad - bottomPad);
-
-
-
-
-
-
-
-  const isTabletDevice = Platform.OS === 'web'
-    ? !isDesktopWebWidth(viewportWidth, undefined, viewportHeight) && Math.min(viewportWidth, viewportHeight) >= 600
-    : Math.min(viewportWidth, viewportHeight) >= 600;
-  const tabletCardBoost = isTabletDevice ? 1.2 : 1;
-  const preferredEndCardHeight = (hasUnlockCard
-    ? veryDenseLayout ? 550 : denseLayout ? 600 : 720
-    : veryDenseLayout ? 470 : denseLayout ? 525 : 600) * desktopScale * tabletCardBoost;
-  const endCardHeight = Math.min(availableEndCardHeight, preferredEndCardHeight);
 
   return (
     <DesktopTypographyProvider mode="fit">
@@ -590,14 +606,13 @@ export default function VocabularyCompletionModal({
             },
           ]}
         >
-          {!showLevelUp && (
+          {(
             <View style={[styles.viewport, { paddingTop: topPad, paddingBottom: bottomPad }]}>
-            <View style={[styles.shell, { height: endCardHeight, maxWidth: Math.round(570 * desktopScale) }]}>
+            <View style={[styles.shell, { maxWidth: Math.round(570 * desktopScale) }]}>
               <SessionResultCard
                   colors={colors}
                   isDarkMode={isDarkMode}
                   tone={firstCardTone}
-                  eyebrow={firstCardEyebrow}
                   title={firstCardTitle}
                   subtitle={firstCardSubtitle}
                   image={recordBanner ? undefined : image}
@@ -628,7 +643,8 @@ export default function VocabularyCompletionModal({
                   ]}
                   sectionLabel={sectionLabel}
                   onBack={onSecondaryAction ? closeEndScreen : undefined}
-                  fillContainer
+                  fitContent
+                  bodyGap={12}
                   showHero={revealStage >= 1}
                   showBody={revealStage >= 2}
                   forceDense={denseLayout}
@@ -641,7 +657,7 @@ export default function VocabularyCompletionModal({
                         desktopScale > 1 && {
                           minHeight: Math.round((denseLayout ? 82 : 94) * desktopScale),
                           gap: Math.round((denseLayout ? 12 : 15) * desktopScale),
-                          borderRadius: Math.round((denseLayout ? 16 : 18) * desktopScale),
+                          borderRadius: Math.round(24 * desktopScale),
                           paddingVertical: Math.round((denseLayout ? 11 : 15) * desktopScale),
                           paddingHorizontal: Math.round((denseLayout ? 13 : 18) * desktopScale),
                         },
@@ -693,9 +709,9 @@ export default function VocabularyCompletionModal({
                           styles.xpRewardCard,
                           denseLayout && styles.xpRewardCardCompact,
                           desktopScale > 1 && {
-                            gap: Math.round((denseLayout ? 12 : 18) * desktopScale),
-                            borderRadius: Math.round((denseLayout ? 16 : 20) * desktopScale),
-                            padding: Math.round((denseLayout ? 14 : 22) * desktopScale),
+                            gap: Math.round((denseLayout ? 12 : 16) * desktopScale),
+                            borderRadius: Math.round(24 * desktopScale),
+                            padding: Math.round((denseLayout ? 14 : 18) * desktopScale),
                           },
                           {
                             backgroundColor: isDarkMode ? colors.surface : colors.card,
@@ -725,23 +741,35 @@ export default function VocabularyCompletionModal({
                                 { color: colors.text },
                               ]}
                             >
-                              You&apos;ve earned {earnedThisSessionXP} XP
+                              {xpCardTitle}
                             </Text>
                           </View>
+                          {!!mainStatLabel && (
+                            <View style={[styles.mainStatPill, { backgroundColor: colors.primarySoft }]}>
+                              <Text style={[styles.mainStatPillText, { color: colors.text }]} numberOfLines={1}>
+                                {mainStatLabel}
+                              </Text>
+                            </View>
+                          )}
                         </View>
 
-                      {supportingStats.length > 0 && !veryDenseLayout && !(hasUnlockCard && denseLayout) && (
+
+                      {statTiles.length > 0 && !veryDenseLayout && !(hasUnlockCard && denseLayout) && (
                         <SessionResultStats
                           colors={colors}
                           isDarkMode={isDarkMode}
-                          items={supportingStats}
+                          items={statTiles}
                           reveal={revealStage >= xpRevealStage}
                           animationsEnabled={animationsEnabled}
                           revealDelay={80}
                           forceDense={denseLayout}
                         />
                       )}
-
+                      {didLevelUpThisSession && inNewLevel && (
+                        <View style={[styles.levelReachedPill, { backgroundColor: isDarkMode ? '#218D55' : '#1A9A5B' }]}>
+                          <Text style={styles.levelReachedPillText}>Level {currentStats.level} reached!</Text>
+                        </View>
+                      )}
                       <View style={styles.xpProgressRow}>
                         <View style={[
                           styles.levelCircle,
@@ -760,6 +788,14 @@ export default function VocabularyCompletionModal({
                             desktopScale > 1 && { height: Math.round(13 * desktopScale) },
                             { backgroundColor: colors.progressTrack },
                           ]}>
+                            {earnedThisSessionXP > 0 && !xpClaimed && !claimingXP && (
+                              <View
+                                style={[
+                                  styles.xpBarFill,
+                                  { width: `${waitingPercent}%`, backgroundColor: colors.primary, opacity: 0.3 },
+                                ]}
+                              />
+                            )}
                             <Animated.View
                               style={[
                                 styles.xpBarFill,
@@ -774,7 +810,7 @@ export default function VocabularyCompletionModal({
                             />
                           </View>
                           <Text style={[styles.xpBarLabel, { color: colors.secondaryText }]}>
-                            {displayedBarXP} / {barNeededXP} XP
+                            {xpCaption}
                           </Text>
                         </View>
                         <View style={[
@@ -812,6 +848,11 @@ export default function VocabularyCompletionModal({
                         onLeaderboard={session && onGoToAccount && (xpClaimed || earnedThisSessionXP === 0) ? handleGoToLeaderboard : undefined}
                         forceDense={denseLayout}
                       />
+                      {earnedThisSessionXP > 0 && !xpClaimed && (
+                        <Text style={[styles.claimHint, { color: colors.secondaryText }]}>
+                          Your XP is saved when you claim it.
+                        </Text>
+                      )}
                     </Animated.View>
                   )}
               </SessionResultCard>
@@ -828,7 +869,6 @@ export default function VocabularyCompletionModal({
         colors={colors}
         isDarkMode={isDarkMode}
         onDismiss={handleLevelUpDismiss}
-        dismissLabel={continueButtonLabel}
         onGoToAccount={onGoToAccount ? handleGoToAccountFromReward : undefined}
         hasBackdropUnderlay
       />
@@ -888,9 +928,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 15,
-    borderRadius: 18,
-    borderWidth: 2,
-    paddingVertical: 15,
+    borderRadius: 24,
+    borderWidth: 3,
+    paddingVertical: 16,
     paddingHorizontal: 18,
     // boxShadow only — a native elevation shadow composites separately from this card's
     // reveal fade, showing through the half-transparent card as a grey plate with a hard edge.
@@ -899,9 +939,9 @@ const styles = StyleSheet.create({
   unlockCardCompact: {
     minHeight: 82,
     gap: 12,
-    borderRadius: 16,
-    paddingVertical: 11,
-    paddingHorizontal: 13,
+    borderRadius: 24,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
   unlockIcon: {
     width: 52,
@@ -944,16 +984,48 @@ const styles = StyleSheet.create({
   },
   xpRewardCard: {
     width: '100%',
-    gap: 18,
-    borderRadius: 20,
-    borderWidth: 1,
-    padding: 22,
+    gap: 16,
+    borderRadius: 24,
+    borderWidth: 3,
+    padding: 18,
     boxShadow: '0px 7px 20px rgba(40,60,110,0.10)',
   },
   xpRewardCardCompact: {
     gap: 12,
-    borderRadius: 16,
+    borderRadius: 24,
     padding: 14,
+  },
+  mainStatPill: {
+    flexShrink: 0,
+    maxWidth: '55%',
+    borderRadius: 999,
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+  },
+  mainStatPillText: {
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: freshFontFamily.extrabold,
+  },
+  levelReachedPill: {
+    alignSelf: 'center',
+    borderRadius: 999,
+    paddingVertical: 5,
+    paddingHorizontal: 14,
+    marginBottom: -6,
+  },
+  levelReachedPillText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    lineHeight: 17,
+    fontWeight: freshFontFamily.extrabold,
+  },
+  claimHint: {
+    marginTop: 8,
+    fontSize: 12.5,
+    lineHeight: 16,
+    fontWeight: freshFontFamily.medium,
+    textAlign: 'center',
   },
   xpRewardHeading: {
     flexDirection: 'row',
@@ -1049,9 +1121,14 @@ const styles = StyleSheet.create({
     height: 13,
     borderRadius: 999,
     overflow: 'hidden',
+    position: 'relative',
   },
+  // Absolute so the paler "waiting" stretch and the fill sit on top of each other.
   xpBarFill: {
-    height: '100%',
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    bottom: 0,
     borderRadius: 999,
   },
   xpBarLabel: {
@@ -1063,6 +1140,6 @@ const styles = StyleSheet.create({
   },
   actionBlock: {
     width: '100%',
-    marginTop: 'auto',
+    marginTop: 0,
   },
 });

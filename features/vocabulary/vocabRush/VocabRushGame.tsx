@@ -843,7 +843,8 @@ export default function VocabRushGame({
           { emoji: '✅', value: matchedCount, label: 'Matched' },
         ]}
         title="All matched!"
-        subtitle={`${score} pts this round`}
+        subtitle={`You scored ${score} points.`}
+        mainStat={`Matched ${matchedCount} / ${totalWords}`}
         primaryActionLabel="Play again"
         onPrimaryAction={() => startGame(mode ?? defaultMode)}
         secondaryActionLabel="Back to Vocabulary"

@@ -149,7 +149,7 @@ const PresentIngInterrogativeGrammar = {
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Fait-il sombre dehors ?",
+    prompt: "Commence-t-il à faire nuit dehors ?",
     answer: "Is it getting dark outside?",
     wordBank: ["Is", "it", "getting", "dark", "outside?"]
   },
@@ -198,7 +198,7 @@ const PresentIngInterrogativeGrammar = {
 ],
 
   exercises: [
-    { question: "___ they ___ for the exam? (study)", answer: "Are they studying?", options: ["Do they studying?", "Are they studying?", "Is they studying?", "Are they study?"] },
+    { "question": "___ they ___? (study)", "answer": "Are they studying?", "options": ["Do they studying?","Are they studying?","Is they studying?","Are they study?"] },
     { question: "___ she ___ dinner now? (cook)", answer: "Is she cooking dinner now?", options: ["Is she cook dinner now?", "Are she cooking dinner now?", "Is she cooking dinner now?", "Does she cooking dinner now?"] },
     { question: "___ you ___ TV? (watch)", answer: "Are you watching TV?", options: ["Do you watching TV?", "Are you watching TV?", "Is you watching TV?", "Are you watch TV?"] },
     { question: "___ he ___ football? (play)", answer: "Is he playing football?", options: ["Is he playing football?", "Are he playing football?", "Does he playing football?", "Is he play football?"] },
@@ -221,7 +221,7 @@ const PresentIngInterrogativeGrammar = {
     { question: "___ she ___ the bus? (take)", answer: "Is she taking the bus?", options: ["Is she take the bus?", "Does she taking the bus?", "Is she taking the bus?", "Are she taking the bus?"] },
     { question: "___ they ___ a trip? (plan)", answer: "Are they planning a trip?", options: ["Are they plan a trip?", "Do they planning a trip?", "Are they planning a trip?", "Is they planning a trip?"] },
     { question: "___ you ___ here long? (stay)", answer: "Are you staying here long?", options: ["Do you staying here long?", "Is you staying here long?", "Are you staying here long?", "Are you stay here long?"] },
-    { question: "___ it ___ like rain? (look)", answer: "Is it looking like rain?", options: ["Is it look like rain?", "Does it looking like rain?", "Is it looking like rain?", "Are it looking like rain?"] },
+    { "question": "___ the baby ___? (cry)", "answer": "Is the baby crying?", "options": ["Is the baby cry?","Does the baby crying?","Is the baby crying?","Are the baby crying?"] },
     { question: "___ he ___ already? (sleep)", answer: "Is he sleeping already?", options: ["Is he sleep already?", "Is he sleeping already?", "Does he sleeping already?", "Are he sleeping already?"] },
     { question: "___ they ___ next month? (move)", answer: "Are they moving next month?", options: ["Are they move next month?", "Do they moving next month?", "Are they moving next month?", "Is they moving next month?"] },
     { question: "___ you ___ well today? (feel)", answer: "Are you feeling well today?", options: ["Do you feeling well today?", "Are you feeling well today?", "Is you feeling well today?", "Are you feel well today?"] }

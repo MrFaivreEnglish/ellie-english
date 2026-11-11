@@ -56,7 +56,7 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Ils n'étudient pas le soir.",
+    prompt: "Ils n'étudient pas la nuit.",
     answer: "They don't study at night.",
     wordBank: ["They", "don't", "study", "at", "night.", "doesn't"]
   },
@@ -182,9 +182,9 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Il ne vient pas ce soir.",
-    answer: "He doesn't come tonight.",
-    wordBank: ["He", "doesn't", "come", "tonight.", "don't"]
+    prompt: "Il ne vient pas le lundi.",
+    answer: "He doesn't come on Mondays.",
+    wordBank: ["He", "doesn't", "come", "on", "Mondays.", "don't"]
   }
 ],
 

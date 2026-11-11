@@ -4,6 +4,10 @@ import type { Exercise } from './grammarExercises/GrammarExerciseUtils';
 
 export const GRAMMAR_GAME_LIVES = 3;
 
+// One correct answer waiting to be banked: its daily activity key and full value. Priced at
+// the claim (full the first time today, replay share after), so leaving early costs nothing.
+export type GrammarPendingXp = { activityKey: string; amount: number };
+
 export type GrammarAnswerSaveMessage = '' | 'saved' | 'reviewed' | 'unsaved';
 
 export interface GrammarSessionState {
@@ -23,6 +27,7 @@ export interface GrammarSessionState {
   lives: number;
   isGameOver: boolean;
   sessionMistakeCount: number;
+  pendingXp: GrammarPendingXp[];
 }
 
 export type GrammarSessionAction =
@@ -35,6 +40,7 @@ export type GrammarSessionAction =
       saveMessage: Exclude<GrammarAnswerSaveMessage, ''>;
       xpGain: number;
       totalXp?: number;
+      pending?: GrammarPendingXp;
     }
   | { type: 'FINISH_CORRECT_ANSWER' }
   | { type: 'MARK_INCORRECT'; marker: string }
@@ -62,6 +68,7 @@ export const createGrammarSessionState = (gameMode = false): GrammarSessionState
   lives: GRAMMAR_GAME_LIVES,
   isGameOver: false,
   sessionMistakeCount: 0,
+  pendingXp: [],
 });
 
 export const grammarSessionReducer = (
@@ -99,6 +106,7 @@ export const grammarSessionReducer = (
         grammarSessionXp: state.grammarSessionXp + action.xpGain,
         grammarTotalXp: action.totalXp ?? state.grammarTotalXp,
         lastGrammarXpGain: action.xpGain,
+        pendingXp: action.pending ? [...state.pendingXp, action.pending] : state.pendingXp,
       };
 
     case 'FINISH_CORRECT_ANSWER': {
@@ -157,6 +165,7 @@ export const grammarSessionReducer = (
         incorrectAnswer: '',
         answerSaveMessage: '',
         grammarSessionXp: 0,
+        pendingXp: [],
         lastGrammarXpGain: 0,
         isComplete: false,
         isGameMode: true,

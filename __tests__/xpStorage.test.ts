@@ -2,6 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 jest.mock('../features/account/accountStorage', () => ({
   syncXPToCloudIfSignedIn: jest.fn(() => Promise.resolve()),
+  syncProgressItemToCloudIfSignedIn: jest.fn(() => Promise.resolve()),
+  fetchAccountXpStateIfSignedIn: jest.fn(() => Promise.resolve(null)),
+  upsertDailyXpIfSignedIn: jest.fn(() => Promise.resolve()),
 }));
 
 import {
@@ -15,8 +18,11 @@ import {
   hasWordXpAwardedToday,
   markWordXpAwardedToday,
   clearLocalXPProgress,
+  getXpDayCloudItems,
+  mergeXpDayCloudItems,
 } from '../features/progress/xpStorage';
 import { applyDailyXpTaper, DAILY_XP_BANDS } from '../features/progress/xpRewards';
+import * as accountStorage from '../features/account/accountStorage';
 
 const FULL_RATE_LIMIT = DAILY_XP_BANDS[0].upTo;
 
@@ -239,5 +245,131 @@ describe('markWordXpAwardedToday / hasWordXpAwardedToday', () => {
   it('does not affect other words', async () => {
     await markWordXpAwardedToday('hello|bonjour');
     expect(await hasWordXpAwardedToday('goodbye|au revoir')).toBe(false);
+  });
+});
+
+describe("today's XP state follows the account to another device", () => {
+  // Phone A: earn full XP, then capture what it backs up. Phone B starts empty and restores it.
+  const playOnPhoneAThenSignInOnPhoneB = async () => {
+    await awardActivityXPOnceToday('vocabulary:matching:pair-1', 20);
+    await markWordXpAwardedToday('word-1');
+    await grantXP(FULL_RATE_LIMIT);
+    const backup = await getXpDayCloudItems();
+    await clearLocalXPProgress();
+    for (const k of Object.keys(store)) delete store[k];
+    await mergeXpDayCloudItems(backup);
+  };
+
+  it('keeps the replay discount on the new device', async () => {
+    await playOnPhoneAThenSignInOnPhoneB();
+    // Already paid in full on phone A, so phone B pays the replay rate, not 20 again.
+    expect(await previewActivityXPOnceToday('vocabulary:matching:pair-1', 20, 0.25)).toBeLessThan(20);
+    expect(await hasWordXpAwardedToday('word-1')).toBe(true);
+  });
+
+  it('keeps the daily taper on the new device', async () => {
+    await playOnPhoneAThenSignInOnPhoneB();
+    expect(await getGrantedXPToday()).toBeGreaterThanOrEqual(FULL_RATE_LIMIT);
+    expect(await previewGrantXP(100)).toBeLessThan(100);
+  });
+
+  it('ignores a backup from an earlier day', async () => {
+    await mergeXpDayCloudItems([
+      { type: 'achievement', itemKey: 'xp_day', value: { day: '2000-01-01', granted: 5000, activityKeys: ['a'], wordKeys: [] } },
+    ]);
+    expect(await getGrantedXPToday()).toBe(0);
+  });
+
+  it('never lowers what this device already banked today', async () => {
+    await grantXP(300);
+    const before = await getGrantedXPToday();
+    const day = (await getXpDayCloudItems())[0].value!.day;
+    await mergeXpDayCloudItems([{ type: 'achievement', itemKey: 'xp_day', value: { day, granted: 10 } }]);
+    expect(await getGrantedXPToday()).toBe(before);
+  });
+});
+
+describe('two phones on one account at the same time', () => {
+  // A fake account online: what each phone sends (total XP, today's record) and what it reads back.
+  const account: { xp: number; xpDay: any } = { xp: 0, xpDay: null };
+  const phones: Record<string, Record<string, string>> = { A: {}, B: {} };
+
+  const usePhone = async (name: 'A' | 'B') => {
+    // Make the shared store hold this phone's own storage.
+    for (const k of Object.keys(store)) delete store[k];
+    Object.assign(store, phones[name]);
+    await clearLocalXPProgress(); // resets the pull timer; storage is put back right after
+    Object.assign(store, phones[name]);
+  };
+  const leavePhone = (name: 'A' | 'B') => {
+    phones[name] = { ...store };
+  };
+  const sendToAccount = async () => {
+    account.xp = Math.max(account.xp, await getXP());
+    account.xpDay = (await getXpDayCloudItems())[0] ?? account.xpDay;
+  };
+
+  beforeEach(() => {
+    account.xp = 0;
+    account.xpDay = null;
+    phones.A = {};
+    phones.B = {};
+    jest.mocked(accountStorage.fetchAccountXpStateIfSignedIn).mockImplementation(() =>
+      Promise.resolve({ xp: account.xp, xpDayItem: account.xpDay })
+    );
+  });
+
+  afterEach(() => {
+    jest.mocked(accountStorage.fetchAccountXpStateIfSignedIn).mockImplementation(() => Promise.resolve(null));
+  });
+
+  it('adds both phones to one total', async () => {
+    await usePhone('A');
+    await grantXP(300);
+    await sendToAccount();
+    leavePhone('A');
+
+    await usePhone('B');
+    await grantXP(200);
+    await sendToAccount();
+    leavePhone('B');
+
+    expect(account.xp).toBe(500);
+  });
+
+  it('counts both phones toward the same daily taper', async () => {
+    await usePhone('A');
+    await grantXP(FULL_RATE_LIMIT);
+    await sendToAccount();
+    leavePhone('A');
+
+    await usePhone('B');
+    // Phone B never earned anything itself, but the account is already past the full rate.
+    expect(await grantXP(100)).toBeLessThan(100);
+  });
+
+  it('gives the replay rate on phone B for what phone A already did', async () => {
+    await usePhone('A');
+    expect(await awardActivityXPOnceToday('vocabulary:matching:pair-1', 20)).toBe(20);
+    await sendToAccount();
+    leavePhone('A');
+
+    await usePhone('B');
+    expect(await awardActivityXPOnceToday('vocabulary:matching:pair-1', 20)).toBe(5);
+  });
+});
+
+describe('the account backup carries the spacing window', () => {
+  it("restores yesterday's full payouts on a new phone", async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const date = `${yesterday.getFullYear()}-${`${yesterday.getMonth() + 1}`.padStart(2, '0')}-${`${yesterday.getDate()}`.padStart(2, '0')}`;
+    store[`PRACTICE_XP_AWARDED_${date}`] = JSON.stringify(['vocabulary:matching:pair-9']);
+    const backup = await getXpDayCloudItems();
+    await clearLocalXPProgress();
+    for (const k of Object.keys(store)) delete store[k];
+
+    await mergeXpDayCloudItems(backup);
+    expect(await previewActivityXPOnceToday('vocabulary:matching:pair-9', 20, 0.25)).toBe(5);
   });
 });

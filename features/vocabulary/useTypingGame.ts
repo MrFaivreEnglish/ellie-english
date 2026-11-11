@@ -435,15 +435,15 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
         awardedWordKeysRef.current.add(currentWordKey);
         const alreadyAwardedToday = await hasWordXpAwardedToday(currentWordKey);
 
-        if (!alreadyAwardedToday) {
-          // XP is only persisted to the account once, at session completion (see the
-          // isSessionComplete effect below) — not per word, so quitting mid-session doesn't
-          // bank partial XP or consume the word's daily-award slot for nothing.
-          pendingXpAwardsRef.current.push({ wordKey: currentWordKey, xpGain });
-          setSessionXp((prev) => prev + xpGain);
-        } else {
-          setInlineMessage('Already saved today');
-        }
+        // XP is only persisted to the account once, at session completion (see the
+        // isSessionComplete effect below) — not per word, so quitting mid-session doesn't
+        // bank partial XP or consume the word's daily-award slot for nothing. A word already
+        // paid in full recently (FULL_XP_SPACING_DAYS) earns the replay share, like every other mode; the claim
+        // prices it the same way (resolvePendingTypingXp).
+        pendingXpAwardsRef.current.push({ wordKey: currentWordKey, xpGain });
+        const shownGain = alreadyAwardedToday ? Math.round(xpGain * replayXpFraction) : xpGain;
+        setSessionXp((prev) => prev + shownGain);
+        if (alreadyAwardedToday) setInlineMessage('Practised recently · replay XP');
 
         setAnsweredWords((prev) => new Set(prev).add(currentWordKey));
       }

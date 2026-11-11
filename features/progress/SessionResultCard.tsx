@@ -30,7 +30,7 @@ type SessionResultCardProps = {
   colors: ThemeColors;
   isDarkMode: boolean;
   tone: SessionResultTone;
-  eyebrow: string;
+  eyebrow?: string;
   title: string;
   subtitle?: string;
   image?: ImageSourcePropType;
@@ -45,6 +45,10 @@ type SessionResultCardProps = {
   showHero?: boolean;
   showBody?: boolean;
   forceDense?: boolean;
+  // Card as tall as its content (no minimum height), so the buttons sit right under the cards.
+  fitContent?: boolean;
+  // Space between the cards in the body (24 by default, 12 on dense screens).
+  bodyGap?: number;
   children: ReactNode;
 };
 
@@ -128,6 +132,8 @@ export default function SessionResultCard({
   showHero = true,
   showBody = true,
   forceDense = false,
+  fitContent = false,
+  bodyGap,
   children,
 }: SessionResultCardProps) {
   const { width, height } = useWindowDimensions();
@@ -149,7 +155,7 @@ export default function SessionResultCard({
         {
           backgroundColor: isDarkMode ? colors.background : '#F1F5FE',
           height: fillContainer ? '100%' : undefined,
-          minHeight: fillContainer
+          minHeight: fillContainer || fitContent
             ? 0
             : contentSized
             ? portraitCardMinHeight
@@ -205,7 +211,7 @@ export default function SessionResultCard({
             minHeight: Math.round((veryShort ? 82 : dense ? 92 : 122) * desktopScale),
             paddingHorizontal: Math.round((dense ? 16 : 24) * desktopScale),
             paddingVertical: Math.round((veryShort ? 9 : dense ? 12 : 24) * desktopScale),
-            borderRadius: Math.round(20 * desktopScale),
+            borderRadius: Math.round(24 * desktopScale),
           },
           { backgroundColor: toneColors.hero, borderColor: toneColors.border },
           heroContainerStyle,
@@ -252,7 +258,7 @@ export default function SessionResultCard({
           </Animated.View>
 
           <View style={styles.heroCopy}>
-            <Text style={[styles.eyebrow, { color: toneColors.accent }]}>{eyebrow}</Text>
+            {!!eyebrow && <Text style={[styles.eyebrow, { color: toneColors.accent }]}>{eyebrow}</Text>}
             <Text style={[styles.title, dense && styles.titleCompact, veryShort && styles.titleVeryShort]}>{title}</Text>
             {!!subtitle && (
               <Text style={[styles.subtitle, dense && styles.subtitleCompact, veryShort && styles.subtitleVeryShort]}>{subtitle}</Text>
@@ -264,14 +270,15 @@ export default function SessionResultCard({
       {showBody && (
         <View style={[
           styles.body,
-          contentSized && styles.bodyContentSized,
-          portraitCardMinHeight > 0 && styles.bodyPortrait,
+          (contentSized || fitContent) && styles.bodyContentSized,
+          portraitCardMinHeight > 0 && !fitContent && styles.bodyPortrait,
           dense && styles.bodyCompact,
           veryShort && styles.bodyVeryShort,
           desktopScale > 1 && {
             paddingTop: Math.round((veryShort ? 9 : dense ? 12 : 24) * desktopScale),
             gap: Math.round((veryShort ? 9 : dense ? 12 : 24) * desktopScale),
           },
+          bodyGap != null && { gap: Math.round(bodyGap * desktopScale), paddingTop: Math.round(bodyGap * desktopScale) },
         ]}>{children}</View>
       )}
     </View>
@@ -510,7 +517,7 @@ export function SessionResultActions({
           hasSecondary ? styles.actionFlexible : styles.actionFull,
           {
             backgroundColor: colors.buttonBackground ?? colors.primary,
-            boxShadow: `0px ${pressed ? 1 : 4}px 0 ${isDarkMode ? '#08131F' : colors.borderStrong}`,
+            boxShadow: `0px ${pressed ? 1 : 5}px 0 ${isDarkMode ? '#08131F' : colors.borderStrong}`,
             opacity: primaryDisabled ? 0.64 : pressed ? 0.86 : 1,
             transform: [{ translateY: pressed ? 3 : 0 }],
           } as ViewStyle,
@@ -584,9 +591,9 @@ const styles = StyleSheet.create({
   },
   hero: {
     minHeight: 122,
-    paddingHorizontal: 24,
-    paddingVertical: 24,
-    borderRadius: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 20,
+    borderRadius: 24,
     borderWidth: 3,
     overflow: 'hidden',
     // boxShadow only, no elevation: this card fades/scales in, and Android composites a
@@ -684,7 +691,7 @@ const styles = StyleSheet.create({
   heroCopy: {
     flex: 1,
     gap: 3,
-    alignItems: 'center',
+    alignItems: 'flex-start',
     paddingRight: 34,
   },
   title: {
@@ -692,7 +699,7 @@ const styles = StyleSheet.create({
     fontSize: 29,
     lineHeight: 34,
     fontWeight: freshFontFamily.extrabold,
-    textAlign: 'center',
+    textAlign: 'left',
     letterSpacing: -0.2,
   },
   titleCompact: {
@@ -708,7 +715,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 22,
     fontWeight: freshFontFamily.medium,
-    textAlign: 'center',
+    textAlign: 'left',
   },
   subtitleCompact: {
     fontSize: 13,

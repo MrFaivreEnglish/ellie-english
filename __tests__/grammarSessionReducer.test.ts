@@ -124,3 +124,27 @@ describe('grammarSessionReducer', () => {
     });
   });
 });
+
+describe('grammar XP waiting for the claim', () => {
+  const pending = { activityKey: 'grammar:lesson:quiz:One?:one', amount: 7 };
+  const answered = grammarSessionReducer(createGrammarSessionState(false), {
+    type: 'SAVE_CORRECT_ANSWER',
+    saveMessage: 'saved',
+    xpGain: 7,
+    pending,
+  });
+
+  it('keeps each correct answer until the claim', () => {
+    expect(answered.pendingXp).toEqual([pending]);
+    expect(answered.grammarSessionXp).toBe(7);
+  });
+
+  it('keeps it through a Game Mode restart, like the session XP', () => {
+    expect(grammarSessionReducer(answered, { type: 'RESET_AFTER_GAME_OVER' }).pendingXp).toEqual([pending]);
+  });
+
+  it('drops it when a new session or challenge starts', () => {
+    expect(grammarSessionReducer(answered, { type: 'RESET_SESSION', questions, gameMode: false }).pendingXp).toEqual([]);
+    expect(grammarSessionReducer(answered, { type: 'START_CHALLENGE', questions }).pendingXp).toEqual([]);
+  });
+});

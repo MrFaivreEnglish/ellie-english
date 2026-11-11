@@ -30,18 +30,18 @@ const Conditional1Grammar = {
   translateExercises: [
 
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elle reste ici, Marie sera en sécurité.",
-    answer: "If she stays here, Marie will be safe.",
-    wordBank: ["If", "she", "stays", "here,", "Marie", "will", "be", "safe."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Marie reste ici, elle sera en sécurité.",
+    answer: "If Marie stays here, she will be safe.",
+    wordBank: ["If","Marie","stays","here,","she","will","be","safe.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "S’il étudie, Paul réussira à l’examen.",
-    answer: "If he studies, Paul will pass the exam.",
-    wordBank: ["If", "he", "studies,", "Paul", "will", "pass", "the exam."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Paul étudie, il réussira son examen.",
+    answer: "If Paul studies, he will pass the exam.",
+    wordBank: ["If","Paul","studies,","he","will","pass","the","exam.","would","is"]
   },
   {
   type: 'translate',
@@ -79,25 +79,25 @@ const Conditional1Grammar = {
   wordBank: ["If Tom", "calls Clara,", "she", "will answer."]
 },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elle part tôt, Léa attrapera le bus.",
-    answer: "If she leaves early, Léa will catch the bus.",
-    wordBank: ["If", "she", "leaves", "early,", "Léa", "will", "catch", "the bus."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Léa part tôt, elle attrapera le bus.",
+    answer: "If Léa leaves early, she will catch the bus.",
+    wordBank: ["If","Léa","leaves","early,","she","will","catch","the","bus.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "S’il gagne, Tom sera heureux.",
-    answer: "If he wins, Tom will be happy.",
-    wordBank: ["If", "he", "wins,", "Tom", "will", "be", "happy."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Tom gagne, il sera heureux.",
+    answer: "If Tom wins, he will be happy.",
+    wordBank: ["If","Tom","wins,","he","will","be","happy.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "S'il travaille plus dur, Marc réussira.",
-    answer: "If he works harder, Marc will succeed.",
-    wordBank: ["If", "he", "works", "harder,", "Marc", "will", "succeed."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Marc travaille plus dur, il réussira.",
+    answer: "If Marc works harder, he will succeed.",
+    wordBank: ["If","Marc","works","harder,","he","will","succeed.","would","is"]
   },
   {
     type: 'translate',
@@ -107,39 +107,39 @@ const Conditional1Grammar = {
     wordBank: ["If", "it", "rains,", "Emma", "won't", "go."]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si tu pars maintenant, Julie attrapera le train.",
-    answer: "If you leave now, Julie will catch the train.",
-    wordBank: ["If", "you", "leave", "now,", "Julie", "will", "catch", "the train."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Julie part maintenant, elle attrapera le train.",
+    answer: "If Julie leaves now, she will catch the train.",
+    wordBank: ["If","Julie","leaves","now,","she","will","catch","the","train.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si j’obtiens le travail, mon frère ira en ville.",
-    answer: "If I get the job, my brother will go to town.",
-    wordBank: ["If", "I", "get", "the job,", "my brother", "will", "go", "to", "town."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si j'obtiens le travail, je serai content.",
+    answer: "If I get the job, I will be happy.",
+    wordBank: ["If","I","get","the","job,","I","will","be","happy.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "S’il est gentil, Lucas aura un cadeau.",
-    answer: "If he is nice, Lucas will have a gift.",
-    wordBank: ["If", "he", "is", "nice,", "Lucas", "will", "have", "a gift."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Lucas est gentil, il aura un cadeau.",
+    answer: "If Lucas is nice, he will get a gift.",
+    wordBank: ["If","Lucas","is","nice,","he","will","get","a","gift.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si tu étudies, Sarah réussira.",
-    answer: "If you study, Sarah will succeed.",
-    wordBank: ["If", "you", "study,", "Sarah", "will", "succeed."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Sarah étudie, elle réussira.",
+    answer: "If Sarah studies, she will succeed.",
+    wordBank: ["If","Sarah","studies,","she","will","succeed.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elle obtient le poste, Anna déménagera.",
-    answer: "If she gets the position, Anna will move.",
-    wordBank: ["If", "she", "gets", "the position,", "Anna", "will", "move."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Anna obtient le poste, elle déménagera.",
+    answer: "If Anna gets the job, she will move.",
+    wordBank: ["If","Anna","gets","the","job,","she","will","move.","would","is"]
   },
   {
     type: 'translate',
@@ -149,25 +149,25 @@ const Conditional1Grammar = {
     wordBank: ["If", "it", "snows,", "the family", "will", "stay", "at", "home."]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si tu arrives tôt, Max obtiendra une place.",
-    answer: "If you arrive early, Max will get a seat.",
-    wordBank: ["If", "you", "arrive", "early,", "Max", "will", "get", "a seat."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Max arrive tôt, il aura une place.",
+    answer: "If Max arrives early, he will get a seat.",
+    wordBank: ["If","Max","arrives","early,","he","will","get","a","seat.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si tu gagnes, Clara achètera une voiture.",
-    answer: "If you win, Clara will buy a car.",
-    wordBank: ["If", "you", "win,", "Clara", "will", "buy", "a car."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Clara gagne au loto, elle achètera une voiture.",
+    answer: "If Clara wins the lottery, she will buy a car.",
+    wordBank: ["If","Clara","wins","the","lottery,","she","will","buy","a","car.","would","is"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si tu pars maintenant, Paul ne sera pas en retard.",
-    answer: "If you leave now, Paul won't be late.",
-    wordBank: ["If", "you", "leave", "now,", "Paul", "won't", "be", "late."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Paul part maintenant, il ne sera pas en retard.",
+    answer: "If Paul leaves now, he won't be late.",
+    wordBank: ["If","Paul","leaves","now,","he","won't","be","late.","would","is"]
   },
   {
     type: 'translate',
@@ -227,7 +227,7 @@ const Conditional1Grammar = {
     { question: "If you ___ me, I ___ you. (help/reward)", answer: "help, will reward", options: ["help, will reward", "will help, reward", "helps, will reward", "help, reward"] },
     { question: "If he ___ medicine, he ___ better. (take/feel)", answer: "takes, will feel", options: ["takes, will feel", "will take, feel", "take, will feel", "takes, feel"] },
     { question: "If it ___, we ___ tennis. (rain/not play)", answer: "rains, won't play", options: ["rains, won't play", "will rain, not play", "rain, won't play", "rains, not play"] },
-    { question: "If they ___ the instructions, they ___ succeed. (follow/surely)", answer: "follow, will surely", options: ["follow, will surely", "will follow, surely", "follows, will surely", "follow, surely"] },
+    { "question": "If they ___ the instructions, they ___ succeed. (follow/will)", "answer": "follow, will surely", "options": ["follow, will surely","will follow, surely","follows, will surely","follow, surely"] },
     { question: "If she ___ her best, she ___ the competition. (do/win)", answer: "does, will win", options: ["does, will win", "will do, win", "do, will win", "does, win"] },
     { question: "If you ___ this book, you ___ it. (read/enjoy)", answer: "read, will enjoy", options: ["read, will enjoy", "will read, enjoy", "reads, will enjoy", "read, enjoy"] }
   ]

@@ -7,7 +7,7 @@ const WordTypesGrammar = {
     cards: [
       {
         eyebrow: 'Nom et pronom',
-        paragraph: "Dans une phrase, ils montrent qui fait l'action : ce sont des sujets.",
+        paragraph: "Ils peuvent être le sujet de la phrase : ils montrent alors qui fait l'action.",
         columns: [
           {
             label: 'NOM · Désigne une personne, un animal, un objet',
@@ -22,11 +22,11 @@ const WordTypesGrammar = {
         ],
       },
       {
-        eyebrow: 'Article, verbe, adjectif et adverbe',
-        tip: 'Exemple : "She quickly reads the big book." → Pronom, adverbe, verbe, article, adjectif, nom.',
+        eyebrow: 'Déterminant, verbe, adjectif et adverbe',
+        tip: 'Exemple : "She quickly reads the big book." → Pronom, adverbe, verbe, déterminant, adjectif, nom.',
         columns: [
           {
-            label: 'ARTICLE · Se place devant un nom pour le préciser',
+            label: 'DÉTERMINANT · Se place devant un nom (articles a / the, my, this…)',
             accent: 'amber',
             rows: ['A', 'The', 'My', 'This'],
           },
@@ -53,7 +53,7 @@ const WordTypesGrammar = {
   exercises: [
     { question: '"Dog" est :', answer: 'un nom', options: ['un nom', 'un verbe', 'un adjectif'] },
     { question: '"Cat" est :', answer: 'un nom', options: ['un nom', 'un verbe', 'un adjectif'] },
-    { question: '"Run" est :', answer: 'un verbe', options: ['un verbe', 'un nom', 'un adjectif'] },
+    { "question": "\"To run\" est :", "answer": "un verbe", "options": ["un verbe","un nom","un adjectif"] },
     { question: '"Eat" est :', answer: 'un verbe', options: ['un verbe', 'un nom', 'un adjectif'] },
     { question: '"Big" est :', answer: 'un adjectif', options: ['un adjectif', 'un nom', 'un verbe'] },
     { question: '"Small" est :', answer: 'un adjectif', options: ['un adjectif', 'un nom', 'un verbe'] },
@@ -61,11 +61,11 @@ const WordTypesGrammar = {
     { question: '"She" est :', answer: 'un pronom', options: ['un pronom', 'un nom', 'un adjectif'] },
     { question: '"It" est :', answer: 'un pronom', options: ['un pronom', 'un nom', 'un adjectif'] },
     { question: '"Book" est :', answer: 'un nom', options: ['un nom', 'un verbe', 'un adjectif'] },
-    { question: '"Play" est :', answer: 'un verbe', options: ['un verbe', 'un nom', 'un adjectif'] },
+    { "question": "\"To play\" est :", "answer": "un verbe", "options": ["un verbe","un nom","un adjectif"] },
     { question: '"Happy" est :', answer: 'un adjectif', options: ['un adjectif', 'un nom', 'un verbe'] },
     { question: '"Sad" est :', answer: 'un adjectif', options: ['un adjectif', 'un nom', 'un verbe'] },
-    { question: '"Walk" est :', answer: 'un verbe', options: ['un verbe', 'un nom', 'un adjectif'] },
-    { question: '"Jump" est :', answer: 'un verbe', options: ['un verbe', 'un nom', 'un adjectif'] },
+    { "question": "\"To walk\" est :", "answer": "un verbe", "options": ["un verbe","un nom","un adjectif"] },
+    { "question": "\"To jump\" est :", "answer": "un verbe", "options": ["un verbe","un nom","un adjectif"] },
     { question: '"House" est :', answer: 'un nom', options: ['un nom', 'un verbe', 'un adjectif'] },
     { question: '"Car" est :', answer: 'un nom', options: ['un nom', 'un verbe', 'un adjectif'] },
     { question: '"Apple" est :', answer: 'un nom', options: ['un nom', 'un verbe', 'un adjectif'] },
@@ -78,8 +78,8 @@ const WordTypesGrammar = {
     // Articles are taught (A, The, My, This) and had no exercises until now.
     { question: '"The" est :', answer: 'un article', options: ['un article', 'un nom', 'un verbe'] },
     { question: '"A" est :', answer: 'un article', options: ['un article', 'un nom', 'un adjectif'] },
-    { question: '"My" est :', answer: 'un article', options: ['un article', 'un verbe', 'un adverbe'] },
-    { question: '"This" est :', answer: 'un article', options: ['un article', 'un nom', 'un verbe'] },
+    { "question": "\"My\" est :", "answer": "un déterminant", "options": ["un déterminant","un verbe","un adverbe"] },
+    { "question": "\"This\" est :", "answer": "un déterminant", "options": ["un déterminant","un nom","un verbe"] },
     { question: '"Loudly" est :', answer: 'un adverbe', options: ['un adverbe', 'un adjectif', 'un nom'] },
     { question: '"We" est :', answer: 'un pronom', options: ['un pronom', 'un nom', 'un adjectif'] },
     { question: '"They" est :', answer: 'un pronom', options: ['un pronom', 'un nom', 'un adjectif'] },

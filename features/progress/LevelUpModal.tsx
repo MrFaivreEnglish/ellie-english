@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Modal,
   Platform,
   Pressable,
@@ -32,6 +31,7 @@ type LevelUpModalProps = {
   colors: ThemeColors;
   isDarkMode: boolean;
   onDismiss: () => void;
+  // Ignored: the popup always says "Continue" and closes back to the result screen.
   dismissLabel?: string;
   onGoToAccount?: () => void;
   hasBackdropUnderlay?: boolean;
@@ -48,6 +48,9 @@ const CONFETTI = [
 
 const normalizeXP = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
 
+// Over the result screen (which already dims the game), a lighter extra dim is enough.
+const POPUP_DIM_OVER_CARD = 'rgba(10,14,24,0.42)';
+
 export default function LevelUpModal({
   visible,
   totalXP,
@@ -55,18 +58,14 @@ export default function LevelUpModal({
   colors,
   isDarkMode,
   onDismiss,
-  dismissLabel = 'Continue',
   onGoToAccount,
   hasBackdropUnderlay = false,
 }: LevelUpModalProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const desktopScale = getDesktopTypographyScale(width, height, 'fit');
-  const { compact, dense, veryShort } = getSheetDensity(width, height, desktopScale);
+  const { dense, veryShort } = getSheetDensity(width, height, desktopScale);
   const availableHeight = Math.max(320, height - Math.round((dense ? 32 : 48) * desktopScale));
-  const portraitSheetMinHeight = compact && height > width
-    ? Math.min(availableHeight, Math.max(480, Math.round((width - 32) * 1.32)))
-    : 0;
   const reducedMotion = useReducedMotion();
   const levelUpPlayer = useAudioPlayer(Assets.bestsuccess, SOUND_EFFECT_OPTIONS);
   const { updateAccountAvatar, updateAccountAvatarColor } = useAccount();
@@ -241,7 +240,7 @@ export default function LevelUpModal({
 
 
 
-  const levelActionLabel = avatarUnlock ? 'Continue' : dismissLabel;
+  const levelActionLabel = 'Continue';
 
   // Enter activates the same primary action the button does — a leftover-focused
   // exercise input underneath this overlay could otherwise react to the same
@@ -302,7 +301,7 @@ export default function LevelUpModal({
       >
         <View style={[
           styles.backdrop,
-          { backgroundColor: hasBackdropUnderlay ? 'transparent' : isDarkMode ? 'rgba(7,15,28,0.54)' : 'rgba(20,20,25,0.55)' },
+          { backgroundColor: hasBackdropUnderlay ? POPUP_DIM_OVER_CARD : isDarkMode ? 'rgba(7,15,28,0.54)' : 'rgba(20,20,25,0.55)' },
         ]}>
           <View style={[styles.viewport, { paddingTop: topPad, paddingBottom: botPad }]}>
             <View
@@ -319,10 +318,8 @@ export default function LevelUpModal({
                 {
                   backgroundColor: sheetBackground,
                   borderColor: levelPalette.border,
-                  borderWidth: 1,
-                  minHeight: portraitSheetMinHeight,
+                  borderWidth: 3,
                   maxHeight: availableHeight,
-                  justifyContent: 'space-between',
                   boxShadow: isDarkMode
                     ? '0px 8px 24px rgba(0,0,0,0.34)'
                     : '0px 8px 24px rgba(40,60,110,0.12)',
@@ -345,7 +342,8 @@ export default function LevelUpModal({
 
               <View style={[styles.combinedLevelCard, dense && styles.combinedLevelCardCompact, { backgroundColor: surface }]}>
                 <View style={[styles.combinedTrophy, { borderColor: levelPalette.accent, backgroundColor: levelPalette.accentSoft }]}>
-                  <Image source={Assets.levelUp} style={styles.combinedLevelUpImage} resizeMode="contain" />
+                  <Text style={[styles.badgeKicker, { color: levelPalette.accent }]}>LEVEL</Text>
+                  <Text style={[styles.badgeNumberSmall, { color: levelPalette.accent }]}>{stats.level}</Text>
                 </View>
                 <Text style={[styles.combinedTitle, dense && styles.combinedTitleCompact, { color: colors.text }]}>
                   {combinedLevelTitle}
@@ -405,7 +403,7 @@ export default function LevelUpModal({
       >
         <View style={[
           styles.backdrop,
-          { backgroundColor: hasBackdropUnderlay ? 'transparent' : isDarkMode ? 'rgba(7,15,28,0.54)' : 'rgba(20,20,25,0.55)' },
+          { backgroundColor: hasBackdropUnderlay ? POPUP_DIM_OVER_CARD : isDarkMode ? 'rgba(7,15,28,0.54)' : 'rgba(20,20,25,0.55)' },
         ]}>
           <View style={[styles.viewport, { paddingTop: topPad, paddingBottom: botPad }]}>
             <Animated.View
@@ -423,10 +421,8 @@ export default function LevelUpModal({
                 {
                   backgroundColor: sheetBackground,
                   borderColor: levelPalette.border,
-                  borderWidth: 1,
-                  minHeight: portraitSheetMinHeight,
+                  borderWidth: 3,
                   maxHeight: availableHeight,
-                  justifyContent: 'space-between',
                   boxShadow: isDarkMode
                     ? '0px 8px 24px rgba(0,0,0,0.34)'
                     : '0px 8px 24px rgba(40,60,110,0.12)',
@@ -487,19 +483,18 @@ export default function LevelUpModal({
                     { transform: [{ scale: trophyScale }] },
                   ]}
                 >
-                  <Image
-                    source={Assets.levelUp}
+                  <Text style={[styles.badgeKicker, { color: levelPalette.accent }]}>LEVEL</Text>
+                  <Text
                     style={[
-                      styles.levelUpImage,
-                      dense && styles.levelUpImageCompact,
-                      veryShort && styles.levelUpImageVeryCompact,
-                      desktopScale > 1 && {
-                        width: Math.round((veryShort ? 62 : dense ? 78 : 106) * desktopScale),
-                        height: Math.round((veryShort ? 62 : dense ? 78 : 106) * desktopScale),
-                      },
+                      styles.badgeNumber,
+                      dense && styles.badgeNumberCompact,
+                      veryShort && styles.badgeNumberVeryCompact,
+                      { color: levelPalette.accent },
                     ]}
-                    resizeMode="contain"
-                  />
+                    accessibilityLabel={`Level ${stats.level}`}
+                  >
+                    {stats.level}
+                  </Text>
                 </Animated.View>
 
                 <View style={[
@@ -636,7 +631,7 @@ export default function LevelUpModal({
                   },
                   {
                     backgroundColor: levelPalette.button,
-                    boxShadow: `0px ${pressed ? 1 : 6}px 0 ${levelPalette.shadow}`,
+                    boxShadow: `0px ${pressed ? 1 : 5}px 0 ${levelPalette.shadow}`,
                     opacity: pressed ? 0.86 : 1,
                     transform: [{ translateY: pressed ? 3 : 0 }],
                   } as ViewStyle,
@@ -658,7 +653,7 @@ export default function LevelUpModal({
         isDarkMode={isDarkMode}
         onContinue={continueFromReward}
         onSetAsPicture={setRewardAsPicture}
-        continueLabel={dismissLabel}
+        continueLabel="Not now"
         busy={settingPicture}
         hasBackdropUnderlay={hasBackdropUnderlay}
       />
@@ -750,17 +745,30 @@ const styles = StyleSheet.create({
     borderRadius: 44,
     marginTop: 6,
   },
-  levelUpImage: {
-    width: 106,
-    height: 106,
+  badgeKicker: {
+    fontSize: 13,
+    lineHeight: 16,
+    fontWeight: freshFontFamily.extrabold,
+    letterSpacing: 2,
   },
-  levelUpImageCompact: {
-    width: 78,
-    height: 78,
+  badgeNumber: {
+    fontSize: 54,
+    lineHeight: 60,
+    fontWeight: freshFontFamily.extrabold,
+    letterSpacing: -1,
   },
-  levelUpImageVeryCompact: {
-    width: 62,
-    height: 62,
+  badgeNumberCompact: {
+    fontSize: 40,
+    lineHeight: 46,
+  },
+  badgeNumberVeryCompact: {
+    fontSize: 30,
+    lineHeight: 34,
+  },
+  badgeNumberSmall: {
+    fontSize: 32,
+    lineHeight: 36,
+    fontWeight: freshFontFamily.extrabold,
   },
   levelCopy: {
     alignItems: 'center',

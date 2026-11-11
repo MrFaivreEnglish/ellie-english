@@ -37,7 +37,7 @@ import { getCustomChapters, type CustomChapter } from './customChapterStorage';
 import { mergeCustomChapters } from './chapterContent';
 import { getActivePack } from '../packs/packStorage';
 import { getCustomVocabularyLessons, type CustomVocabularyLesson } from './customLessonStorage';
-import { applyChapterEdits, editedVocabularyLessons } from './builtInEdits';
+import { applyChapterEdits, editedVocabularyLessons, makeLevelEditId } from './builtInEdits';
 import { useBuiltInEdits } from './useBuiltInEdits';
 import { combineChapters, promotedChapters } from './promotedChapters';
 import { useGrammarCatalog } from '../grammar/useGrammarCatalog';
@@ -200,6 +200,8 @@ export default function LessonsScreen() {
   );
   // The bundled year chapters are MrFaivre's own classes; a joined class shows only its teacher's chapters.
   const [isClassPackActive, setIsClassPackActive] = useState(false);
+  // The name students read for a level: the owner may have renamed it in Studio. A class never gets that.
+  const levelName = (title: string) => (!isClassPackActive && builtInEdits.chapters[makeLevelEditId(title)]?.title) || title;
   const effectiveChapterCategories = useMemo(
     () =>
       mergeCustomChapters(
@@ -582,17 +584,17 @@ export default function LessonsScreen() {
               onPress={() => toggleChapterLevel(category.title)}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`${isOpen ? commonCopy.collapse : commonCopy.expand} ${category.title} ${copy.chapterPlural}`}
+              accessibilityLabel={`${isOpen ? commonCopy.collapse : commonCopy.expand} ${levelName(category.title)} ${copy.chapterPlural}`}
               accessibilityState={{ expanded: isOpen }}
             >
               <Text style={styles.levelIcon}>{category.icon}</Text>
               {levelHighlight ? (
                 <View style={styles.levelTitleBlock}>
-                  <Text style={styles.levelTitle} numberOfLines={1}>{category.title}</Text>
+                  <Text style={styles.levelTitle} numberOfLines={1}>{levelName(category.title)}</Text>
                   <LessonHighlightBadge kind={levelHighlight} variant="inline" style={styles.levelHighlightBadge} />
                 </View>
               ) : (
-                <Text style={styles.levelTitle} numberOfLines={1}>{category.title}</Text>
+                <Text style={styles.levelTitle} numberOfLines={1}>{levelName(category.title)}</Text>
               )}
               <View style={styles.levelCountPill}>
                 <Text style={styles.levelCountText}>
@@ -849,11 +851,11 @@ export default function LessonsScreen() {
               onPress={() => toggleResourceLevel(category.title)}
               activeOpacity={0.85}
               accessibilityRole="button"
-              accessibilityLabel={`${isOpen ? commonCopy.collapse : commonCopy.expand} ${category.title} ${copy.resources}`}
+              accessibilityLabel={`${isOpen ? commonCopy.collapse : commonCopy.expand} ${levelName(category.title)} ${copy.resources}`}
               accessibilityState={{ expanded: isOpen }}
             >
               <Text style={styles.levelIcon}>{category.icon}</Text>
-              <Text style={styles.levelTitle} numberOfLines={1}>{category.title}</Text>
+              <Text style={styles.levelTitle} numberOfLines={1}>{levelName(category.title)}</Text>
               <View style={styles.levelCountPill}>
                 <Text style={styles.levelCountText}>
                   {category.resources.length} {category.resources.length > 1 ? copy.linkPlural : copy.linkSingular}

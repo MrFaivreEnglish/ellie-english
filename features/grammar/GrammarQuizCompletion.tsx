@@ -54,7 +54,7 @@ const GrammarQuizCompletion: React.FC<GrammarQuizCompletionProps> = ({
           kicker: 'All lives intact',
           emoji: '❤️',
           label: 'Perfect Round!',
-          message: 'Game Mode cleared without a single miss.',
+          message: 'You cleared Game Mode with all 3 lives.',
         }
       : gameModeJustUnlocked
         ? {
@@ -107,13 +107,14 @@ const GrammarQuizCompletion: React.FC<GrammarQuizCompletionProps> = ({
       title={result.clearedGameModeFlawlessly ? 'Perfect Round!' : 'Great job!'}
       subtitle={
         result.clearedGameModeFlawlessly
-          ? 'Game Mode beaten with every life still on the board.'
+          ? 'You cleared Game Mode with all 3 lives.'
           : result.completedPerfectly
-            ? 'No mistakes at all — amazing!'
+            ? `You answered all ${selectedQuestionCount} questions with no mistakes.`
             : startedGameMode
-              ? 'You crushed Game Mode — nicely done!'
-              : 'You answered every question — nicely done!'
+              ? 'You cleared Game Mode.'
+              : `You answered all ${selectedQuestionCount} questions.`
       }
+      mainStat={startedGameMode ? `${lives}/3 lives` : `${result.accuracyPercent}% correct`}
       image={result.completedPerfectly ? assets.comic : assets.good}
       banner={result.banner}
       primaryActionLabel={primaryLabel}

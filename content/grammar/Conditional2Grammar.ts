@@ -8,7 +8,7 @@ const Conditional2Grammar = {
       {
         eyebrow: 'La formule',
         paragraph: 'Pour parler de ce qui pourrait arriver si une condition était remplie.',
-        tip: 'Formule : IF + prétérit, sujet + would + base verbale. La phrase est construite en deux temps.',
+        tip: 'Formule : IF + prétérit, sujet + would + base verbale. La phrase est construite en deux temps. Avec be, on dit were à toutes les personnes : If I were, If he were…',
         columns: [
           {
             label: '1/ La subordonnée : si une condition était remplie...',
@@ -37,11 +37,11 @@ translateExercises: [
     wordBank: ["If", "I", "were", "rich,", "I", "would", "buy", "a house."]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elle travaillait plus dur, Emma réussirait.",
-    answer: "If she worked harder, Emma would succeed.",
-    wordBank: ["If", "she", "worked", "harder,", "Emma", "would", "succeed."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Emma travaillait plus dur, elle réussirait.",
+    answer: "If Emma worked harder, she would succeed.",
+    wordBank: ["If","Emma","worked","harder,","she","would","succeed.","will","was"]
   },
   {
     type: 'translate',
@@ -51,11 +51,11 @@ translateExercises: [
     wordBank: ["What", "would", "you do", "if", "you", "won", "a million dollars?"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "S'il avait plus de temps, Paul apprendrait le japonais.",
-    answer: "If he had more time, Paul would learn Japanese.",
-    wordBank: ["If", "he", "had", "more time,", "Paul", "would", "learn", "Japanese."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Paul avait plus de temps, il apprendrait le japonais.",
+    answer: "If Paul had more time, he would learn Japanese.",
+    wordBank: ["If","Paul","had","more","time,","he","would","learn","Japanese.","will","was"]
   },
   {
     type: 'translate',
@@ -72,32 +72,32 @@ translateExercises: [
     wordBank: ["If", "I", "were", "stronger,", "I", "would", "win."]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elles étaient ici, Marie voudrait partir.",
-    answer: "If they were here, Marie would want to leave.",
-    wordBank: ["If", "they", "were", "here,", "Marie", "would", "want", "to leave."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Marie était fatiguée, elle voudrait partir.",
+    answer: "If Marie were tired, she would want to leave.",
+    wordBank: ["If","Marie","were","tired,","she","would","want","to","leave.","will","was"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "S'il avait une voiture, Tom conduirait en ville.",
-    answer: "If he had a car, Tom would drive to town.",
-    wordBank: ["If", "he", "had", "a car,", "Tom", "would", "drive", "to town."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Tom avait une voiture, il conduirait en ville.",
+    answer: "If Tom had a car, he would drive to town.",
+    wordBank: ["If","Tom","had","a","car,","he","would","drive","to","town.","will","was"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elle avait ce livre, Anna le lirait.",
-    answer: "If she had this book, Anna would read it.",
-    wordBank: ["If", "she", "had", "this book,", "Anna", "would", "read", "it."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Anna avait ce livre, elle le lirait.",
+    answer: "If Anna had this book, she would read it.",
+    wordBank: ["If","Anna","had","this","book,","she","would","read","it.","will","was"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si nous étions en vacances, Clara aimerait la plage.",
-    answer: "If we were on vacation, Clara would love the beach.",
-    wordBank: ["If", "we", "were", "on vacation,", "Clara", "would", "love", "the beach."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Clara était en vacances, elle irait à la plage.",
+    answer: "If Clara were on vacation, she would go to the beach.",
+    wordBank: ["If","Clara","were","on","vacation,","she","would","go","to","the","beach.","will","was"]
   },
   {
     type: 'translate',
@@ -107,18 +107,18 @@ translateExercises: [
     wordBank: ["If", "I", "lived", "in Paris,", "life", "would", "be", "different."]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "S'ils étaient libres, Max et Leo joueraient au football.",
-    answer: "If they were free, Max and Leo would play football.",
-    wordBank: ["If", "they", "were", "free,", "Max and Leo", "would", "play", "football."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Max et Leo étaient libres, ils joueraient au football.",
+    answer: "If Max and Leo were free, they would play football.",
+    wordBank: ["If","Max","and","Leo","were","free,","they","would","play","football.","will","was"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elle connaissait son numéro, Julie l’appellerait.",
-    answer: "If she knew his number, Julie would call him.",
-    wordBank: ["If", "she", "knew", "his number,", "Julie", "would", "call", "him."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Julie connaissait son numéro, elle l’appellerait.",
+    answer: "If Julie knew his number, she would call him.",
+    wordBank: ["If","Julie","knew","his","number,","she","would","call","him.","will","was"]
   },
   {
     type: 'translate',
@@ -142,18 +142,18 @@ translateExercises: [
     wordBank: ["If", "Sarah", "studied", "more,", "she", "would", "pass", "the exam."]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si elle avait plus de temps, Léa cuisinerait plus souvent.",
-    answer: "If she had more time, Léa would cook more often.",
-    wordBank: ["If", "she", "had", "more time,", "Léa", "would", "cook", "more often."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si Léa avait plus de temps, elle cuisinerait plus souvent.",
+    answer: "If Léa had more time, she would cook more often.",
+    wordBank: ["If","Léa","had","more","time,","she","would","cook","more","often.","will","was"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Si nous étions riches, Julie voudrait voyager.",
-    answer: "If we were rich, Julie would want to travel.",
-    wordBank: ["If", "we", "were", "rich,", "Julie", "would", "want", "to travel."]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Si nous étions riches, nous voyagerions.",
+    answer: "If we were rich, we would travel.",
+    wordBank: ["If","we","were","rich,","we","would","travel.","will","was"]
   },
   {
     type: 'translate',
@@ -210,7 +210,7 @@ exercises: [
 
   { question: "If you ___ here, you ___ the problem. (be/understand)", answer: "were, would understand", options: ["were, would understand", "was, will understand", "were, will understand", "was, would understand"] },
 
-  { question: "If we ___ a car, we ___ more often. (own/travel)", answer: "owned, could travel", options: ["owned, could travel", "own, can travel", "owned, can travel", "own, could travel"] },
+  { "question": "If we ___ a car, we ___ more often. (own/can travel)", "answer": "owned, could travel", "options": ["owned, could travel","own, can travel","owned, can travel","own, could travel"] },
 
   { question: "If they ___ the truth, they ___ you. (know/trust)", answer: "knew, would trust", options: ["knew, would trust", "know, will trust", "knew, will trust", "know, would trust"] },
 

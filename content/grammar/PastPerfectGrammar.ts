@@ -186,9 +186,9 @@ translateExercises: [
 
   exercises: [
     { question: "She ___ already ___ when I arrived. (leave)", answer: "had left", options: ["has left", "had left", "have left", "was left"] },
-    { question: "They ___ never ___ such a beautiful place before. (see)", answer: "had seen", options: ["has seen", "had seen", "have seen", "was seen"] },
+    { "question": "They ___ never ___ such a beautiful place before that trip. (see)", "answer": "had seen", "options": ["has seen","had seen","have seen","was seen"] },
     { question: "I ___ ___ my homework before the class. (finish)", answer: "had finished", options: ["have finished", "had finished", "has finished", "was finished"] },
-    { question: "He ___ already ___ the movie. (watch)", answer: "had watched", options: ["has watched", "had watched", "have watched", "was watched"] },
+    { "question": "He ___ already ___ the movie when I invited him. (watch)", "answer": "had watched", "options": ["has watched","had watched","have watched","was watched"] },
     { question: "We ___ ___ the house before they arrived. (clean)", answer: "had cleaned", options: ["have cleaned", "had cleaned", "has cleaned", "was cleaned"] },
     { question: "By the time we got there, the train ___ already ___. (leave)", answer: "had left", options: ["had left", "has left", "have left", "was left"] },
     { question: "When I arrived home, my parents ___ already ___ dinner. (eat)", answer: "had eaten", options: ["had eaten", "have eaten", "has eaten", "was eaten"] },

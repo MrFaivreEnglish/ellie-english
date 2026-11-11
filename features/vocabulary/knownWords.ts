@@ -20,6 +20,29 @@ export const getLessonProgressKey = (lesson: any) =>
 
 export const vocabularyWordKey = (word: Word) => `${word.english.trim().toLowerCase()}|${word.french.trim().toLowerCase()}`;
 
+// The text a card shows, compared loosely: case, extra spaces and a final full stop don't count.
+const cardText = (text: unknown) =>
+  String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
+
+/**
+ * Keeps the first of any words that would show the same English card or the same French card.
+ * Two lessons can share a word with a slightly different translation ("pretty" = "joli" in one,
+ * "jolie" in another); without this a mix showed two "pretty" cards in matching, and matching
+ * the wrong one counted as a mistake.
+ */
+export const dedupeWordsByCardText = <T extends Word>(words: T[]): T[] => {
+  const seenEnglish = new Set<string>();
+  const seenFrench = new Set<string>();
+  return words.filter((word) => {
+    const english = cardText(word?.english);
+    const french = cardText(word?.french);
+    if ((english && seenEnglish.has(english)) || (french && seenFrench.has(french))) return false;
+    if (english) seenEnglish.add(english);
+    if (french) seenFrench.add(french);
+    return true;
+  });
+};
+
 export const getLessonWords = (lesson: any): Word[] => {
   if (!lesson?.flashcards) return [];
 

@@ -12,7 +12,7 @@ const SinceForGrammar = {
         examples: [
           { en: 'We have been talking **for hours**.', fr: 'Nous avons parlé pendant des heures.' },
           { en: 'Emily will go to Paris **for a week**.', fr: 'Emily ira à Paris pendant une semaine.' },
-          { en: 'I have built a house **for six years**.', fr: 'J\'ai construit une maison pendant six ans.' },
+          { en: 'I have lived here **for six years**.', fr: 'J\'habite ici depuis six ans.' },
         ],
       },
       {
@@ -84,11 +84,11 @@ translateExercises: [
     wordBank: ["She", "hasn't", "eaten", "since", "breakfast.", "for"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Nous étudions depuis ce matin.",
-    answer: "We have studied since this morning.",
-    wordBank: ["We", "have", "studied", "since", "this", "morning.", "for"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Nous sommes à l'école depuis ce matin.",
+    answer: "We have been at school since this morning.",
+    wordBank: ["We","have","been","at","school","since","this morning.","for"]
   },
   {
     type: 'translate',
@@ -98,11 +98,11 @@ translateExercises: [
     wordBank: ["He", "has", "been", "ill", "for", "two", "weeks.", "since"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Je regarde ce film depuis 2020.",
-    answer: "I have watched this movie since 2020.",
-    wordBank: ["I", "have", "watched", "this", "movie", "since", "2020.", "for"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Je connais cette chanson depuis 2020.",
+    answer: "I have known this song since 2020.",
+    wordBank: ["I","have","known","this song","since","2020.","for"]
   },
   {
     type: 'translate',
@@ -119,11 +119,11 @@ translateExercises: [
     wordBank: ["The", "meeting", "has", "lasted", "for", "30", "minutes.", "since"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Ils voyagent depuis l'été dernier.",
-    answer: "They have traveled since last summer.",
-    wordBank: ["They", "have", "traveled", "since", "last", "summer.", "for"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Ils vivent en Espagne depuis l'été dernier.",
+    answer: "They have lived in Spain since last summer.",
+    wordBank: ["They","have","lived","in","Spain","since","last summer.","for"]
   },
   {
     type: 'translate',
@@ -178,12 +178,12 @@ translateExercises: [
     { question: 'I haven\'t seen him ___ Monday.', answer: 'since', options: ['since', 'for'] },
     { question: 'They have lived here ___ three months.', answer: 'for', options: ['since', 'for'] },
     { question: 'She hasn\'t eaten ___ breakfast.', answer: 'since', options: ['since', 'for'] },
-    { question: 'We have studied ___ this morning.', answer: 'since', options: ['since', 'for'] },
+    { "question": "We have been at school ___ this morning.", "answer": "since", "options": ["since","for"] },
     { question: 'He has been ill ___ two weeks.', answer: 'for', options: ['since', 'for'] },
-    { question: 'I have watched this movie ___ 2020.', answer: 'since', options: ['since', 'for'] },
+    { "question": "I have known this song ___ 2020.", "answer": "since", "options": ["since","for"] },
     { question: 'She has been busy ___ breakfast.', answer: 'since', options: ['since', 'for'] },
     { question: 'The meeting has lasted ___ 30 minutes.', answer: 'for', options: ['since', 'for'] },
-    { question: 'They have traveled ___ last summer.', answer: 'since', options: ['since', 'for'] },
+    { "question": "They have lived in Spain ___ last summer.", "answer": "since", "options": ["since","for"] },
     { question: 'He has known her ___ they were kids.', answer: 'since', options: ['since', 'for'] },
     { question: 'I have worked here ___ six months.', answer: 'for', options: ['since', 'for'] },
     { question: 'The store has been closed ___ yesterday.', answer: 'since', options: ['since', 'for'] },

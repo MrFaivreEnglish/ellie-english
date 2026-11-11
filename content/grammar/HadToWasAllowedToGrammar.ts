@@ -18,14 +18,14 @@ const HadToWasAllowedToGrammar = {
         ],
         examples: [
           { en: '**He had to leave** early.', fr: 'Il devait partir tôt.' },
-          { en: "**They didn't have to wait**.", fr: 'Ils ne devaient pas attendre.' },
+          { en: "**They didn't have to wait**.", fr: "Ils n'étaient pas obligés d'attendre." },
         ],
       },
       {
         eyebrow: 'Ce qui était autorisé',
         paragraph: 'Formule : sujet + was/were (not) allowed to + base verbale.',
         examples: [
-          { en: '**He was allowed to play**.', fr: 'Il avait le droit de jouer à 22h.' },
+          { en: '**He was allowed to play**.', fr: 'Il avait le droit de jouer.' },
           { en: "**They weren't allowed to enter**.", fr: 'Ils n’avaient pas le droit d’entrer.' },
         ],
       },

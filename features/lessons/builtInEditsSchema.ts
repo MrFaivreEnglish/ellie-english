@@ -160,3 +160,8 @@ export const parseLessonEdits = (raw: any): Pick<BuiltInEdits, 'vocabulary' | 'g
 };
 
 export const makeChapterEditId = (levelTitle: string, chapterTitle: string) => `${levelTitle.trim()}::${chapterTitle.trim()}`;
+
+// A level (6e, 5e...) is renamed in the same list of edits, under its own name and no chapter: "6e::". Only its title counts,
+// and only on the screens students read: the level keeps its real name everywhere else, so no other edit is lost.
+export const makeLevelEditId = (levelTitle: string) => makeChapterEditId(levelTitle, '');
+export const isLevelEditId = (id: string) => id.endsWith('::');

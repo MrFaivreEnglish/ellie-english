@@ -21,6 +21,8 @@ Type commands in `C:\Ellie`.
 
 To go back: press **Restore the original**, then **Publish**.
 
+To rename a level (6e, 5e...): **Chapters**, open the level under **Ellie's chapters**, change **Name students see**, press **Save**, then **Publish**. Only your Ellie shows the new name, and no chapter is lost. It stays in Studio: `npm run promote` leaves it alone.
+
 ---
 
 ## Make it part of the app for good ("promote")
@@ -81,6 +83,18 @@ The student **website** is separate: run `npm run build:web` and upload `dist` t
 ## Changed Studio itself
 
 `npm run build:studio` and upload `dist-studio` to Netlify.
+
+---
+
+## Replaced a lesson sheet in Supabase
+
+Phones keep the sheets they have already downloaded, so a new file under the same name does not show up by itself.
+
+1. Upload the new sheet under **exactly the same name** (same capitals, dashes, `.webp`) in `lesson-images/15274719ab/`. Tip: in Supabase, delete the old one first, then upload, keeping the name.
+2. `npm run images:refresh` (finds the sheets you replaced and gives them a new address; also lists sheets the app can't find in Supabase)
+3. `npm run ota -- --message "New lesson sheets"`
+
+`npm run images:check` only tells you what it would change.
 
 ---
 

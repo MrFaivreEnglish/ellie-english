@@ -60,7 +60,7 @@ const CouldGrammar = {
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Il a pu le reparer.",
+    prompt: "Il a pu le réparer.",
     answer: "He was able to fix it.",
     wordBank: ["He", "was", "able", "to", "fix", "it."]
   },
@@ -74,7 +74,7 @@ const CouldGrammar = {
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Elle savait lire a six ans.",
+    prompt: "Elle savait lire à six ans.",
     answer: "She could read at six.",
     wordBank: ["She", "could", "read", "at", "six."]
   },
@@ -109,14 +109,14 @@ const CouldGrammar = {
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Elle a pu ouvrir la boite.",
+    prompt: "Elle a pu ouvrir la boîte.",
     answer: "She was able to open the box.",
     wordBank: ["She", "was", "able", "to", "open", "the box."]
   },
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Ils pouvaient trouver la cle.",
+    prompt: "Ils pouvaient trouver la clé.",
     answer: "They could find the key.",
     wordBank: ["They", "could", "find", "the key."]
   },
@@ -130,7 +130,7 @@ const CouldGrammar = {
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Il savait faire du velo.",
+    prompt: "Il savait faire du vélo.",
     answer: "He could ride a bike.",
     wordBank: ["He", "could", "ride", "a bike."]
   },

@@ -30,7 +30,13 @@ import {
   getModeUnlockCloudItems,
   mergeModeUnlockCloudItems,
 } from './modeUnlockStorage';
-import { clearLocalXPProgress, pruneOldDailyXPRecords, setLocalXP } from './xpStorage';
+import {
+  clearLocalXPProgress,
+  getXpDayCloudItems,
+  mergeXpDayCloudItems,
+  pruneOldDailyXPRecords,
+  setLocalXP,
+} from './xpStorage';
 import {
   REVIEW_WORDS_KEY,
   clearReviewWords,
@@ -120,13 +126,14 @@ export const replaceLocalStudentXP = async (xp: number) => {
 };
 
 export const getLocalStudentProgressCloudItems = async (): Promise<CloudProgressItem[]> => {
-  const [learnedFlashcards, grammarProgress, timerBests, shinyEllie, modeUnlocks, reviewWords] = await Promise.all([
+  const [learnedFlashcards, grammarProgress, timerBests, shinyEllie, modeUnlocks, reviewWords, xpDay] = await Promise.all([
     getLearnedFlashcardCloudItems(),
     getGrammarProgressCloudItems(),
     getVocabularyTimerBestCloudItems(),
     getShinyEllieCloudItems(),
     getModeUnlockCloudItems(),
     getReviewWordCloudItems(),
+    getXpDayCloudItems(),
   ]);
 
   return [
@@ -136,6 +143,7 @@ export const getLocalStudentProgressCloudItems = async (): Promise<CloudProgress
     ...shinyEllie,
     ...modeUnlocks,
     ...reviewWords,
+    ...xpDay,
   ];
 };
 
@@ -149,6 +157,7 @@ export const mergeCloudStudentProgressItems = async (
     mergeVocabularyTimerBestCloudItems(items),
     mergeModeUnlockCloudItems(items),
     mergeReviewWordCloudItems(items),
+    mergeXpDayCloudItems(items),
   ]);
 
   const shinyEllie = await mergeShinyEllieCloudItems(items, {

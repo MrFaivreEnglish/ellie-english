@@ -172,7 +172,28 @@ export const fetchAdminTeachers = async (): Promise<AdminTeacher[]> => {
     : [];
 };
 
-export const setTeacherSuspended = async (userId: string, suspended: boolean): Promise<void> => {
+export type AdminStudentRow = { place: number; name: string; username: string; xp: number; hidden: boolean };
+
+// Every student with an account, hidden ones and those with no XP included (owner only).
+export const fetchAdminLeaderboard = async (scope: 'week' | 'year'): Promise<AdminStudentRow[]> => {
+  const token = await getToken();
+  const payload = await readJson(await fetch(ENDPOINT(), {
+    method: 'POST',
+    headers: headers(token),
+    body: JSON.stringify({ action: 'admin-leaderboard', scope }),
+  }));
+  return Array.isArray(payload.students)
+    ? payload.students.map((student: any, index: number): AdminStudentRow => ({
+        place: Number(student?.place) || index + 1,
+        name: typeof student?.name === 'string' ? student.name : '?',
+        username: typeof student?.username === 'string' ? student.username : '',
+        xp: Math.max(0, Math.floor(Number(student?.xp) || 0)),
+        hidden: student?.hidden === true,
+      }))
+    : [];
+};
+
+export const setTeacherSuspended =async (userId: string, suspended: boolean): Promise<void> => {
   const token = await getToken();
   await readJson(await fetch(ENDPOINT(), {
     method: 'POST',

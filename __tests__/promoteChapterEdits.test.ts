@@ -31,6 +31,14 @@ describe('promoting a renamed or re-linked chapter that is already in the app', 
     expect(plan.applied).toHaveLength(1);
   });
 
+  it('leaves a level’s new name alone: it is not a chapter and stays an edit in the live row', () => {
+    const plan = planChapterEditPromotion({ '6e::': { title: 'Sixième' } }, [sixth()]);
+    expect(plan.files).toEqual([]);
+    expect(plan.applied).toEqual([]);
+    expect(plan.notFound).toEqual([]);
+    expect(plan.ambiguous).toEqual([]);
+  });
+
   it('changes only the link when only the link was edited', () => {
     const plan = planChapterEditPromotion({ '6e::Chapter 2': { url: 'https://new.test/2' } }, [sixth()]);
     expect(plan.files[0].source).toContain('title: "Chapter 2",');

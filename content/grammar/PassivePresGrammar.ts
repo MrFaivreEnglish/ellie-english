@@ -8,7 +8,7 @@ const PassivePresGrammar = {
     cards: [
       {
         eyebrow: 'À quoi ça sert',
-        paragraph: 'Je parle de ce qui était subi (être disputé, être construit...).',
+        paragraph: 'Je parle de ce qui est subi (être disputé, être construit...).',
         tip: 'Formule : sujet + be au présent + participe passé.',
         columns: [
           {
@@ -129,7 +129,7 @@ translateExercises: [
 {
   type: 'translate',
   question: 'Translate into English.',
-  prompt: "Les questions ne sont pas demandées.",
+  prompt: "Les questions ne sont pas posées.",
   answer: "The questions are not asked.",
   wordBank: ["The", "questions", "are", "not", "asked.", "is"]
 },
@@ -206,7 +206,7 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Les questions sont demandées en classe.",
+    prompt: "Les questions sont posées en classe.",
     answer: "The questions are asked in class.",
     wordBank: ["The", "questions", "are", "asked", "in", "class.", "is"]
   },

@@ -36,7 +36,7 @@ import { filterCategoriesByLibrary, filterLessonsByLibrary } from '../packs/pack
 import { getActiveLibraryVocabIds } from '../packs/packStorage';
 import { getMenuCopy } from '../shared/menuCopy';
 import { MAX_XP_PER_PAIR } from './vocabRush/VocabRushGame';
-import { MAX_VOCAB_RUSH_WORDS } from './knownWords';
+import { dedupeWordsByCardText, MAX_VOCAB_RUSH_WORDS } from './knownWords';
 import type { Word } from '../../types/VocabularyTypes';
 import type { VocabularyLesson } from '../../types/lessonTypes';
 import {
@@ -497,26 +497,16 @@ export default function VocabularyScreen() {
   const startSelectedVocabularyMix = () => {
     if (selectedLessons.length < 2) return;
 
-    const seenWords = new Set<string>();
-    const mixedWords: Word[] = [];
-
-    selectedLessons.forEach((lesson: any) => {
-      const sourceLesson = {
-        id: lesson?.id ?? getLessonProgressKey(lesson),
-        title: String(lesson?.title ?? ''),
-      };
-
-      getLessonWords(lesson).forEach((word) => {
-        const wordKey = vocabularyWordKey(word);
-        if (seenWords.has(wordKey)) return;
-
-        seenWords.add(wordKey);
-        mixedWords.push({
-          ...word,
-          sourceLesson,
-        });
-      });
-    });
+    // A word shared by several lessons (even with a slightly different translation) appears once.
+    const mixedWords: Word[] = dedupeWordsByCardText(
+      selectedLessons.flatMap((lesson: any) => {
+        const sourceLesson = {
+          id: lesson?.id ?? getLessonProgressKey(lesson),
+          title: String(lesson?.title ?? ''),
+        };
+        return getLessonWords(lesson).map((word) => ({ ...word, sourceLesson }));
+      })
+    );
 
     if (mixedWords.length === 0) return;
 

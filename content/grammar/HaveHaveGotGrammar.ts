@@ -52,14 +52,14 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "J'ai un velo rouge.",
+    prompt: "J'ai un vélo rouge.",
     answer: "I have a red bike.",
     wordBank: ["I", "have", "has", "a red", "bike."]
   },
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Elle a un nouveau telephone.",
+    prompt: "Elle a un nouveau téléphone.",
     answer: "She has a new phone.",
     wordBank: ["She", "has", "have", "a new", "phone."]
   },
@@ -94,14 +94,14 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Il a un velo.",
+    prompt: "Il a un vélo.",
     answer: "He has a bicycle.",
     wordBank: ["He", "has", "have", "a bicycle."]
   },
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Tu as une bonne idee.",
+    prompt: "Tu as une bonne idée.",
     answer: "You have a good idea.",
     wordBank: ["You", "have", "has", "a good", "idea."]
   },

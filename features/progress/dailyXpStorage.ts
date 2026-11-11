@@ -70,7 +70,47 @@ export const recordDailyXp = (amount: number, source: XpSourceId = 'other', now 
   return writeQueue;
 };
 
-export type WeekXp = { weekStart: string; xp: number; sources: SourceTotals };
+const toRecord = (value: unknown): DailyXpRecord | null => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const raw = value as Record<string, unknown>;
+  const record: DailyXpRecord = { ...emptySourceTotals(), total: toCount(raw.total) };
+  SOURCE_IDS.forEach((id) => {
+    record[id] = toCount(raw[id]);
+  });
+  return record;
+};
+
+export const getDailyXpRecord = async (day: string): Promise<DailyXpRecord | null> => {
+  const log = await getDailyXpLog();
+  return log[day] ?? null;
+};
+
+// Brings in a day's figures saved from another device (restored at sign-in). Each figure keeps
+// the larger of the two, so restoring twice never double-counts and never lowers a day.
+export const mergeDailyXpRecord = (day: string, incoming: unknown): Promise<void> => {
+  const cloud = toRecord(incoming);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !cloud || cloud.total <= 0) return writeQueue;
+
+  const merge = async () => {
+    try {
+      const log = await getDailyXpLog();
+      const local = log[day] ?? { ...emptySourceTotals(), total: 0 };
+      const merged: DailyXpRecord = { ...local, total: Math.max(local.total, cloud.total) };
+      SOURCE_IDS.forEach((id) => {
+        merged[id] = Math.max(local[id], cloud[id]);
+      });
+      const kept = Object.entries({ ...log, [day]: merged })
+        .sort(([a], [b]) => a.localeCompare(b))
+        .slice(-MAX_TRACKED_DAYS);
+      await AsyncStorage.setItem(DAILY_XP_KEY, JSON.stringify(Object.fromEntries(kept)));
+    } catch {}
+  };
+
+  writeQueue = writeQueue.then(merge, merge);
+  return writeQueue;
+};
+
+export type WeekXp ={ weekStart: string; xp: number; sources: SourceTotals };
 
 export const getWeekXp = async (now = new Date()): Promise<WeekXp> => {
   const { keys } = getCurrentWeekKeys(now);

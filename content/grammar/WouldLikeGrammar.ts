@@ -40,7 +40,7 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Veux-tu de l'aide ?",
+    prompt: "Voudrais-tu de l'aide ?",
     answer: "Would you like some help?",
     wordBank: ["Would", "you", "like", "some", "help?", "Do", "want"]
   },

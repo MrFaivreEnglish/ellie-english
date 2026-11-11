@@ -35,6 +35,12 @@ export const PERFECT_RUN_XP_MULTIPLIER = 1.5;
 // rating; Vocabulary scales it by the lesson's 1-3 star difficulty (see getReplayXpFraction).
 export const REPLAY_XP_FRACTION = 0.25;
 
+// An exercise (grammar question, typed word, matched pair, Rush round) pays full XP, then only
+// the replay share until this many days have passed: done on Monday, it pays full again on
+// Thursday. Rewards revising a lesson a few days later instead of grinding the same easy
+// lesson every day. 1 would mean "full again every day".
+export const FULL_XP_SPACING_DAYS = 3;
+
 // Vocab lessons are rated 1-3 stars (VocabularyScreen's difficultyMap) — harder lessons keep
 // more of their value on replay, since the content itself stays worth more to redo.
 const VOCAB_REPLAY_XP_FRACTION_BY_DIFFICULTY: Record<number, number> = {

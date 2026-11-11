@@ -487,7 +487,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     if (timerModeJustUnlocked) {
       return {
         kind: 'unlock',
-        emoji: '🏅',
+        emoji: '⏱️',
         label: 'Timer Mode',
         message: 'Race the clock on this lesson for bonus XP.',
       };
@@ -920,6 +920,9 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                     { emoji: '✨', value: matchingSessionXp, label: 'XP Earned' },
                     ...(matchingBonusXp > 0 ? [{ emoji: '⭐', value: `+${matchingBonusXp}`, label: 'Perfect bonus' }] : []),
                   ]}
+                  mainStat={timerMode
+                    ? `Time ${fmtMs(gameState.timer)}${bestTimeForActiveCategory != null ? ` · Best ${fmtMs(bestTimeForActiveCategory)}` : ''}`
+                    : `Matched ${gameState.totalScore} / ${filteredWords.length}`}
                   reviewWords={matchingReviewWords}
                   onReviewWords={() => reviewFlashcardWords(matchingReviewWords)}
                   onGoToAccount={handleGoToAccount}

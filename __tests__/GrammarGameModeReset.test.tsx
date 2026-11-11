@@ -12,6 +12,9 @@ jest.mock('../features/progress/xpStorage', () => ({
   addXP: jest.fn(() => Promise.resolve()),
   getXP: jest.fn(() => Promise.resolve(0)),
   markPracticeActivityToday: jest.fn(() => Promise.resolve()),
+  hasActivityXpAwardedToday: jest.fn(() => Promise.resolve(false)),
+  previewActivityXPBatch: jest.fn(() => Promise.resolve(0)),
+  awardActivityXPBatch: jest.fn(() => Promise.resolve(0)),
 }));
 
 jest.mock('../features/progress/lastLessonStorage', () => ({

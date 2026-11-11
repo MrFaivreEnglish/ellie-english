@@ -36,9 +36,9 @@ const ComparativeGrammar = {
         eyebrow: 'Attention aux exceptions !',
         subsections: [
           {
-            text: "On regarde le nombre de syllabes de l'adjectif de départ — mais il existe deux verbes irréguliers à connaître :",
+            text: "On regarde le nombre de syllabes de l'adjectif de départ — mais il existe trois adjectifs irréguliers à connaître :",
             accent: 'amber',
-            rows: ['Good → **Better** than', 'Bad → **Worse** than'],
+            rows: ['Good → **Better** than', 'Bad → **Worse** than', 'Far → **Farther** (ou **Further**) than'],
           },
         ],
       },
@@ -97,7 +97,7 @@ const ComparativeGrammar = {
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Ce restaurant est plus cher que l’autre.",
+    prompt: "Ce restaurant est moins cher que l’autre.",
     answer: "This restaurant is cheaper than the other one.",
     wordBank: ["This restaurant", "is", "cheaper than", "more cheap than", "the other", "one."]
   },

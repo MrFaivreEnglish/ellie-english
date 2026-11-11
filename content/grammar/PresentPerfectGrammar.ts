@@ -57,11 +57,11 @@ const PresentPerfectGrammar = {
     wordBank: ["She", "has", "finished", "her", "book.", "have"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Nous avons pris le bus.",
-    answer: "We have taken the bus.",
-    wordBank: ["We", "have", "taken", "the", "bus.", "has"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Nous avons déjà pris le bus.",
+    answer: "We have already taken the bus.",
+    wordBank: ["We","have","already","taken","the","bus.","has"]
   },
   {
     type: 'translate',
@@ -78,11 +78,11 @@ const PresentPerfectGrammar = {
     wordBank: ["They", "have", "lived", "here.", "has"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Elle est partie tôt.",
-    answer: "She has left early.",
-    wordBank: ["She", "has", "left", "early.", "have"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Elle est déjà partie.",
+    answer: "She has already left.",
+    wordBank: ["She","has","already","left.","have"]
   },
   {
     type: 'translate',
@@ -246,11 +246,11 @@ const PresentPerfectGrammar = {
     wordBank: ["We", "have", "painted", "the", "door.", "has"]
   },
   {
-    type: 'translate',
-    question: 'Translate into English.',
-    prompt: "Il a étudié ce matin.",
-    answer: "He has studied this morning.",
-    wordBank: ["He", "has", "studied", "this", "morning.", "have"]
+    type: "translate",
+    question: "Translate into English.",
+    prompt: "Il n'a jamais étudié le japonais.",
+    answer: "He has never studied Japanese.",
+    wordBank: ["He","has","never","studied","Japanese.","have"]
   }
 ],
 
@@ -280,31 +280,31 @@ const PresentPerfectGrammar = {
     { question: "We ___ never ___ a lion. (see)", answer: "have seen", options: ["has seen", "have seen", "had seen", "are seen"] },
     { question: "She ___ just ___ the door. (close)", answer: "has closed", options: ["has closed", "have closed", "had closed", "is closed"] },
     { question: "I ___ ___ my best friend since morning. (not/see)", answer: "have not seen", options: ["has not seen", "have not seen", "had not seen", "am not seen"] },
-    { question: "They ___ (not finish) their work yet.", answer: "haven't finished", options: ["haven't finished", "didn't finish", "not finished", "hasn't finished"] },
-  { question: "She ___ (not be) to Paris.", answer: "hasn't been", options: ["hasn't been", "didn't be", "not been", "haven't been"] },
-  { question: "I ___ (not see) that movie.", answer: "haven't seen", options: ["haven't seen", "didn't see", "not seen", "hasn't seen"] },
-  { question: "We ___ (not eat) lunch.", answer: "haven't eaten", options: ["haven't eaten", "didn't eat", "not eaten", "hasn't eaten"] },
-  { question: "She ___ (not visit) London.", answer: "hasn't visited", options: ["hasn't visited", "didn't visit", "not visited", "haven't visited"] },
-  { question: "They ___ (not start) the project.", answer: "haven't started", options: ["haven't started", "didn't start", "not started", "hasn't started"] },
-  { question: "He ___ (not finish) his homework.", answer: "hasn't finished", options: ["hasn't finished", "didn't finish", "not finished", "haven't finished"] },
-  { question: "We ___ (not meet) before.", answer: "haven't met", options: ["haven't met", "didn't meet", "not met", "hasn't met"] },
-  { question: "I ___ (not hear) the news.", answer: "haven't heard", options: ["haven't heard", "didn't hear", "not heard", "hasn't heard"] },
-  { question: "He ___ (not call) you.", answer: "hasn't called", options: ["hasn't called", "didn't call", "not called", "haven't called"] },
-  { question: "She ___ (not try) sushi before.", answer: "hasn't tried", options: ["hasn't tried", "didn't try", "not tried", "haven't tried"] },
-  { question: "You ___ (not finish) reading that book.", answer: "haven't finished", options: ["haven't finished", "didn't finish", "not finished", "hasn't finished"] },
-  { question: "They ___ (not arrive) yet.", answer: "haven't arrived", options: ["haven't arrived", "didn't arrive", "not arrived", "hasn't arrived"] },
-  { question: "She ___ (not complete) the course.", answer: "hasn't completed", options: ["hasn't completed", "didn't complete", "not completed", "haven't completed"] },
-  { question: "We ___ (not decide) yet.", answer: "haven't decided", options: ["haven't decided", "didn't decide", "not decided", "hasn't decided"] },
-  { question: "They ___ (not finish) the assignment.", answer: "haven't finished", options: ["haven't finished", "didn't finish", "not finished", "hasn't finished"] },
-  { question: "I ___ (not eat) breakfast.", answer: "haven't eaten", options: ["haven't eaten", "didn't eat", "not eaten", "hasn't eaten"] },
-  { question: "You ___ (not see) that film.", answer: "haven't seen", options: ["haven't seen", "didn't see", "not seen", "hasn't seen"] },
-  { question: "He ___ (not sleep) well.", answer: "hasn't slept", options: ["hasn't slept", "didn't sleep", "not slept", "haven't slept"] },
-  { question: "We ___ (not discuss) this before.", answer: "haven't discussed", options: ["haven't discussed", "didn't discuss", "not discussed", "hasn't discussed"] },
-  { question: "She ___ (not read) the article.", answer: "hasn't read", options: ["hasn't read", "didn't read", "not read", "haven't read"] },
-  { question: "They ___ (not meet) him before.", answer: "haven't met", options: ["haven't met", "didn't meet", "not met", "hasn't met"] },
-  { question: "They ___ (not start) class.", answer: "haven't started", options: ["haven't started", "didn't start", "not started", "hasn't started"] },
-  { question: "She ___ (not try) this dish.", answer: "hasn't tried", options: ["hasn't tried", "didn't try", "not tried", "haven't tried"] },
-  { question: "We ___ (not receive) mail.", answer: "haven't received", options: ["haven't received", "didn't receive", "not received", "hasn't received"] }
+    { "question": "They ___ (not finish) their work yet.", "answer": "haven't finished", "options": ["haven't finished","didn't finished","not finished","hasn't finished"] },
+  { "question": "She ___ (not be) to Paris.", "answer": "hasn't been", "options": ["hasn't been","didn't been","not been","haven't been"] },
+  { "question": "I ___ (not see) that movie.", "answer": "haven't seen", "options": ["haven't seen","didn't seen","not seen","hasn't seen"] },
+  { "question": "We ___ (not eat) lunch.", "answer": "haven't eaten", "options": ["haven't eaten","didn't eaten","not eaten","hasn't eaten"] },
+  { "question": "She ___ (not visit) London.", "answer": "hasn't visited", "options": ["hasn't visited","didn't visited","not visited","haven't visited"] },
+  { "question": "They ___ (not start) the project.", "answer": "haven't started", "options": ["haven't started","didn't started","not started","hasn't started"] },
+  { "question": "He ___ (not finish) his homework.", "answer": "hasn't finished", "options": ["hasn't finished","didn't finished","not finished","haven't finished"] },
+  { "question": "We ___ (not meet) before.", "answer": "haven't met", "options": ["haven't met","didn't met","not met","hasn't met"] },
+  { "question": "I ___ (not hear) the news.", "answer": "haven't heard", "options": ["haven't heard","didn't heard","not heard","hasn't heard"] },
+  { "question": "He ___ (not call) you.", "answer": "hasn't called", "options": ["hasn't called","didn't called","not called","haven't called"] },
+  { "question": "She ___ (not try) sushi before.", "answer": "hasn't tried", "options": ["hasn't tried","didn't tried","not tried","haven't tried"] },
+  { "question": "You ___ (not finish) reading that book.", "answer": "haven't finished", "options": ["haven't finished","didn't finished","not finished","hasn't finished"] },
+  { "question": "They ___ (not arrive) yet.", "answer": "haven't arrived", "options": ["haven't arrived","didn't arrived","not arrived","hasn't arrived"] },
+  { "question": "She ___ (not complete) the course.", "answer": "hasn't completed", "options": ["hasn't completed","didn't completed","not completed","haven't completed"] },
+  { "question": "We ___ (not decide) yet.", "answer": "haven't decided", "options": ["haven't decided","didn't decided","not decided","hasn't decided"] },
+  { "question": "They ___ (not finish) the assignment.", "answer": "haven't finished", "options": ["haven't finished","didn't finished","not finished","hasn't finished"] },
+  { "question": "I ___ (not eat) breakfast.", "answer": "haven't eaten", "options": ["haven't eaten","didn't eaten","not eaten","hasn't eaten"] },
+  { "question": "You ___ (not see) that film.", "answer": "haven't seen", "options": ["haven't seen","didn't seen","not seen","hasn't seen"] },
+  { "question": "He ___ (not sleep) well.", "answer": "hasn't slept", "options": ["hasn't slept","didn't slept","not slept","haven't slept"] },
+  { "question": "We ___ (not discuss) this before.", "answer": "haven't discussed", "options": ["haven't discussed","didn't discussed","not discussed","hasn't discussed"] },
+  { "question": "She ___ (not read) the article.", "answer": "hasn't read", "options": ["hasn't read","didn't read","not read","haven't read"] },
+  { "question": "They ___ (not meet) him before.", "answer": "haven't met", "options": ["haven't met","didn't met","not met","hasn't met"] },
+  { "question": "They ___ (not start) class.", "answer": "haven't started", "options": ["haven't started","didn't started","not started","hasn't started"] },
+  { "question": "She ___ (not try) this dish.", "answer": "hasn't tried", "options": ["hasn't tried","didn't tried","not tried","haven't tried"] },
+  { "question": "We ___ (not receive) mail.", "answer": "haven't received", "options": ["haven't received","didn't received","not received","hasn't received"] }
 
  
   ]

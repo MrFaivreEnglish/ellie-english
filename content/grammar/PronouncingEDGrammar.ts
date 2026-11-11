@@ -15,14 +15,14 @@ const PronouncingEDGrammar = {
             rows: ['Decide → **Decided**', 'Start → **Started**'],
           },
           {
-            label: 'Après [p] [k] [f] [s] [ch] [th] → -ED = **[t]**',
+            label: 'Après [p] [k] [f] [s] [sh] [ch] [x] → -ED = **[t]**',
             accent: 'coral',
-            rows: ['Stop → **Stopped**', 'Talk → **Talked**', 'Cuff → **Cuffed**', 'Pass → **Passed**', 'Wash → **Washed**', 'Bath → **Bathed**'],
+            rows: ['Stop → **Stopped**', 'Talk → **Talked**', 'Laugh → **Laughed**', 'Pass → **Passed**', 'Wash → **Washed**', 'Watch → **Watched**', 'Fix → **Fixed**'],
           },
           {
             label: 'Pour tous les autres sons → -ED = **[d]**',
             accent: 'teal',
-            rows: ['Etc.'],
+            rows: ['Play → **Played**', 'Love → **Loved**', 'Open → **Opened**', 'Etc.'],
           },
         ],
       },

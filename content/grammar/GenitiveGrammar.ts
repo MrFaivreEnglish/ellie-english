@@ -185,7 +185,7 @@ translateExercises: [
     { question: "The boys' ball is lost.", answer: true, explanation: "Correct — plural possessive for boys." },
     { question: "The boys's ball is lost.", answer: false, explanation: "Wrong apostrophe; use boys'." },
     { question: "The girl's name is May.", answer: true, explanation: "Correct — girl's shows one girl's name." },
-    { question: "The girls' name is May.", answer: false, explanation: "Use girl's for one girl; girls' is plural." },
+    { "question": "The girl' name is May.", "answer": false, "explanation": "One girl: the girl's name (girl + 's)." },
     { question: "Dad's car is new.", answer: true, explanation: "Correct — Dad's shows possession." },
     { question: "Dads car is new.", answer: false, explanation: "Missing apostrophe; say: Dad's car." },
     { question: "My friend's house is big.", answer: true, explanation: "Correct — friend's shows one friend." },

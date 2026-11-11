@@ -162,7 +162,18 @@ const normalizeXP = (value: unknown) => {
   return Math.max(0, Math.floor(numberValue));
 };
 
+// Accents are folded ("anaïs" -> "anais"), not dropped ("anas").
 const normalizeUsername = (username: string) =>
+  username
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/\s+/g, '')
+    .replace(/[^a-z0-9._-]/g, '');
+
+// How usernames were made before accents were folded. Older accounts may exist under this spelling.
+const legacyNormalizeUsername = (username: string) =>
   username
     .trim()
     .toLowerCase()
@@ -595,10 +606,25 @@ export const signInWithSupabase = async (username: string, password: string) => 
 
   assertStudentNameIsAllowed(normalizedUsername, 'Username');
 
-  const { data, error } = await getSupabaseClient().auth.signInWithPassword({
+  let usedUsername = normalizedUsername;
+  let { data, error } = await getSupabaseClient().auth.signInWithPassword({
     email: usernameToEmail(normalizedUsername),
     password,
   });
+
+  // Accounts made before accents were folded were saved without them ("anaïs" -> "anas").
+  const legacyUsername = legacyNormalizeUsername(username);
+  if (error && legacyUsername !== normalizedUsername && legacyUsername.length >= 3) {
+    const retry = await getSupabaseClient().auth.signInWithPassword({
+      email: usernameToEmail(legacyUsername),
+      password,
+    });
+    if (!retry.error) {
+      data = retry.data;
+      error = retry.error;
+      usedUsername = legacyUsername;
+    }
+  }
 
   if (error) {
     throw new Error(getReadableAuthError(error));
@@ -608,7 +634,7 @@ export const signInWithSupabase = async (username: string, password: string) => 
     throw new Error('Sign in failed. Check the account settings in Supabase.');
   }
 
-  return buildAccountSession(data.session, { fallbackUsername: normalizedUsername });
+  return buildAccountSession(data.session, { fallbackUsername: usedUsername });
 };
 
 // The owner account: a real email address, not a student username. It never gets a student profile
@@ -948,6 +974,50 @@ export const deleteProgressItemFromCloudIfSignedIn = async (
 
     await deleteCloudProgressItem(type, itemKey);
     return true;
+  } catch {
+    return null;
+  }
+};
+
+export type AccountXpState = { xp: number; xpDayItem: CloudProgressItem | null };
+
+// The account's XP total and today's XP record (taper, replay discount), read just before XP
+// is given so every device builds on the same figures. Null when nobody is signed in, the local
+// progress belongs to someone else, or the network does not answer in time (stay on local).
+export const fetchAccountXpStateIfSignedIn = async (
+  xpDayKey: string,
+  timeoutMs = 3000
+): Promise<AccountXpState | null> => {
+  if (!isAccountBackendConfigured()) return null;
+
+  try {
+    const authSession = await getActiveAuthSession();
+    if (!authSession) return null;
+    if (!(await localProgressBelongsToAccount(authSession.user.id))) return null;
+
+    const supabase = getSupabaseClient();
+    const userId = authSession.user.id;
+    const fetchBoth = Promise.all([
+      supabase.from(PROFILE_TABLE).select('xp').eq('id', userId).maybeSingle<{ xp: number | null }>(),
+      supabase
+        .from(PROGRESS_TABLE)
+        .select('user_id, type, item_key, value, updated_at')
+        .eq('user_id', userId)
+        .eq('type', 'achievement')
+        .eq('item_key', xpDayKey)
+        .maybeSingle<StudentProgressRow>(),
+    ]);
+    const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
+    const result = await Promise.race([fetchBoth, timeout]);
+    if (!result) return null;
+
+    const [profile, progress] = result;
+    if (profile.error || progress.error) return null;
+
+    return {
+      xp: normalizeXP(profile.data?.xp),
+      xpDayItem: progress.data ? mapProgressRow(progress.data) : null,
+    };
   } catch {
     return null;
   }

@@ -33,6 +33,26 @@ const PossessivesGrammar = {
           { en: 'This is **her** brother.', fr: 'C\'est son frère (à elle).' },
         ],
       },
+      {
+        eyebrow: 'Les pronoms possessifs : mine, yours…',
+        paragraph: 'Le pronom possessif remplace « possessif + nom ». Il est seul, sans nom après : my book → mine.',
+        columns: [
+          {
+            label: 'Possessif + nom',
+            accent: 'blue',
+            rows: ['My book', 'Your bag', 'His pen', 'Her phone', 'Our house', 'Their car'],
+          },
+          {
+            label: 'Pronom possessif',
+            accent: 'teal',
+            rows: ['Mine', 'Yours', 'His', 'Hers', 'Ours', 'Theirs'],
+          },
+        ],
+        examples: [
+          { en: 'This book is **mine**.', fr: 'Ce livre est à moi.' },
+          { en: 'Is this bag **yours**?', fr: 'Ce sac est à toi ?' },
+        ],
+      },
     ],
   },
 translateExercises: [
@@ -196,7 +216,7 @@ translateExercises: [
     { question: 'The responsibility is ___. (yours/your)', answer: 'yours', options: ['your', 'yours', 'you'] },
     { question: 'I prefer ___ choice. (their/theirs)', answer: 'their', options: ['their', 'theirs', 'they'] },
     { question: 'That house is ___. (hers/her)', answer: 'hers', options: ['hers', 'her', 'she'] },
-    { question: 'The cat is ___ (owner/owners).', answer: 'theirs', options: ['its', 'theirs', 'her'] },
+    { "question": "This cat belongs to my parents. It's ___.", "answer": "theirs", "options": ["theirs","their","they"] },
     { question: 'This pen is ___. (mine/my)', answer: 'mine', options: ['mine', 'my', 'me'] },
     { question: 'Are these tickets ___? (your/yours)', answer: 'yours', options: ['your', 'yours', 'you'] },
     { question: 'He brought ___ laptop. (his/him)', answer: 'his', options: ['his', 'him', 'he'] },

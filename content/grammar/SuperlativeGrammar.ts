@@ -36,9 +36,9 @@ const SuperlativeGrammar = {
         eyebrow: 'Attention aux exceptions !',
         subsections: [
           {
-            text: "On regarde le nombre de syllabes de l'adjectif de départ — mais il existe deux verbes irréguliers à connaître :",
+            text: "On regarde le nombre de syllabes de l'adjectif de départ — mais il existe trois adjectifs irréguliers à connaître :",
             accent: 'amber',
-            rows: ['Good → **The best**', 'Bad → **The worst**'],
+            rows: ['Good → **The best**', 'Bad → **The worst**', 'Far → **The farthest** (ou **The furthest**)'],
           },
         ],
       },
@@ -206,7 +206,7 @@ translateExercises: [
     { question: "He's ___ student in the class. (smart)", answer: "the smartest", options: ["the smartest", "the most smart", "smarter", "more smart"] },
     { question: "This is ___ place on Earth. (beautiful)", answer: "the most beautiful", options: ["the most beautiful", "the beautifulest", "more beautiful", "beautiful"] },
     { question: "She's ___ person I've met. (nice)", answer: "the nicest", options: ["the nicest", "the most nice", "nicer", "more nice"] },
-    { question: "That's ___ solution to the problem. (simple)", answer: "the simplest", options: ["the simplest", "the most simple", "simpler", "more simple"] },
+    { "question": "That's ___ solution to the problem. (simple)", "answer": "the simplest", "options": ["the simplest","the simpler","simpler","more simple"] },
     { question: "This is ___ time of my life. (happy)", answer: "the happiest", options: ["the happiest", "the most happy", "happier", "more happy"] },
     { question: "He's ___ player in history. (great)", answer: "the greatest", options: ["the greatest", "the most great", "greater", "more great"] },
     { question: "This is ___ road in the country. (dangerous)", answer: "the most dangerous", options: ["the most dangerous", "the dangerousest", "more dangerous", "dangerous"] },

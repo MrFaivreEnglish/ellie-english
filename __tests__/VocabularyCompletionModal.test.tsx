@@ -76,10 +76,12 @@ describe('VocabularyCompletionModal', () => {
     await flush();
 
     expect(screen.getByText('Claim 10 XP')).toBeTruthy();
-    expect(screen.getByText("You've earned 10 XP")).toBeTruthy();
-    expect(screen.getByText('75 / 80 XP')).toBeTruthy();
+    expect(screen.getByText('10 XP ready to claim')).toBeTruthy();
+    expect(screen.getByText('75 / 80 XP, plus 10 waiting')).toBeTruthy();
+    expect(screen.getByText('Your XP is saved when you claim it.')).toBeTruthy();
+    // The main stat sits as a pill on the XP card.
+    expect(screen.getByText('Matched 8/8')).toBeTruthy();
     expect(screen.queryByText(/XP to level/)).toBeNull();
-    expect(screen.queryByText('Ready to claim')).toBeNull();
   });
 
   it('offers Try Again immediately when the session earned no XP', async () => {
@@ -99,7 +101,7 @@ describe('VocabularyCompletionModal', () => {
     expect(onPrimaryAction).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the level up screen only after the bar has been claimed', async () => {
+  it('shows the level up as a popup over the result screen, and "Not now" goes back to it', async () => {
     // 75 banked XP plus the 10 about to be claimed crosses the level 1 -> 2 boundary at 80.
     jest.useFakeTimers();
     const onPrimaryAction = jest.fn();
@@ -113,7 +115,7 @@ describe('VocabularyCompletionModal', () => {
     );
     await flush();
 
-    // The end card comes first — the level up sheet must not pre-empt it.
+    // The end card comes first — the level up popup must not pre-empt it.
     expect(screen.getByText('Great job!')).toBeTruthy();
     expect(screen.queryByText('You reached Level 2')).toBeNull();
 
@@ -124,19 +126,101 @@ describe('VocabularyCompletionModal', () => {
       jest.advanceTimersByTime(1000);
     });
 
+    // Popup on top; the result screen is still there underneath, now on the new level.
     expect(screen.getByText('You reached Level 2')).toBeTruthy();
-    expect(screen.getByText('5 / 92 XP')).toBeTruthy();
+    expect(screen.getAllByText('Great job!').length).toBeGreaterThan(0);
+    expect(screen.getByText('Level 2 reached!')).toBeTruthy();
+    expect(screen.getByText('5 / 92 XP, 87 to Level 3')).toBeTruthy(); // the result screen's bar, on the new level
+    expect(screen.getByText("You've earned 10 XP")).toBeTruthy();
     expect(screen.queryByText('Claim 10 XP')).toBeNull();
+    expect(screen.queryByText('Your XP is saved when you claim it.')).toBeNull();
     expect(onPrimaryAction).not.toHaveBeenCalled();
 
-    fireEvent.press(screen.getByText('Continue'));
+    // One button on the level-up popup; an avatar unlocked, so it opens the reward popup.
+    fireEvent.press(screen.getByLabelText('Continue'));
     expect(screen.getByText('Profile picture unlocked')).toBeTruthy();
     expect(screen.getByText('Excited')).toBeTruthy();
     expect(screen.queryByText('You reached Level 2')).toBeNull();
 
+    // "Not now" closes the popup and does not start the next game.
+    fireEvent.press(screen.getByText('Not now'));
+    expect(screen.queryByText('Profile picture unlocked')).toBeNull();
+    expect(onPrimaryAction).not.toHaveBeenCalled();
+
+    // Back on the result screen with the usual next-action button.
     fireEvent.press(screen.getByText('Try Again'));
     expect(onPrimaryAction).toHaveBeenCalledTimes(1);
     jest.useRealTimers();
+  });
+
+  it('shows the game stats on the XP card, without repeating the one in the pill', async () => {
+    const screen = render(
+      <VocabularyCompletionModal
+        {...baseProps}
+        matchingSessionXp={10}
+        mainStat="90% correct"
+        statsItems={[
+          { emoji: '🔥', value: 7, label: 'Best Combo' },
+          { emoji: '🎯', value: '90%', label: 'Accuracy' },
+          { emoji: '⭐', value: 12, label: '1st Try' },
+          { emoji: '✨', value: 10, label: 'XP' },
+        ]}
+      />
+    );
+    await flush();
+
+    expect(screen.getByText('90% correct')).toBeTruthy();
+    expect(screen.getByText('Best Combo')).toBeTruthy();
+    expect(screen.getByText('1st Try')).toBeTruthy();
+    expect(screen.queryByText('Accuracy')).toBeNull();
+    // The level bar stays under the stats.
+    expect(screen.getByText('75 / 80 XP, plus 10 waiting')).toBeTruthy();
+  });
+
+  it('saves the XP when the student leaves before claiming', async () => {
+    const onClaimXP = jest.fn();
+    const onSecondaryAction = jest.fn();
+    const screen = render(
+      <VocabularyCompletionModal
+        {...baseProps}
+        matchingSessionXp={10}
+        onClaimXP={onClaimXP}
+        secondaryActionLabel="Back to Vocabulary"
+        onSecondaryAction={onSecondaryAction}
+        statsItems={[{ emoji: '✨', value: 10, label: 'XP Earned' }]}
+      />
+    );
+    await flush();
+
+    fireEvent.press(screen.getByLabelText('Back to Vocabulary'));
+    expect(onClaimXP).toHaveBeenCalledTimes(1);
+    expect(onSecondaryAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not claim twice when the student claims and then leaves', async () => {
+    const onClaimXP = jest.fn();
+    const onSecondaryAction = jest.fn();
+    const { getXP } = require('../features/progress/xpStorage');
+    getXP.mockResolvedValueOnce(30); // no level-up
+    const screen = render(
+      <VocabularyCompletionModal
+        {...baseProps}
+        matchingSessionXp={10}
+        onClaimXP={onClaimXP}
+        secondaryActionLabel="Back to Vocabulary"
+        onSecondaryAction={onSecondaryAction}
+        statsItems={[{ emoji: '✨', value: 10, label: 'XP Earned' }]}
+      />
+    );
+    await flush();
+
+    fireEvent.press(screen.getByText('Claim 10 XP'));
+    expect(screen.getByText("You've earned 10 XP")).toBeTruthy();
+    expect(screen.getByText('40 / 80 XP, 40 to Level 2')).toBeTruthy();
+    expect(screen.queryByText('Level 2 reached!')).toBeNull();
+    fireEvent.press(screen.getByLabelText('Back to Vocabulary'));
+    expect(onClaimXP).toHaveBeenCalledTimes(1);
+    expect(onSecondaryAction).toHaveBeenCalledTimes(1);
   });
 
   it('opens the account avatar picker without replaying the exercise', async () => {
@@ -155,7 +239,7 @@ describe('VocabularyCompletionModal', () => {
     await flush();
 
     fireEvent.press(screen.getByText('Claim 10 XP'));
-    fireEvent.press(screen.getByText('Continue'));
+    fireEvent.press(screen.getByLabelText('Continue'));
     act(() => {
       fireEvent.press(screen.getByText('Set as picture'));
     });
@@ -293,8 +377,8 @@ describe('VocabularyCompletionModal', () => {
     );
     await flush();
 
-    expect(screen.getByText('Time')).toBeTruthy();
-    expect(screen.getByText('Best')).toBeTruthy();
+    // The time and the time to beat share the main-stat pill.
+    expect(screen.getByText('Time 0:42 · Best 0:42')).toBeTruthy();
     expect(screen.getByText('New best time!')).toBeTruthy();
     expect(screen.getByText('You beat your old best of 0:48 by 6.0s.')).toBeTruthy();
 

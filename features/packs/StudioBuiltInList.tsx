@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Text from './StudioFontText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
@@ -7,6 +7,7 @@ import { useTheme } from './studioTokens';
 import { useStudioText } from './studioText';
 import { matchesQuery } from './searchLogic';
 import { LessonThumb } from './StudioParts';
+import { styles as formStyles } from './studioStyles';
 import { AccordionRow, Button, Card, IconButton, InfoNote, Pill, SearchField, Segmented, SectionTitle } from './StudioUI';
 
 // "Ellie's lessons" (or chapters): what is already built into Ellie, which the teacher can adjust or hide from students.
@@ -25,7 +26,8 @@ export type BuiltInItem = {
   thumb?: any;
   icon?: string;
 };
-export type BuiltInGroup = { key: string; title: string; items: BuiltInItem[] };
+// `rename`: the group's name can be changed by the owner. `value` is the name students read now, `original` the one it was built with.
+export type BuiltInGroup = { key: string; title: string; items: BuiltInItem[]; rename?: { value: string; original: string } };
 
 type Filter = 'all' | 'edited' | 'hidden';
 
@@ -50,6 +52,7 @@ export function BuiltInSection({
   onSetHidden,
   onSetOwnerOnly,
   onRestore,
+  onRenameGroup,
   rowRef,
   state,
 }: {
@@ -64,6 +67,8 @@ export function BuiltInSection({
   // Lessons (not chapters) can be kept for the original Ellie.
   onSetOwnerOnly?: (ids: string[], ownerOnly: boolean) => void;
   onRestore: (id: string) => void;
+  // A group with `rename` shows a box for its name; null puts the original name back.
+  onRenameGroup?: (key: string, name: string | null) => void;
   // The page's way of finding a row again after an editor closes (see useReturnToRow).
   rowRef: (id: string) => (node: unknown) => void;
   state: BuiltInListState;
@@ -230,12 +235,52 @@ export function BuiltInSection({
                   })
                 }
               >
+                {group.rename && onRenameGroup && <GroupRename group={group} onRename={onRenameGroup} />}
                 {group.items.map(row)}
               </AccordionRow>
             );
           })}
         </Card>
       )}
+    </View>
+  );
+}
+
+// The name of a group (a level such as 6e), as students read it. The original name is what the app uses behind the scenes.
+function GroupRename({ group, onRename }: { group: BuiltInGroup; onRename: (key: string, name: string | null) => void }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const current = group.rename!.value;
+  const original = group.rename!.original;
+  const [value, setValue] = useState(current);
+  const next = value.trim();
+  const save = () => next && next !== current && onRename(group.key, next === original ? null : next);
+  return (
+    <View style={[s.renameRow, { borderTopColor: colors.divider }]}>
+      <Text style={[s.renameLabel, { color: colors.secondaryText }]}>{t('levelNameLabel')}</Text>
+      <View style={s.renameFields}>
+        <TextInput
+          value={value}
+          onChangeText={setValue}
+          onSubmitEditing={save}
+          maxLength={60}
+          placeholderTextColor={colors.muted}
+          style={[formStyles.input, s.renameInput, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.card }]}
+          accessibilityLabel={`${t('levelNameLabel')}: ${original}`}
+        />
+        <Button label={t('save')} onPress={save} small disabled={!next || next === current} />
+        {current !== original && (
+          <Button
+            label={t('restoreOriginal')}
+            onPress={() => {
+              setValue(original);
+              onRename(group.key, null);
+            }}
+            variant="ghost"
+            small
+          />
+        )}
+      </View>
     </View>
   );
 }
@@ -266,6 +311,10 @@ const s = StyleSheet.create({
   selectedText: { fontSize: 15, fontWeight: '800' },
   selectButtons: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   listCard: { padding: 0, gap: 0, overflow: 'hidden' },
+  renameRow: { gap: 6, paddingHorizontal: 14, paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth },
+  renameLabel: { fontSize: 13, fontWeight: '700' },
+  renameFields: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  renameInput: { flex: 1, minWidth: 160 },
   none: { fontSize: 15, paddingVertical: 12 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, paddingHorizontal: 4, borderTopWidth: StyleSheet.hairlineWidth, flexWrap: 'wrap' },
   rowText: { flex: 1, flexBasis: 180, minWidth: 0, gap: 3 },

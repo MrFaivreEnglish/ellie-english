@@ -145,6 +145,10 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
 };
 
 const normalizeUsername = (value: string) =>
+  value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '').replace(/[^a-z0-9._-]/g, '');
+
+// Accounts made before accents were folded lost them instead ("anaïs" became "anas").
+const legacyUsername = (value: string) =>
   value.trim().toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9._-]/g, '');
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
@@ -701,8 +705,70 @@ Deno.serve(async (request) => {
       });
     }
 
+    // Every student with an account, ranked by XP for "week" or the school year ("year"), hidden ones and
+    // those with no XP included. The students' own board (get_leaderboard) leaves these out; this is for the owner.
+    if (body.action === 'admin-leaderboard') {
+      const scope = body?.scope === 'year' ? 'year' : 'week';
+      const paris = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
+      const dayString = (date: Date) =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      let fromDay: string;
+      let untilDay: string;
+      if (scope === 'week') {
+        const monday = new Date(paris.getFullYear(), paris.getMonth(), paris.getDate() - ((paris.getDay() + 6) % 7));
+        fromDay = dayString(monday);
+        untilDay = dayString(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7));
+      } else {
+        const startYear = paris.getFullYear() - (paris.getMonth() >= 8 ? 0 : 1);
+        fromDay = `${startYear}-09-01`;
+        untilDay = `${startYear + 1}-09-01`;
+      }
+
+      // Supabase answers 1000 rows at a time.
+      const readAll = async (build: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: unknown }>) => {
+        const all: any[] = [];
+        for (let from = 0; from < 100000; from += 1000) {
+          const { data, error } = await build(from, from + 999);
+          if (error) return null;
+          all.push(...(data ?? []));
+          if (!data || data.length < 1000) break;
+        }
+        return all;
+      };
+      let withHidden = true;
+      let profiles = await readAll((from, to) =>
+        db.from(PROFILES_TABLE).select('id,username,display_name,hide_from_leaderboard').order('id').range(from, to));
+      if (!profiles) {
+        // The hide column comes with the leaderboard setup; without it nobody is hidden.
+        withHidden = false;
+        profiles = await readAll((from, to) => db.from(PROFILES_TABLE).select('id,username,display_name').order('id').range(from, to));
+      }
+      if (!profiles) return jsonResponse({ error: 'Could not load the students.' }, 500);
+      const days = await readAll((from, to) =>
+        db.from('student_daily_xp').select('user_id,xp').gte('day', fromDay).lt('day', untilDay).order('user_id').order('day').range(from, to));
+      if (!days) return jsonResponse({ error: 'Could not load the XP. Is the leaderboard set up in Supabase?' }, 500);
+
+      const xpByUser = new Map<string, number>();
+      days.forEach((row: any) => xpByUser.set(row.user_id, (xpByUser.get(row.user_id) ?? 0) + (Number(row.xp) || 0)));
+      const ranked = profiles
+        .map((profile: any) => ({
+          name: asTrimmedString(profile.display_name) || asTrimmedString(profile.username) || '?',
+          username: asTrimmedString(profile.username),
+          xp: xpByUser.get(profile.id) ?? 0,
+          hidden: withHidden && profile.hide_from_leaderboard === true,
+        }))
+        .sort((a, b) => b.xp - a.xp || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      return jsonResponse({
+        scope,
+        fromDay,
+        total: ranked.length,
+        students: ranked.map((student, index) => ({ place: index + 1, ...student })),
+      });
+    }
+
     if (body.action === 'admin-reset-password') {
-      const username = normalizeUsername(typeof body?.username === 'string' ? body.username : '');
+      const typedUsername = typeof body?.username === 'string' ? body.username : '';
+      const username = normalizeUsername(typedUsername);
       const newPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
       if (!/^[a-z0-9._-]{3,32}$/.test(username)) {
         return jsonResponse({ error: 'Username must be 3 to 32 letters, numbers, dots, dashes, or underscores.' }, 400);
@@ -710,8 +776,15 @@ Deno.serve(async (request) => {
       if (newPassword.length < 6 || newPassword.length > 72) {
         return jsonResponse({ error: 'New password must be 6 to 72 characters.' }, 400);
       }
-      const { data: profile, error: profileError } = await db.from(PROFILES_TABLE).select('id,username').eq('username', username).maybeSingle();
+      let { data: profile, error: profileError } = await db.from(PROFILES_TABLE).select('id,username').eq('username', username).maybeSingle();
       if (profileError) return jsonResponse({ error: 'Could not find the student.' }, 500);
+      // An account made before accents were folded: "anaïs" was saved as "anas". Only used when the exact name is not found.
+      const legacy = legacyUsername(typedUsername);
+      if (!profile?.id && legacy !== username && /^[a-z0-9._-]{3,32}$/.test(legacy)) {
+        const legacyResult = await db.from(PROFILES_TABLE).select('id,username').eq('username', legacy).maybeSingle();
+        if (legacyResult.error) return jsonResponse({ error: 'Could not find the student.' }, 500);
+        profile = legacyResult.data;
+      }
       if (!profile?.id) return jsonResponse({ error: 'Student not found.' }, 404);
       const { error: resetError } = await db.auth.admin.updateUserById(profile.id, { password: newPassword });
       if (resetError) return jsonResponse({ error: resetError.message || 'Could not reset the password.' }, 400);

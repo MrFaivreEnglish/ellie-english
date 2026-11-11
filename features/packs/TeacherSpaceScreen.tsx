@@ -32,6 +32,7 @@ import { TeacherHome } from './StudioTeacherHome';
 import { FirstSetup, type FirstSetupValues } from './StudioFirstSetup';
 import { OverviewPage } from './StudioOverview';
 import { AdminTeachers } from './StudioAdmin';
+import { LeaderboardPage } from './StudioLeaderboard';
 import { StudioGlobalSearch } from './StudioGlobalSearch';
 import { AccountMenu, LanguageSegmented, Logo, PublishBar, Sidebar, ThemeButton, type NavItem } from './StudioShell';
 import type { EditorHandle } from './studioEditor';
@@ -579,6 +580,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         { id: 'ownerGrammar', label: t('navOwnerGrammar'), hint: t('navOwnerGrammarHint'), icon: 'spellcheck' },
         { id: 'chapters', label: t('navOwnerChapters'), hint: t('navOwnerChaptersHint'), icon: 'bookmarks' },
         { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' },
+        { id: 'leaderboard', label: t('navLeaderboard'), hint: t('navLeaderboardHint'), icon: 'emoji-events' },
       ]
     : [
         { id: 'home', label: t('navHome'), hint: t('navHomeHint'), icon: 'dashboard' },
@@ -586,7 +588,12 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
         { id: 'mine', label: t('navOwnerVocab'), hint: t('navOwnerVocabHint'), icon: 'style' },
         { id: 'chapters', label: t('navOwnerChapters'), hint: t('navOwnerChaptersHint'), icon: 'bookmarks' },
         { id: 'grammar', label: t('navGrammar'), hint: hiddenCount ? t('navGrammarHidden', { count: hiddenCount }) : t('navGrammarAll'), icon: 'spellcheck' },
-        ...(isAdmin ? [{ id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' }] : []),
+        ...(isAdmin
+          ? [
+              { id: 'teachers', label: t('navTeachers'), hint: t('navTeachersHint'), icon: 'groups' },
+              { id: 'leaderboard', label: t('navLeaderboard'), hint: t('navLeaderboardHint'), icon: 'emoji-events' },
+            ]
+          : []),
       ];
 
   const sidebar = (
@@ -737,6 +744,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
             />
           )}
           {section === 'teachers' && <AdminTeachers />}
+          {section === 'leaderboard' && <LeaderboardPage />}
         </>
       ) : (
         pack && (
@@ -776,6 +784,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
             )}
             {section === 'grammar' && <GrammarTopics draft={current} onChange={updateActive} accent={accent} />}
             {section === 'teachers' && isAdmin && <AdminTeachers />}
+            {section === 'leaderboard' && isAdmin && <LeaderboardPage />}
           </>
         )
       )}

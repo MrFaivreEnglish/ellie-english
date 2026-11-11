@@ -37,7 +37,7 @@ afterEach(() => {
 });
 
 describe('pruneOldDailyProgressRecords', () => {
-  it('deletes past days of XP and grammar records and keeps today', async () => {
+  it('deletes past days of XP and grammar records, keeping today and the full-XP spacing window', async () => {
     store['TYPING_WORD_XP_AWARDED_2026-03-09'] = '["cat|chat"]';
     store['PRACTICE_XP_AWARDED_2026-03-01'] = '["grammar:1"]';
     store['DAILY_PRACTICE_ACTIVITY_2026-02-20'] = '["a"]';
@@ -55,6 +55,8 @@ describe('pruneOldDailyProgressRecords', () => {
       '@grammar_progress_today:2026-03-10',
       'DAILY_GRANTED_XP_2026-03-10',
       'TOTAL_XP',
+      // Yesterday's full payouts still decide the replay share (FULL_XP_SPACING_DAYS).
+      'TYPING_WORD_XP_AWARDED_2026-03-09',
     ]);
   });
 

@@ -9,7 +9,7 @@ import { promotedGrammarLessons } from '../../content/lessons/promotedGrammar';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
 import type { ChapterLesson } from '../../content/lessons/lessonTypes';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
-import { emptyBuiltInEdits, makeChapterEditId, type BuiltInEdits, type ChapterEdit } from '../lessons/builtInEditsSchema';
+import { emptyBuiltInEdits, makeChapterEditId, makeLevelEditId, type BuiltInEdits, type ChapterEdit } from '../lessons/builtInEditsSchema';
 import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
 import {
   isPinnedChapter,
@@ -176,7 +176,9 @@ export function ChaptersPage({
       lessonCategories
         .map((level) => ({
           key: level.title,
-          title: `${level.icon ?? ''} ${level.title}`.trim(),
+          title: `${level.icon ?? ''} ${edits.chapters[makeLevelEditId(level.title)]?.title ?? level.title}`.trim(),
+          // Renaming changes only what students read; the level keeps its name for the app.
+          rename: { value: edits.chapters[makeLevelEditId(level.title)]?.title ?? level.title, original: level.title },
           items: level.lessons
             .filter((chapter) => !chapter.isCustom)
             .map((chapter) => {
@@ -317,6 +319,7 @@ export function ChaptersPage({
           onAdjust={(id) => setView({ kind: 'adjust', id })}
           onSetHidden={(ids, hidden) => onChange({ builtInEdits: { ...edits, chapters: setHiddenFor(edits.chapters, ids, hidden) } })}
           onRestore={(id) => onChange({ builtInEdits: { ...edits, chapters: withoutEmpty(edits.chapters, id, null) } })}
+          onRenameGroup={(level, name) => onChange({ builtInEdits: { ...edits, chapters: withoutEmpty(edits.chapters, makeLevelEditId(level), name ? { title: name } : null) } })}
         />
       )}
     </View>

@@ -38,11 +38,8 @@ export default function RewardRevealModal({
 }: RewardRevealModalProps) {
   const { width, height } = useWindowDimensions();
   const desktopScale = getDesktopTypographyScale(width, height, 'fit');
-  const { compact, dense, veryShort } = getSheetDensity(width, height, desktopScale);
+  const { dense, veryShort } = getSheetDensity(width, height, desktopScale);
   const availableHeight = Math.max(320, height - (dense ? 32 : 48));
-  const portraitSheetMinHeight = compact && height > width
-    ? Math.min(availableHeight, Math.max(450, Math.round((width - 32) * 1.16)))
-    : 0;
   const reducedMotion = useReducedMotion();
   const entrance = useRef(new Animated.Value(0)).current;
   const imageReveal = useRef(new Animated.Value(0)).current;
@@ -117,7 +114,7 @@ export default function RewardRevealModal({
     >
       <View style={[
         styles.backdrop,
-        { backgroundColor: hasBackdropUnderlay ? 'transparent' : isDarkMode ? 'rgba(7,15,28,0.54)' : 'rgba(20,20,25,0.55)' },
+        { backgroundColor: hasBackdropUnderlay ? 'rgba(10,14,24,0.42)' : isDarkMode ? 'rgba(7,15,28,0.54)' : 'rgba(20,20,25,0.55)' },
       ]}>
         <View style={[styles.viewport, dense && styles.viewportCompact]}>
           <Animated.View
@@ -128,10 +125,8 @@ export default function RewardRevealModal({
               {
                 backgroundColor: sheetBackground,
                 borderColor: rewardPalette.border,
-                borderWidth: 1,
-                minHeight: portraitSheetMinHeight,
+                borderWidth: 3,
                 maxHeight: availableHeight,
-                justifyContent: 'space-between',
                 opacity: entrance,
                 boxShadow: isDarkMode
                   ? '0px 8px 24px rgba(0,0,0,0.34)'
@@ -195,7 +190,7 @@ export default function RewardRevealModal({
                     veryShort && styles.actionVeryCompact,
                     {
                       backgroundColor: primaryBackground,
-                      boxShadow: `0px ${pressed ? 1 : 4}px 0 ${rewardPalette.shadow}`,
+                      boxShadow: `0px ${pressed ? 1 : 5}px 0 ${rewardPalette.shadow}`,
                       opacity: busy ? 0.64 : pressed ? 0.84 : 1,
                       transform: [{ translateY: pressed ? 3 : 0 }],
                     } as ViewStyle,
