@@ -3,17 +3,20 @@
 // that base; they must never dominate it (the typing stack used to be worth 2.4x its own
 // base, making typing pay ~3x what a grammar question did for comparable effort).
 export const XP_REWARDS = {
-
-  grammarCorrect: 7,
+  // Multiple choice is recognition; building a sentence from chips takes longer, and Fill
+  // (typed by hand) longest of all, so the grammar modes pay in that order. The steps are
+  // kept small so no single mode decides the weekly leaderboard on its own.
+  grammarQuizCorrect: 8,
+  grammarReorderCorrect: 10,
+  grammarTranslateCorrect: 11,
+  grammarFillCorrect: 12,
   grammarGameModeBonus: 3,
 
-
-  // Typing is production rather than recognition, so it sits slightly above grammar.
+  // Typing is production rather than recognition, so it sits slightly above a quiz answer.
   vocabularyTypingCorrect: 6,
   vocabularyTypingFirstTryBonus: 2,
   vocabularyTypingStrictModeBonus: 1,
   vocabularyTypingReviewBonus: 1,
-
 
   vocabularyMatchingCleanPair: 4,
   vocabularyMatchingRetryPair: 2,
@@ -25,73 +28,51 @@ export const XP_REWARDS = {
   pronunciationPractice: 0,
 } as const;
 
+export type GrammarXpMode = 'quiz' | 'fill' | 'reorder' | 'translate';
+
+export const getGrammarAnswerXP = (mode: GrammarXpMode, isGameMode: boolean) => {
+  const base = mode === 'fill'
+    ? XP_REWARDS.grammarFillCorrect
+    : mode === 'translate'
+      ? XP_REWARDS.grammarTranslateCorrect
+      : mode === 'reorder'
+        ? XP_REWARDS.grammarReorderCorrect
+        : XP_REWARDS.grammarQuizCorrect;
+
+  return base + (isGameMode ? XP_REWARDS.grammarGameModeBonus : 0);
+};
+
 // Applied to a session/round's earned XP when it's completed with zero mistakes,
 // across Grammar (Quiz/Fill/Reorder/Translate) and Vocabulary (Typing/Matching).
 export const PERFECT_RUN_XP_MULTIPLIER = 1.5;
 
-// Applied instead of 0 when an item (question/word/pair) was already awarded its full XP
-// before (same lesson replayed, or the same word/pair earned today) — keeps replaying an
-// exercise worthwhile instead of a dead end. Used as-is for Grammar, which has no difficulty
-// rating; Vocabulary scales it by the lesson's 1-3 star difficulty (see getReplayXpFraction).
+// The XP rule, the same in every game, so a student can predict what an exercise pays:
+// an item (grammar question, typed word, matched pair, Rush round) pays full XP the first
+// time, then this share when redone within FULL_XP_SPACING_DAYS ("a quarter when I redo
+// it"). There is no daily cap on top: fresh work always pays in full.
 export const REPLAY_XP_FRACTION = 0.25;
 
-// An exercise (grammar question, typed word, matched pair, Rush round) pays full XP, then only
-// the replay share until this many days have passed: done on Monday, it pays full again on
+// Full again once this many days have passed: done on Monday, it pays full again on
 // Thursday. Rewards revising a lesson a few days later instead of grinding the same easy
 // lesson every day. 1 would mean "full again every day".
 export const FULL_XP_SPACING_DAYS = 3;
 
-// Vocab lessons are rated 1-3 stars (VocabularyScreen's difficultyMap) — harder lessons keep
-// more of their value on replay, since the content itself stays worth more to redo.
-const VOCAB_REPLAY_XP_FRACTION_BY_DIFFICULTY: Record<number, number> = {
-  1: 0.15,
-  2: 0.25,
-  3: 0.35,
-};
-
-export const getReplayXpFraction = (difficulty?: number | null) =>
-  (difficulty != null && VOCAB_REPLAY_XP_FRACTION_BY_DIFFICULTY[difficulty]) || REPLAY_XP_FRACTION;
-
-// Per-item dedupe alone can't bound a day: a student who keeps starting fresh content (or
-// replays an arcade round, where there are no items to dedupe) still earns at full rate for
-// as long as they keep going. These bands make the day itself self-limiting — the first
-// band covers a genuinely full revision evening (roughly a grammar lesson, a typing lesson
-// and a matching round, all perfect ≈ 600 XP), and everything past it is worth steadily
-// less, so grinding stops being a faster route to a level than coming back tomorrow.
-// Limits are cumulative and expressed in XP actually banked today, not XP attempted.
-export const DAILY_XP_BANDS: Array<{ upTo: number; rate: number }> = [
-  { upTo: 700, rate: 1 },
-  { upTo: 1400, rate: 0.5 },
-  { upTo: Number.POSITIVE_INFINITY, rate: 0.25 },
-];
+export type SessionXpItem = { amount: number; replay: boolean };
 
 /**
- * What `amount` is actually worth given how much has already been banked today. Applied
- * piecewise, so a single award that crosses a band boundary is split across the bands
- * rather than being pushed wholly into one of them.
+ * What a finished session is worth: full items plus the replay share of repeated ones,
+ * then the perfect-run bonus on the whole, rounded once at the end. Rounding each item on
+ * its own made the bonus disappear on replays (a 10 XP word at a quarter is 2 or 3 XP
+ * whether or not the run was perfect), so the pill said "Perfect bonus" and added nothing.
  */
-export const applyDailyXpTaper = (amount: number, grantedToday: number) => {
-  let remaining = Number.isFinite(amount) ? Math.max(0, Math.floor(amount)) : 0;
-  let banked = Number.isFinite(grantedToday) ? Math.max(0, Math.floor(grantedToday)) : 0;
-  let granted = 0;
-
-  for (const band of DAILY_XP_BANDS) {
-    if (remaining <= 0) break;
-
-    const roomInBand = band.upTo - banked;
-    if (roomInBand <= 0) continue;
-
-    // How much raw XP it takes to fill this band's remaining room at its rate.
-    const rawThatFits = roomInBand / band.rate;
-    const rawUsed = Math.min(remaining, rawThatFits);
-    const grantedHere = rawUsed * band.rate;
-
-    granted += grantedHere;
-    banked += grantedHere;
-    remaining -= rawUsed;
+export const priceSessionXp = (items: SessionXpItem[], perfect: boolean) => {
+  let total = 0;
+  for (const item of items) {
+    const amount = Number.isFinite(item.amount) ? Math.max(0, Math.floor(item.amount)) : 0;
+    total += item.replay ? amount * REPLAY_XP_FRACTION : amount;
   }
 
-  return Math.round(granted);
+  return Math.round(perfect ? total * PERFECT_RUN_XP_MULTIPLIER : total);
 };
 
 export type TypingComboReward = {

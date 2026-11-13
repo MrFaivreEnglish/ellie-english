@@ -6,17 +6,12 @@ import { PAIRS_PER_SET, getMatchingSetCount, getMatchingSetWords, shuffleArray, 
 import { getVocabularyTimerBests, saveVocabularyTimerBest } from './vocabularyTimerStorage';
 import { SOUND_EFFECT_OPTIONS, SUCCESS_SOUND, restartSoundEffect } from '../shared/soundEffects';
 import {
-  awardActivityXPOnceToday,
-  previewActivityXPOnceToday,
+  awardActivityXPBatch,
+  previewActivityXPBatch,
   getDailyXPSnapshot,
 } from '../progress/xpStorage';
 import { recordPracticeToday } from '../progress/streakStorage';
-import {
-  XP_REWARDS,
-  PERFECT_RUN_XP_MULTIPLIER,
-  getReplayXpFraction,
-  applyDailyXpTaper,
-} from '../progress/xpRewards';
+import { XP_REWARDS, REPLAY_XP_FRACTION } from '../progress/xpRewards';
 import { triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../shared/haptics';
 
 const buildMatchingPracticeActivityKey = (
@@ -111,10 +106,8 @@ export const useVocabularyGame = (
   categoryKey: string = 'default',
   saveTimerRecords: boolean = false,
   refillOnMatch: boolean = false,
-  pairsPerSet: number = PAIRS_PER_SET,
-  lessonDifficulty: number | null = null
+  pairsPerSet: number = PAIRS_PER_SET
 ) => {
-  const replayXpFraction = getReplayXpFraction(lessonDifficulty);
   const setCompletePlayerRef = useRef<AudioPlayer | null>(null);
 
 
@@ -184,15 +177,13 @@ export const useVocabularyGame = (
   // complete (see commitPendingMatchingXp) — not per match, so quitting early doesn't bank it.
   const pendingMatchXpRef = useRef<{ activityKey: string; amount: number }[]>([]);
   // What the "XP" metric above the board has shown so far. Kept as a ref as well as state
-  // because pricing the next pair depends on the running total, and the day's soft cap is
-  // applied against it.
+  // so the end-of-session figure can be compared with it to surface the perfect bonus.
   const displayedMatchingXpRef = useRef(0);
-  // Refreshed at the start of each session: pairs already practised today are worth a
-  // fraction, and the day's cap may already be partly spent. Without this the metric
-  // counted every pair at full price and then disagreed with the completion screen.
-  const dailyXpSnapshotRef = useRef<{ awardedActivityKeys: Set<string>; grantedToday: number }>({
+  // Refreshed at the start of each session: pairs already paid recently are worth the
+  // replay share. Without this the metric counted every pair at full price and then
+  // disagreed with the completion screen.
+  const dailyXpSnapshotRef = useRef<{ awardedActivityKeys: Set<string> }>({
     awardedActivityKeys: new Set(),
-    grantedToday: 0,
   });
   const matchingXpTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refillTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -292,11 +283,10 @@ export const useVocabularyGame = (
   // would also double-count this bonus (once in the stored total the end screen reads, once
   // again in the session total it adds on top).
   //
-  // The figure shown is priced the same way claiming will price it — discounted if this
-  // pair already paid out today, then put through the day's soft cap — so the metric above
-  // the board agrees with the completion screen. The one thing still unknown mid-session is
-  // the perfect-run multiplier, which can only go up and is surfaced separately as
-  // matchingBonusXp.
+  // The figure shown is priced the same way claiming will price it — the replay share if
+  // this pair already paid out recently — so the metric above the board agrees with the
+  // completion screen. The one thing still unknown mid-session is the perfect-run
+  // multiplier, which can only go up and is surfaced separately as matchingBonusXp.
   const awardMatchingXP = useCallback((activityKey: string, amount: number) => {
     const normalizedAmount = Math.max(0, Math.round(amount));
     if (normalizedAmount <= 0 || recordedMatchingActivityKeysRef.current.has(activityKey)) return;
@@ -304,14 +294,10 @@ export const useVocabularyGame = (
     recordedMatchingActivityKeysRef.current.add(activityKey);
     pendingMatchXpRef.current.push({ activityKey, amount: normalizedAmount });
 
-    const { awardedActivityKeys, grantedToday } = dailyXpSnapshotRef.current;
-    const discountedAmount = awardedActivityKeys.has(activityKey)
-      ? Math.round(normalizedAmount * replayXpFraction)
+    const { awardedActivityKeys } = dailyXpSnapshotRef.current;
+    const displayedGain = awardedActivityKeys.has(activityKey)
+      ? Math.round(normalizedAmount * REPLAY_XP_FRACTION)
       : normalizedAmount;
-    const displayedGain = applyDailyXpTaper(
-      discountedAmount,
-      grantedToday + displayedMatchingXpRef.current
-    );
 
     displayedMatchingXpRef.current += displayedGain;
     setMatchingSessionXp(displayedMatchingXpRef.current);
@@ -327,7 +313,7 @@ export const useVocabularyGame = (
       setLastMatchingXpGain(0);
       matchingXpTimeoutRef.current = null;
     }, 1400);
-  }, [replayXpFraction]);
+  }, []);
 
   // Called by the screen once it confirms the whole session (all sets) is actually complete.
   // Persists every pair's XP earned during play in one batch, applying the perfect-run
@@ -342,20 +328,14 @@ export const useVocabularyGame = (
 
     const isPerfectRun = mistakenMatchingActivityKeysRef.current.size === 0;
     setWasMatchingPerfectRun(isPerfectRun);
-    let totalAwarded = 0;
     // What the running metric showed during play — the difference is the perfect-run
     // bonus, which is the one part that can't be known until the session ends.
     const displayedDuringPlay = displayedMatchingXpRef.current;
 
-    for (const { activityKey, amount } of pending) {
-      const finalAmount = isPerfectRun ? Math.round(amount * PERFECT_RUN_XP_MULTIPLIER) : amount;
-      // Awarding banks as it goes, so the day's soft cap advances on its own; previewing
-      // banks nothing, so it has to carry the running total forward itself to taper the
-      // session as one batch rather than restarting from the stored figure each pair.
-      totalAwarded += persist
-        ? await awardActivityXPOnceToday(activityKey, finalAmount, replayXpFraction, 'vocabulary')
-        : await previewActivityXPOnceToday(activityKey, finalAmount, replayXpFraction, totalAwarded);
-    }
+    // One batch: the replay share per pair, then the perfect bonus on the whole session.
+    const totalAwarded = persist
+      ? await awardActivityXPBatch(pending, { perfect: isPerfectRun, source: 'vocabulary' })
+      : await previewActivityXPBatch(pending, { perfect: isPerfectRun });
 
     // Set absolutely rather than by delta, so previewing and then committing can't apply the
     // same correction twice — both land on the same figure.
@@ -363,7 +343,7 @@ export const useVocabularyGame = (
     setMatchingSessionXp(totalAwarded);
     setMatchingBonusXp(Math.max(0, totalAwarded - displayedDuringPlay));
     return totalAwarded;
-  }, [replayXpFraction]);
+  }, []);
 
   // Read-only: shows what claiming will actually give, without awarding or consuming the
   // pending list.

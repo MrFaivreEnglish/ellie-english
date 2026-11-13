@@ -82,7 +82,7 @@ const CATEGORY_EMOJI_MAP: Record<string, string> = {
   Custom: '\u{1F4DA}',
 };
 
-// Exported for XP scaling (see xpRewards.getReplayXpFraction) — kept in this file so
+// The 1-3 star rating behind the difficulty filter — kept in this file so
 // scripts/validate-content.js's AST scan (which looks for `difficultyMap` here) still finds it.
 export const difficultyMap: Record<string, number> = {
   Activities: 1,

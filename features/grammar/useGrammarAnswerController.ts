@@ -3,7 +3,7 @@ import type { View } from 'react-native';
 
 import type { GrammarLesson } from '../../types/lessonTypes';
 import { hasActivityXpAwardedToday, markPracticeActivityToday } from '../progress/xpStorage';
-import { XP_REWARDS, REPLAY_XP_FRACTION } from '../progress/xpRewards';
+import { getGrammarAnswerXP, REPLAY_XP_FRACTION } from '../progress/xpRewards';
 import { triggerSuccessHaptic, triggerWarningHaptic } from '../shared/haptics';
 import {
   getGrammarLessonProgressKey,
@@ -103,7 +103,7 @@ export const useGrammarAnswerController = ({
       recordGrammarCorrectAnswer(lessonProgressKey, answerProgressKey),
       hasActivityXpAwardedToday(activityKey),
     ]);
-    const baseXpGain = XP_REWARDS.grammarCorrect + (isGameMode ? XP_REWARDS.grammarGameModeBonus : 0);
+    const baseXpGain = getGrammarAnswerXP(exerciseMode, isGameMode);
     const isReplay = alreadyPaidToday || pendingXp.some((item) => item.activityKey === activityKey);
     const xpGain = isReplay ? Math.round(baseXpGain * REPLAY_XP_FRACTION) : baseXpGain;
 

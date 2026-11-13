@@ -33,7 +33,7 @@ const PAIRS_PER_SET = 2;
 const setUp = (words: Word[] = WORDS) =>
   renderHook(
     ({ list }: { list: Word[] }) =>
-      useVocabularyGame(list, false, true, 'test-category', false, false, PAIRS_PER_SET, null),
+      useVocabularyGame(list, false, true, 'test-category', false, false, PAIRS_PER_SET),
     { initialProps: { list: words } }
   );
 

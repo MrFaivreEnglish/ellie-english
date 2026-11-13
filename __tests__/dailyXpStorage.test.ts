@@ -143,8 +143,8 @@ describe('earning XP feeds the log', () => {
   });
 
   it('passes the source through awardActivityXPOnceToday, replays included', async () => {
-    await awardActivityXPOnceToday('lesson-1', 40, 0.25, 'vocabulary');
-    await awardActivityXPOnceToday('lesson-1', 40, 0.25, 'vocabulary');
+    await awardActivityXPOnceToday('lesson-1', 40, 'vocabulary');
+    await awardActivityXPOnceToday('lesson-1', 40, 'vocabulary');
     expect(Object.values(await getDailyXpLog())[0]).toMatchObject({ total: 50, vocabulary: 50 });
   });
 

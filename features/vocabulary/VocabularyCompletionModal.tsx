@@ -221,7 +221,7 @@ export default function VocabularyCompletionModal({
       ? 'perfect'
       : 'success';
 
-  // The XP card shows one main stat as a pill; other stats stay off this screen to keep it calm.
+  // The results card leads with one main stat; other stats stay off this screen to keep it calm.
   const mainStatLabel = React.useMemo(() => {
     if (mainStat) return mainStat;
     const items = statsItems ?? [];
@@ -241,7 +241,7 @@ export default function VocabularyCompletionModal({
     ? `${barFromXP} / ${barNeededXP} XP, plus ${earnedThisSessionXP} waiting`
     : `${displayedBarXP} / ${barNeededXP} XP, ${Math.max(0, barNeededXP - displayedBarXP)} to Level ${displayedNextLevel}`;
 
-  // The game's stats sit in the XP card. The one already in the pill is left out, and so are
+  // The game's stats sit in the results card. The main stat is left out, and so are
   // XP figures (the card is about them already) and the perfect bonus (it has its own pill).
   const statTiles: SessionResultStat[] = React.useMemo(() => {
     const pill = mainStatLabel.toLowerCase();
@@ -255,6 +255,10 @@ export default function VocabularyCompletionModal({
       })
       .slice(0, 3);
   }, [mainStatLabel, statsItems]);
+  // The results card sits between the "Great job" card and the XP card. Tiles drop out on
+  // short screens; the main stat stays.
+  const showStatTiles = statTiles.length > 0 && !veryDenseLayout && !(hasUnlockCard && denseLayout);
+  const hasStatsCard = !!mainStatLabel || showStatTiles;
 
   const clearRevealTimers = () => {
     revealTimersRef.current.forEach(clearTimeout);
@@ -691,6 +695,48 @@ export default function VocabularyCompletionModal({
                     </Animated.View>
                   )}
 
+                  {revealStage >= xpRevealStage && hasStatsCard && (
+                    <Animated.View
+                      style={[
+                        styles.statsCard,
+                        denseLayout && styles.statsCardCompact,
+                        desktopScale > 1 && {
+                          gap: Math.round((denseLayout ? 10 : 14) * desktopScale),
+                          borderRadius: Math.round(24 * desktopScale),
+                          padding: Math.round((denseLayout ? 14 : 18) * desktopScale),
+                        },
+                        {
+                          backgroundColor: isDarkMode ? colors.surface : colors.card,
+                          borderColor: colors.border,
+                        },
+                        revealStyle(xpCardAnim, 14),
+                      ]}
+                    >
+                      <View style={styles.xpRewardCopy}>
+                        <Text style={[styles.xpRewardKicker, { color: colors.secondaryText }]}>Your results</Text>
+                        {!!mainStatLabel && (
+                          <Text
+                            style={[styles.statsCardTitle, denseLayout && styles.statsCardTitleCompact, { color: colors.text }]}
+                            numberOfLines={2}
+                          >
+                            {mainStatLabel}
+                          </Text>
+                        )}
+                      </View>
+                      {showStatTiles && (
+                        <SessionResultStats
+                          colors={colors}
+                          isDarkMode={isDarkMode}
+                          items={statTiles}
+                          reveal={revealStage >= xpRevealStage}
+                          animationsEnabled={animationsEnabled}
+                          revealDelay={80}
+                          forceDense={denseLayout}
+                        />
+                      )}
+                    </Animated.View>
+                  )}
+
                   {revealStage >= xpRevealStage && (
                     <View style={styles.xpRewardWrap}>
                       {bonusXp > 0 && (
@@ -744,27 +790,8 @@ export default function VocabularyCompletionModal({
                               {xpCardTitle}
                             </Text>
                           </View>
-                          {!!mainStatLabel && (
-                            <View style={[styles.mainStatPill, { backgroundColor: colors.primarySoft }]}>
-                              <Text style={[styles.mainStatPillText, { color: colors.text }]} numberOfLines={1}>
-                                {mainStatLabel}
-                              </Text>
-                            </View>
-                          )}
                         </View>
 
-
-                      {statTiles.length > 0 && !veryDenseLayout && !(hasUnlockCard && denseLayout) && (
-                        <SessionResultStats
-                          colors={colors}
-                          isDarkMode={isDarkMode}
-                          items={statTiles}
-                          reveal={revealStage >= xpRevealStage}
-                          animationsEnabled={animationsEnabled}
-                          revealDelay={80}
-                          forceDense={denseLayout}
-                        />
-                      )}
                       {didLevelUpThisSession && inNewLevel && (
                         <View style={[styles.levelReachedPill, { backgroundColor: isDarkMode ? '#218D55' : '#1A9A5B' }]}>
                           <Text style={styles.levelReachedPillText}>Level {currentStats.level} reached!</Text>
@@ -995,17 +1022,27 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     padding: 14,
   },
-  mainStatPill: {
-    flexShrink: 0,
-    maxWidth: '55%',
-    borderRadius: 999,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+  statsCard: {
+    width: '100%',
+    gap: 14,
+    borderRadius: 24,
+    borderWidth: 3,
+    padding: 18,
+    boxShadow: '0px 7px 20px rgba(40,60,110,0.10)',
   },
-  mainStatPillText: {
-    fontSize: 13,
-    lineHeight: 17,
+  statsCardCompact: {
+    gap: 10,
+    padding: 14,
+  },
+  statsCardTitle: {
+    fontSize: 22,
+    lineHeight: 27,
     fontWeight: freshFontFamily.extrabold,
+    letterSpacing: -0.2,
+  },
+  statsCardTitleCompact: {
+    fontSize: 18,
+    lineHeight: 23,
   },
   levelReachedPill: {
     alignSelf: 'center',

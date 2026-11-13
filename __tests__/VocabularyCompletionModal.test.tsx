@@ -79,7 +79,7 @@ describe('VocabularyCompletionModal', () => {
     expect(screen.getByText('10 XP ready to claim')).toBeTruthy();
     expect(screen.getByText('75 / 80 XP, plus 10 waiting')).toBeTruthy();
     expect(screen.getByText('Your XP is saved when you claim it.')).toBeTruthy();
-    // The main stat sits as a pill on the XP card.
+    // The main stat leads the results card.
     expect(screen.getByText('Matched 8/8')).toBeTruthy();
     expect(screen.queryByText(/XP to level/)).toBeNull();
   });
@@ -153,7 +153,7 @@ describe('VocabularyCompletionModal', () => {
     jest.useRealTimers();
   });
 
-  it('shows the game stats on the XP card, without repeating the one in the pill', async () => {
+  it('shows the game stats on the XP card, without repeating the main stat', async () => {
     const screen = render(
       <VocabularyCompletionModal
         {...baseProps}
@@ -377,7 +377,7 @@ describe('VocabularyCompletionModal', () => {
     );
     await flush();
 
-    // The time and the time to beat share the main-stat pill.
+    // The time and the time to beat share the main-stat line.
     expect(screen.getByText('Time 0:42 · Best 0:42')).toBeTruthy();
     expect(screen.getByText('New best time!')).toBeTruthy();
     expect(screen.getByText('You beat your old best of 0:48 by 6.0s.')).toBeTruthy();

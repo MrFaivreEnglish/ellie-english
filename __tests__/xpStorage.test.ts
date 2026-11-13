@@ -11,8 +11,6 @@ import {
   getXP,
   addXP,
   grantXP,
-  previewGrantXP,
-  getGrantedXPToday,
   awardActivityXPOnceToday,
   previewActivityXPOnceToday,
   hasWordXpAwardedToday,
@@ -21,10 +19,8 @@ import {
   getXpDayCloudItems,
   mergeXpDayCloudItems,
 } from '../features/progress/xpStorage';
-import { applyDailyXpTaper, DAILY_XP_BANDS } from '../features/progress/xpRewards';
+import { getWeekXp } from '../features/progress/dailyXpStorage';
 import * as accountStorage from '../features/account/accountStorage';
-
-const FULL_RATE_LIMIT = DAILY_XP_BANDS[0].upTo;
 
 // Wire AsyncStorage mocks to an actual in-memory store so reads reflect prior writes.
 const store: Record<string, string> = {};
@@ -129,69 +125,21 @@ describe('awardActivityXPOnceToday', () => {
     expect(awarded).toBe(0);
     expect(await getXP()).toBe(0);
   });
-});
 
-describe('applyDailyXpTaper', () => {
-  it('leaves a normal session untouched', () => {
-    expect(applyDailyXpTaper(200, 0)).toBe(200);
-    expect(applyDailyXpTaper(200, 400)).toBe(200);
-  });
-
-  it('splits an award that crosses a band boundary instead of pushing it wholly into one', () => {
-    // 100 XP short of the full-rate limit: 100 at full, the remaining 100 at half.
-    expect(applyDailyXpTaper(200, FULL_RATE_LIMIT - 100)).toBe(150);
-  });
-
-  it('halves XP earned past the first band', () => {
-    expect(applyDailyXpTaper(100, FULL_RATE_LIMIT)).toBe(50);
-  });
-
-  it('quarters XP once past the second band', () => {
-    expect(applyDailyXpTaper(100, DAILY_XP_BANDS[1].upTo)).toBe(25);
-  });
-
-  it('never returns more than it was asked for', () => {
-    for (const banked of [0, 300, 700, 1400, 5000]) {
-      expect(applyDailyXpTaper(250, banked)).toBeLessThanOrEqual(250);
-    }
-  });
-
-  it('makes grinding strictly worse than stopping — a long tail keeps paying, but less', () => {
-    // 20 identical 150 XP runs in one day: the total has to stay well under 20 x 150,
-    // while every individual run still pays something.
-    let banked = 0;
-    for (let run = 0; run < 20; run += 1) {
-      const granted = applyDailyXpTaper(150, banked);
-      expect(granted).toBeGreaterThan(0);
-      banked += granted;
-    }
-
-    expect(banked).toBeLessThan(20 * 150);
-  });
-
-  it('handles junk input', () => {
-    expect(applyDailyXpTaper(NaN, 0)).toBe(0);
-    expect(applyDailyXpTaper(-50, 0)).toBe(0);
-    expect(applyDailyXpTaper(100, NaN)).toBe(100);
+  it('previewing matches what awarding then gives, without banking', async () => {
+    await awardActivityXPOnceToday('grammar:lesson-1', 100);
+    const preview = await previewActivityXPOnceToday('grammar:lesson-1', 100);
+    expect(preview).toBe(25);
+    expect(await getXP()).toBe(100);
+    expect(await awardActivityXPOnceToday('grammar:lesson-1', 100)).toBe(preview);
   });
 });
 
 describe('grantXP', () => {
-  it('banks the full amount while under the day’s limit', async () => {
+  it('banks the full amount: there is no daily cap', async () => {
     expect(await grantXP(120)).toBe(120);
-    expect(await getXP()).toBe(120);
-    expect(await getGrantedXPToday()).toBe(120);
-  });
-
-  it('tapers once the day’s full-rate limit is passed', async () => {
-    await grantXP(FULL_RATE_LIMIT);
-    expect(await grantXP(100)).toBe(50);
-    expect(await getXP()).toBe(FULL_RATE_LIMIT + 50);
-  });
-
-  it('tracks only what was actually banked, not what was requested', async () => {
-    await grantXP(FULL_RATE_LIMIT + 200);
-    expect(await getGrantedXPToday()).toBe(await getXP());
+    expect(await grantXP(5000)).toBe(5000);
+    expect(await getXP()).toBe(5120);
   });
 
   it('ignores non-positive and junk amounts', async () => {
@@ -199,36 +147,6 @@ describe('grantXP', () => {
     expect(await grantXP(-10)).toBe(0);
     expect(await grantXP(NaN)).toBe(0);
     expect(await getXP()).toBe(0);
-  });
-});
-
-describe('previewGrantXP', () => {
-  it('reports what grantXP would give without banking it', async () => {
-    await grantXP(FULL_RATE_LIMIT);
-    expect(await previewGrantXP(100)).toBe(50);
-    expect(await getXP()).toBe(FULL_RATE_LIMIT);
-    expect(await grantXP(100)).toBe(50);
-  });
-
-  it('carries a pending amount so a batch is tapered as one', async () => {
-    await grantXP(FULL_RATE_LIMIT - 100);
-    // Previewing 100 + 100 item by item without the offset would report 100 + 100;
-    // the second half actually lands in the reduced band.
-    expect(await previewGrantXP(100, 0)).toBe(100);
-    expect(await previewGrantXP(100, 100)).toBe(50);
-  });
-});
-
-describe('awardActivityXPOnceToday with the daily cap', () => {
-  it('tapers activity awards too, so no mode escapes the day’s limit', async () => {
-    await grantXP(FULL_RATE_LIMIT);
-    expect(await awardActivityXPOnceToday('vocabulary:vocab-rush:impossible', 100)).toBe(50);
-  });
-
-  it('previewing matches what awarding then gives', async () => {
-    await grantXP(FULL_RATE_LIMIT - 40);
-    const preview = await previewActivityXPOnceToday('grammar:lesson-1', 100);
-    expect(await awardActivityXPOnceToday('grammar:lesson-1', 100)).toBe(preview);
   });
 });
 
@@ -253,39 +171,34 @@ describe("today's XP state follows the account to another device", () => {
   const playOnPhoneAThenSignInOnPhoneB = async () => {
     await awardActivityXPOnceToday('vocabulary:matching:pair-1', 20);
     await markWordXpAwardedToday('word-1');
-    await grantXP(FULL_RATE_LIMIT);
     const backup = await getXpDayCloudItems();
     await clearLocalXPProgress();
     for (const k of Object.keys(store)) delete store[k];
     await mergeXpDayCloudItems(backup);
   };
 
-  it('keeps the replay discount on the new device', async () => {
+  it('keeps the replay share on the new device', async () => {
     await playOnPhoneAThenSignInOnPhoneB();
     // Already paid in full on phone A, so phone B pays the replay rate, not 20 again.
-    expect(await previewActivityXPOnceToday('vocabulary:matching:pair-1', 20, 0.25)).toBeLessThan(20);
+    expect(await previewActivityXPOnceToday('vocabulary:matching:pair-1', 20)).toBe(5);
     expect(await hasWordXpAwardedToday('word-1')).toBe(true);
   });
 
-  it('keeps the daily taper on the new device', async () => {
-    await playOnPhoneAThenSignInOnPhoneB();
-    expect(await getGrantedXPToday()).toBeGreaterThanOrEqual(FULL_RATE_LIMIT);
-    expect(await previewGrantXP(100)).toBeLessThan(100);
-  });
-
-  it('ignores a backup from an earlier day', async () => {
+  it("ignores an earlier day's leaderboard figures", async () => {
     await mergeXpDayCloudItems([
-      { type: 'achievement', itemKey: 'xp_day', value: { day: '2000-01-01', granted: 5000, activityKeys: ['a'], wordKeys: [] } },
+      { type: 'achievement', itemKey: 'xp_day', value: { day: '2000-01-01', record: { total: 500, grammar: 500 } } },
     ]);
-    expect(await getGrantedXPToday()).toBe(0);
+    expect((await getWeekXp()).xp).toBe(0);
   });
 
-  it('never lowers what this device already banked today', async () => {
-    await grantXP(300);
-    const before = await getGrantedXPToday();
-    const day = (await getXpDayCloudItems())[0].value!.day;
-    await mergeXpDayCloudItems([{ type: 'achievement', itemKey: 'xp_day', value: { day, granted: 10 } }]);
-    expect(await getGrantedXPToday()).toBe(before);
+  it('merges a row from an old version that still carries the retired daily total', async () => {
+    const now = new Date();
+    const day = `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}-${`${now.getDate()}`.padStart(2, '0')}`;
+    await mergeXpDayCloudItems([
+      { type: 'achievement', itemKey: 'xp_day', value: { day, granted: 5000, paid: { [day]: { activityKeys: ['a'], wordKeys: [] } } } },
+    ]);
+    expect(await previewActivityXPOnceToday('a', 20)).toBe(5);
+    expect(Object.keys(store).some((key) => key.startsWith('DAILY_GRANTED_XP'))).toBe(false);
   });
 });
 
@@ -337,17 +250,6 @@ describe('two phones on one account at the same time', () => {
     expect(account.xp).toBe(500);
   });
 
-  it('counts both phones toward the same daily taper', async () => {
-    await usePhone('A');
-    await grantXP(FULL_RATE_LIMIT);
-    await sendToAccount();
-    leavePhone('A');
-
-    await usePhone('B');
-    // Phone B never earned anything itself, but the account is already past the full rate.
-    expect(await grantXP(100)).toBeLessThan(100);
-  });
-
   it('gives the replay rate on phone B for what phone A already did', async () => {
     await usePhone('A');
     expect(await awardActivityXPOnceToday('vocabulary:matching:pair-1', 20)).toBe(20);
@@ -370,6 +272,6 @@ describe('the account backup carries the spacing window', () => {
     for (const k of Object.keys(store)) delete store[k];
 
     await mergeXpDayCloudItems(backup);
-    expect(await previewActivityXPOnceToday('vocabulary:matching:pair-9', 20, 0.25)).toBe(5);
+    expect(await previewActivityXPOnceToday('vocabulary:matching:pair-9', 20)).toBe(5);
   });
 });

@@ -7,10 +7,9 @@ jest.mock('../features/vocabulary/reviewWordsStorage', () => ({
 jest.mock('../features/progress/streakStorage', () => ({ recordPracticeToday: jest.fn(() => Promise.resolve()) }));
 jest.mock('../features/progress/xpStorage', () => ({
   getXP: jest.fn(() => Promise.resolve(0)),
-  grantXP: jest.fn(() => Promise.resolve(0)),
-  previewGrantXP: jest.fn(() => Promise.resolve(0)),
+  awardTypingXPBatch: jest.fn(() => Promise.resolve(0)),
+  previewTypingXPBatch: jest.fn(() => Promise.resolve(0)),
   hasWordXpAwardedToday: jest.fn(() => Promise.resolve(false)),
-  markWordXpAwardedToday: jest.fn(() => Promise.resolve()),
 }));
 
 import { useTypingGame } from '../features/vocabulary/useTypingGame';

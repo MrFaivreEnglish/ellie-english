@@ -73,11 +73,11 @@ export const MAX_XP_PER_PAIR = Math.max(...MODES.map((m) => m.xpPerPair));
 
 // Rush always draws from the same pool (the student's known words), so there are no
 // per-item keys to dedupe against — a cleared run is one activity, keyed by difficulty.
-// The first clear on each mode each day pays in full; clearing it again pays a fraction,
-// the same shape every other mode uses. Without this, Rush was the one earning path with
-// no ceiling at all: clear, replay, repeat, at roughly a level every couple of minutes.
+// The first clear on each mode pays in full; clearing it again within the spacing window
+// pays the replay share, the same rule every other mode uses. Without this, Rush was the
+// one earning path with no ceiling at all: clear, replay, repeat, at roughly a level every
+// couple of minutes.
 const buildRunActivityKey = (modeKey: ModeKey) => `vocabulary:vocab-rush:${modeKey}`;
-const VOCAB_RUSH_REPLAY_XP_FRACTION = 0.2;
 
 const MIN_MODE_SECONDS = 8;
 const getModeSeconds = (secondsPerWord: number, totalWords: number) =>
@@ -349,13 +349,7 @@ export default function VocabRushGame({
       pendingActivityKeyRef.current = buildRunActivityKey(modeKey);
       // Clearing the same board again today is worth a fraction, so the card has to show
       // what claiming really gives rather than the run's face value.
-      setSessionXp(
-        await previewActivityXPOnceToday(
-          pendingActivityKeyRef.current,
-          finalXp,
-          VOCAB_RUSH_REPLAY_XP_FRACTION
-        )
-      );
+      setSessionXp(await previewActivityXPOnceToday(pendingActivityKeyRef.current, finalXp));
     }
     setGameOver(true);
   };
@@ -367,7 +361,7 @@ export default function VocabRushGame({
     pendingActivityKeyRef.current = '';
     if (pending <= 0 || !activityKey) return 0;
 
-    const granted = await awardActivityXPOnceToday(activityKey, pending, VOCAB_RUSH_REPLAY_XP_FRACTION, 'vocabulary');
+    const granted = await awardActivityXPOnceToday(activityKey, pending, 'vocabulary');
     setSessionXp(granted);
     return granted;
   }, []);

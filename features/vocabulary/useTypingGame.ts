@@ -1,17 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   getXP,
-  grantXP,
-  previewGrantXP,
+  awardTypingXPBatch,
+  previewTypingXPBatch,
   hasWordXpAwardedToday,
-  markWordXpAwardedToday,
 } from '../progress/xpStorage';
 import { recordPracticeToday } from '../progress/streakStorage';
 import { recordReviewMistake, recordReviewSuccess } from './reviewWordsStorage';
 
 import type { Word } from '../../types/VocabularyTypes';
 import { useTheme } from '../settings/ThemeContext';
-import { getTypingAnswerXP, getTypingComboReward, PERFECT_RUN_XP_MULTIPLIER, getReplayXpFraction } from '../progress/xpRewards';
+import { getTypingAnswerXP, getTypingComboReward, REPLAY_XP_FRACTION } from '../progress/xpRewards';
 import { getLevelDisplayLabel, xpForLevel } from '../progress/xpLevels';
 
 type FeedbackType = 'correct' | 'wrong' | 'close';
@@ -24,7 +23,6 @@ type DifficultyStats = {
 
 type TypingGameOptions = {
   allowSlashAlternatives?: boolean;
-  lessonDifficulty?: number | null;
   // Shown next to a missed word in Words to review. Mixed practice words carry their own.
   lessonTitle?: string;
 };
@@ -48,7 +46,10 @@ const normalizeLenientAnswer = (text: string) => {
     .replace(/[.,!?;:"()[\]{}]/g, '')
     .replace(/^to\s+/, '')
     .replace(/[-'\/]/g, ' ')
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    // Dropping punctuation can leave a space behind ("door ?" -> "door "), and French
+    // students put a space before ? and !.
+    .trim();
 };
 
 const normalizeStrictAnswer = (text: string) => {
@@ -57,7 +58,9 @@ const normalizeStrictAnswer = (text: string) => {
     .trim()
     .replace(/^\(?to\)?\s+/, '')
     .replace(/[’`]/g, "'")
-    .replace(/\s+/g, ' ');
+    .replace(/\s+/g, ' ')
+    // French typing puts a space before ? ! ; : ("the door ?"), which is not a spelling mistake.
+    .replace(/\s+([?!;:.,])/g, '$1');
 };
 
 const levenshteinDistance = (a: string, b: string) => {
@@ -131,8 +134,13 @@ const buildCorrectAnswers = (
   const withoutGloss = PARENTHETICAL.test(answer)
     ? answer.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
     : '';
+  // Typing the gloss without its brackets ("went gone aller") is right too — in strict mode
+  // as well, where brackets would otherwise be compared letter for letter.
+  const withGlossInline = PARENTHETICAL.test(answer)
+    ? answer.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
+    : '';
 
-  const baseAnswers = [answer, withoutGloss].filter(Boolean).flatMap(variantsOf);
+  const baseAnswers = [answer, withoutGloss, withGlossInline].filter(Boolean).flatMap(variantsOf);
 
   const altAnswers = wordAlternatives.flatMap((alt) => {
     const altFull = normalizeAnswer(alt);
@@ -171,7 +179,6 @@ const buildDifficultyQueue = (
 export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
   const { isTypingStrictMode } = useTheme();
   const allowSlashAlternatives = options.allowSlashAlternatives ?? true;
-  const replayXpFraction = getReplayXpFraction(options.lessonDifficulty);
   const lessonTitle = options.lessonTitle;
   // Typing is the one mode where a mistake clearly belongs to one word, so it's the only
   // one that fills Words to review. A hint counts as a mistake: the word wasn't known.
@@ -441,9 +448,9 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
         // paid in full recently (FULL_XP_SPACING_DAYS) earns the replay share, like every other mode; the claim
         // prices it the same way (resolvePendingTypingXp).
         pendingXpAwardsRef.current.push({ wordKey: currentWordKey, xpGain });
-        const shownGain = alreadyAwardedToday ? Math.round(xpGain * replayXpFraction) : xpGain;
+        const shownGain = alreadyAwardedToday ? Math.round(xpGain * REPLAY_XP_FRACTION) : xpGain;
         setSessionXp((prev) => prev + shownGain);
-        if (alreadyAwardedToday) setInlineMessage('Practised recently · replay XP');
+        if (alreadyAwardedToday) setInlineMessage('Practised recently · ¼ XP');
 
         setAnsweredWords((prev) => new Set(prev).add(currentWordKey));
       }
@@ -578,11 +585,11 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
   }, [isSessionComplete, answeredWords, firstTryCount]);
 
   // Banked when the student claims it on the end screen — leaving without claiming
-  // forfeits the session's XP (and leaves the per-word "awarded today" marks unset).
+  // forfeits the session's XP (and leaves the per-word "paid" marks unset).
   // Resolves what this session is actually worth. The running sessionXp is optimistic — it
-  // ignores the perfect-run bonus and the already-earned-today discount, and it rounds the
-  // sum where awarding rounds each word, so the two can disagree. With `persist` false this
-  // only reads, letting the end screen show the true figure before anything is banked.
+  // ignores the perfect-run bonus and rounds each word where the claim rounds the whole,
+  // so the two can disagree. With `persist` false this only reads, letting the end screen
+  // show the true figure before anything is banked.
   const resolvePendingTypingXp = useCallback(async (persist: boolean) => {
     const pending = pendingXpAwardsRef.current;
     if (pending.length === 0) {
@@ -590,27 +597,15 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
       return 0;
     }
 
-    const isPerfectRun = perfectRunRef.current;
-    let total = 0;
-    for (const award of pending) {
-      const fullAmount = isPerfectRun ? Math.round(award.xpGain * PERFECT_RUN_XP_MULTIPLIER) : award.xpGain;
-      // Already earned full XP for this word today — still give a reduced replay reward
-      // instead of nothing, so redoing a word list stays worthwhile.
-      if (await hasWordXpAwardedToday(award.wordKey)) {
-        total += Math.round(fullAmount * replayXpFraction);
-        continue;
-      }
-      if (persist) await markWordXpAwardedToday(award.wordKey);
-      total += fullAmount;
-    }
-
-    // The session banks as a single award, so the day's soft cap applies to the whole
-    // total at once — resolve it here so the end screen shows what claiming really gives.
-    const granted = persist ? await grantXP(total, 'vocabulary') : await previewGrantXP(total);
+    // One batch: the replay share per word, then the perfect bonus on the whole session.
+    const items = pending.map((award) => ({ wordKey: award.wordKey, amount: award.xpGain }));
+    const granted = persist
+      ? await awardTypingXPBatch(items, { perfect: perfectRunRef.current, source: 'vocabulary' })
+      : await previewTypingXPBatch(items, { perfect: perfectRunRef.current });
 
     setResolvedSessionXp(granted);
     return granted;
-  }, [replayXpFraction]);
+  }, []);
 
   // Read-only: what claiming will give, without awarding or consuming the pending list.
   const previewPendingTypingXp = useCallback(

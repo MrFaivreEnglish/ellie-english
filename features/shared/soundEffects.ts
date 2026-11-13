@@ -175,6 +175,10 @@ export const replayPooledSoundEffect = (
 
     const next = voices[cursor.current % voices.length];
     if (next !== player && !next.playing && (next.currentTime ?? 0) > 0.02) {
+      // Pause before rewinding. On Android a seek is a bare ExoPlayer seek, and a clip that
+      // has finished with its play flag still on resumes as soon as it is seeked — so this
+      // rewind replayed the previous answer's sound on top of the new one ("tch-tch").
+      next.pause?.();
       void next.seekTo(0, 50, 50).catch(() => {});
     }
   } catch {}

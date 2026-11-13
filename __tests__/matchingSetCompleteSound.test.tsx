@@ -32,9 +32,9 @@ jest.mock('../features/progress/xpStorage', () => ({
   markPracticeActivityToday: jest.fn(() => Promise.resolve()),
   getXP: jest.fn(() => Promise.resolve(0)),
   addXP: jest.fn(() => Promise.resolve()),
-  getDailyXPSnapshot: jest.fn(() => Promise.resolve({ awardedActivityKeys: new Set(), grantedToday: 0 })),
-  awardActivityXPOnceToday: jest.fn(() => Promise.resolve(0)),
-  previewActivityXPOnceToday: jest.fn(() => Promise.resolve(0)),
+  getDailyXPSnapshot: jest.fn(() => Promise.resolve({ awardedActivityKeys: new Set() })),
+  awardActivityXPBatch: jest.fn(() => Promise.resolve(0)),
+  previewActivityXPBatch: jest.fn(() => Promise.resolve(0)),
   recordPracticeToday: jest.fn(() => Promise.resolve()),
 }));
 

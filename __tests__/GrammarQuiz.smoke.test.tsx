@@ -105,7 +105,7 @@ describe('GrammarQuiz', () => {
     // the student presses Claim on the end screen, so nothing is persisted here.
     await waitFor(() => {
       expect(addXP).not.toHaveBeenCalled();
-      expect(screen.getByText('+7 XP')).toBeTruthy();
+      expect(screen.getByText('+8 XP')).toBeTruthy();
       expect(screen.getByText('Well done! 🎉')).toBeTruthy();
     }, { timeout: 3000 });
   });

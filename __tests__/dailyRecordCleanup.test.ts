@@ -50,10 +50,10 @@ describe('pruneOldDailyProgressRecords', () => {
 
     await pruneOldDailyProgressRecords();
 
+    // DAILY_GRANTED_XP (the old daily cap) goes whatever its day: it is no longer read.
     expect(Object.keys(store).sort()).toEqual([
       '@grammar_progress:lesson',
       '@grammar_progress_today:2026-03-10',
-      'DAILY_GRANTED_XP_2026-03-10',
       'TOTAL_XP',
       // Yesterday's full payouts still decide the replay share (FULL_XP_SPACING_DAYS).
       'TYPING_WORD_XP_AWARDED_2026-03-09',

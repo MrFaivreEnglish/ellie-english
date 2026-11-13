@@ -10,7 +10,6 @@ import VocabularyCompletionModal, { type SessionResultBanner } from './Vocabular
 import PracticeSheet from '../shared/PracticeSheet';
 import { useTheme } from '../settings/ThemeContext';
 import { useVocabularyGame } from './useVocabularyGame';
-import { getLessonDifficulty } from './VocabularyScreen';
 import { getMatchingSetCount, getPairsPerSetForLayout, shuffleArray } from './vocabularyUtils';
 import { Word } from '../../types/VocabularyTypes';
 import { useTypingGame } from './useTypingGame';
@@ -85,8 +84,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     markLessonHighlightSeen('vocabulary', lesson);
   }, [lesson]);
   const useRefillMatching = !!lesson?.useRefillMatching;
-  // Harder lessons keep more of their XP value on replay — see getReplayXpFraction.
-  const lessonDifficulty = (lesson?.title && getLessonDifficulty(lesson)) || null;
 
   const {
     useApkPreviewLayout,
@@ -310,8 +307,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     activeCategoryKey,
     isVocabTimerRecordSavingEnabled,
     useRefillMatching,
-    matchingPairsPerSet,
-    lessonDifficulty
+    matchingPairsPerSet
   );
 
   // Stable cleanup refs prevent volatile game callbacks from resetting a live session.
@@ -589,12 +585,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     return shuffleWordList(filteredWords);
   }, [filteredWords, mode, typingShuffleSeed]);
 
-  const allowTypingSlashAlternatives = !String(lesson?.title ?? '')
-    .toLowerCase()
-    .includes('irregular verbs');
   const typingGame = useTypingGame(typingWords, {
-    allowSlashAlternatives: allowTypingSlashAlternatives,
-    lessonDifficulty,
     // A review session's own title isn't where the word came from; its words carry that.
     lessonTitle: lesson?.isWordReview ? undefined : lesson?.title,
   });
@@ -940,7 +931,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                 typingGame={typingGame}
                 colors={colors}
                 isDarkMode={isDarkMode}
-                allowSlashAlternatives={allowTypingSlashAlternatives}
                 audioMode={isVocabAudioMatchMode}
                 promptLabel={lesson?.typingPromptLabel}
                 answerPlaceholder={lesson?.typingAnswerPlaceholder}

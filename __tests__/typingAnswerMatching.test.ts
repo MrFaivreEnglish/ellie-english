@@ -71,6 +71,32 @@ describe('typing answer matching', () => {
     });
   });
 
+  describe('irregular verb cards: the forms, with the meaning in brackets', () => {
+    it.each([
+      ['went gone (aller)', 'went gone'],
+      ['went gone (aller)', 'went gone aller'],
+      ['was were been (être)', 'was were been'],
+      ["sat sat (s'asseoir)", 'sat sat'],
+    ])('accepts %j typed as %j', async (prompt, typed) => {
+      expect(await answerIsAccepted(word(prompt), typed)).toBe(true);
+    });
+
+    it('still wants every form', async () => {
+      expect(await answerIsAccepted(word('went gone (aller)'), 'went')).toBe(false);
+    });
+  });
+
+  describe('capitals and French punctuation spacing', () => {
+    it.each([
+      ['Can I close the door?', 'can i close the door?'],
+      ['Can I close the door?', 'can I close the door'],
+      ['Can I close the door?', 'can i close the door ?'],
+      ['Can I close the door?', 'Can I close the door ?'],
+    ])('accepts %j typed as %j', async (prompt, typed) => {
+      expect(await answerIsAccepted(word(prompt), typed)).toBe(true);
+    });
+  });
+
   it('still rejects a wrong answer', async () => {
     expect(await answerIsAccepted(word('Trendy, Stylish'), 'boring')).toBe(false);
     expect(await answerIsAccepted(word('A cab / A taxi'), 'a bus')).toBe(false);

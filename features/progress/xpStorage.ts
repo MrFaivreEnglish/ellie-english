@@ -7,13 +7,14 @@ import {
 } from '../account/accountStorage';
 import type { XpSourceId } from '../leaderboard/leaderboardLogic';
 import { DAILY_XP_KEY, getDailyXpRecord, mergeDailyXpRecord, recordDailyXp, syncDailyXpToCloud } from './dailyXpStorage';
-import { applyDailyXpTaper, FULL_XP_SPACING_DAYS, REPLAY_XP_FRACTION } from './xpRewards';
+import { FULL_XP_SPACING_DAYS, priceSessionXp, type SessionXpItem } from './xpRewards';
 
 const XP_KEY = 'TOTAL_XP';
 const DAILY_WORD_XP_PREFIX = 'TYPING_WORD_XP_AWARDED';
 const DAILY_ACTIVITY_XP_PREFIX = 'PRACTICE_XP_AWARDED';
 const DAILY_PRACTICE_PREFIX = 'DAILY_PRACTICE_ACTIVITY';
-const DAILY_GRANTED_XP_PREFIX = 'DAILY_GRANTED_XP';
+// Written by older versions for the daily cap, which is gone; cleaned up with the rest.
+const RETIRED_DAILY_PREFIXES = ['DAILY_GRANTED_XP'];
 const stringSetWriteQueues = new Map<string, Promise<void>>();
 const pendingStringSetAdds = new Map<string, Set<string>>();
 
@@ -156,7 +157,6 @@ const DAILY_RECORD_PREFIXES = [
   DAILY_WORD_XP_PREFIX,
   DAILY_ACTIVITY_XP_PREFIX,
   DAILY_PRACTICE_PREFIX,
-  DAILY_GRANTED_XP_PREFIX,
 ];
 
 // The full-payout records are read for the spacing window, the others only for today; older
@@ -171,7 +171,9 @@ export const pruneOldDailyXPRecords = async () => {
     ]);
     const allKeys = await AsyncStorage.getAllKeys();
     const staleKeys = allKeys.filter(
-      (key) => DAILY_RECORD_PREFIXES.some((prefix) => key.startsWith(`${prefix}_`)) && !currentKeys.has(key)
+      (key) =>
+        [...DAILY_RECORD_PREFIXES, ...RETIRED_DAILY_PREFIXES].some((prefix) => key.startsWith(`${prefix}_`)) &&
+        !currentKeys.has(key)
     );
 
     if (staleKeys.length > 0) {
@@ -189,7 +191,7 @@ export const clearLocalXPProgress = async () => {
         key.startsWith(`${DAILY_WORD_XP_PREFIX}_`) ||
         key.startsWith(`${DAILY_ACTIVITY_XP_PREFIX}_`) ||
         key.startsWith(`${DAILY_PRACTICE_PREFIX}_`) ||
-        key.startsWith(`${DAILY_GRANTED_XP_PREFIX}_`) ||
+        RETIRED_DAILY_PREFIXES.some((prefix) => key.startsWith(`${prefix}_`)) ||
         key === DAILY_XP_KEY
     );
 
@@ -205,8 +207,8 @@ export const clearLocalXPProgress = async () => {
 
 
 /**
- * Adds XP verbatim. Earning paths should use `grantXP` instead so the day's soft cap
- * applies — this stays for corrections and restores, where a figure is already final.
+ * Adds XP verbatim. Earning paths go through the batch functions below, which price
+ * replays — this stays for corrections and restores, where a figure is already final.
  * Every gain is also written to the day's log (with `source`, for the leaderboard chip) and
  * copied to the weekly leaderboard.
  */
@@ -226,20 +228,10 @@ export const addXP = async (amount: number, source: XpSourceId = 'other'): Promi
   return newXP;
 };
 
-export const getGrantedXPToday = async (): Promise<number> => {
-  try {
-    const value = await AsyncStorage.getItem(todayKey(DAILY_GRANTED_XP_PREFIX));
-    return value ? normalizeXP(parseInt(value, 10)) : 0;
-  } catch {
-    return 0;
-  }
-};
-
 /**
- * The single choke point for earned XP: tapers `amount` against what has already been
- * banked today (see DAILY_XP_BANDS), banks the result and returns it. Callers must show
- * the returned figure rather than what they asked for, or the "+N XP" they promised won't
- * match what the student's total actually moved by.
+ * Banks an already-priced amount. Earning paths price a session with the batch functions
+ * below (replay share per item, perfect bonus on the whole) and end up here; callers show
+ * the returned figure.
  */
 export const grantXP = async (amount: number, source: XpSourceId = 'other'): Promise<number> => {
   if (normalizeXP(amount) <= 0) return 0;
@@ -248,18 +240,10 @@ export const grantXP = async (amount: number, source: XpSourceId = 'other'): Pro
 };
 
 const bankXP = async (amount: number, source: XpSourceId): Promise<number> => {
-  const requested = normalizeXP(amount);
-  if (requested <= 0) return 0;
+  const granted = normalizeXP(amount);
+  if (granted <= 0) return 0;
 
   try {
-    const grantedToday = await getGrantedXPToday();
-    const granted = applyDailyXpTaper(requested, grantedToday);
-    if (granted <= 0) return 0;
-
-    await AsyncStorage.setItem(
-      todayKey(DAILY_GRANTED_XP_PREFIX),
-      `${grantedToday + granted}`
-    );
     await addXP(granted, source);
     void syncXpDayToCloud();
     return granted;
@@ -269,41 +253,12 @@ const bankXP = async (amount: number, source: XpSourceId): Promise<number> => {
 };
 
 /**
- * What `grantXP` would give, without banking anything. `pendingAmount` is XP a caller has
- * already previewed but not yet banked this session, so previewing a batch item by item
- * tapers the batch as a whole instead of restarting from the stored total each time.
+ * Which activities already paid full XP within the spacing window, read once so a running
+ * in-session total can show replays at their share without a storage read per item.
  */
-export const previewGrantXP = async (amount: number, pendingAmount = 0): Promise<number> => {
-  const requested = normalizeXP(amount);
-  if (requested <= 0) return 0;
-
-  try {
-    await pullAccountXpState();
-    const grantedToday = await getGrantedXPToday();
-    return applyDailyXpTaper(requested, grantedToday + normalizeXP(pendingAmount));
-  } catch {
-    return 0;
-  }
-};
-
-/**
- * Everything needed to price an award without touching storage again: which activities
- * have already paid out today, and how much has been banked toward the day's soft cap.
- * Lets a running in-session total be shown honestly — recomputing per item would mean a
- * storage read on every answer, and showing the undiscounted figure means the number the
- * student watched climbing isn't the number they're given at the end.
- */
-export const getDailyXPSnapshot = async (): Promise<{
-  awardedActivityKeys: Set<string>;
-  grantedToday: number;
-}> => {
+export const getDailyXPSnapshot = async (): Promise<{ awardedActivityKeys: Set<string> }> => {
   await pullAccountXpState();
-  const [awardedActivityKeys, grantedToday] = await Promise.all([
-    getActivityKeysPaidRecently(),
-    getGrantedXPToday(),
-  ]);
-
-  return { awardedActivityKeys, grantedToday };
+  return { awardedActivityKeys: await getActivityKeysPaidRecently() };
 };
 
 // True when the word paid full XP within the spacing window (the name predates the window).
@@ -333,67 +288,51 @@ export const markPracticeActivityToday = async (activityKey: string) => {
   } catch {}
 };
 
+export type SessionXpOptions = { perfect?: boolean };
+
+// Prices a batch against what already paid full. A key repeated inside the batch (a Game
+// Mode restart, the same pair matched again) is a replay from its second appearance on.
+const priceBatch = <T extends { amount: number }>(
+  items: T[],
+  keyOf: (item: T) => string,
+  paidKeys: Set<string>,
+  perfect: boolean
+) => {
+  const seen = new Set<string>();
+  const payFull: string[] = [];
+  const priced: SessionXpItem[] = [];
+
+  for (const item of items) {
+    const key = keyOf(item).trim();
+    const amount = normalizeXP(item.amount);
+    if (!key || amount <= 0) continue;
+    const replay = paidKeys.has(key) || seen.has(key);
+    if (!replay) payFull.push(key);
+    seen.add(key);
+    priced.push({ amount, replay });
+  }
+
+  return { total: priceSessionXp(priced, perfect), payFull };
+};
+
+/** One activity (a Rush round): full the first time in the spacing window, the replay share after. */
 export const awardActivityXPOnceToday = async (
   activityKey: string,
   amount: number,
-  replayFraction: number = REPLAY_XP_FRACTION,
   source: XpSourceId = 'other'
 ): Promise<number> => {
   const normalizedKey = activityKey.trim();
-  const normalizedAmount = normalizeXP(amount);
   if (!normalizedKey) return 0;
 
   await markPracticeActivityToday(normalizedKey);
-  if (normalizedAmount <= 0) return 0;
+  if (normalizeXP(amount) <= 0) return 0;
 
-  try {
-    await pullAccountXpState({ force: true });
-    const storageKey = todayKey(DAILY_ACTIVITY_XP_PREFIX);
-    const awardedKeys = await getActivityKeysPaidRecently();
-
-    // Already earned full XP for this within the spacing window — give a smaller replay
-    // reward instead of nothing, so redoing an exercise still feels worthwhile.
-    if (awardedKeys.has(normalizedKey)) {
-      return bankXP(Math.round(normalizedAmount * replayFraction), source);
-    }
-
-    await addStringSetValue(storageKey, normalizedKey);
-    return bankXP(normalizedAmount, source);
-  } catch {
-    return 0;
-  }
+  return awardActivityXPBatch([{ activityKey: normalizedKey, amount }], { source });
 };
 
-/**
- * What awardActivityXPOnceToday would return, without awarding anything or marking the
- * activity as practised. Lets a session total be shown accurately before the student
- * claims it — the amount is reduced for activities already done today and by the day's
- * soft cap, neither of which is knowable from the session alone. `pendingAmount` carries
- * the running total of everything already previewed for this session, so previewing a
- * batch item by item tapers the batch as a whole.
- */
-export const previewActivityXPOnceToday = async (
-  activityKey: string,
-  amount: number,
-  replayFraction: number = REPLAY_XP_FRACTION,
-  pendingAmount = 0
-): Promise<number> => {
-  const normalizedKey = activityKey.trim();
-  const normalizedAmount = normalizeXP(amount);
-  if (!normalizedKey || normalizedAmount <= 0) return 0;
-
-  try {
-    await pullAccountXpState();
-    const awardedKeys = await getActivityKeysPaidRecently();
-    const beforeTaper = awardedKeys.has(normalizedKey)
-      ? Math.round(normalizedAmount * replayFraction)
-      : normalizedAmount;
-
-    return previewGrantXP(beforeTaper, pendingAmount);
-  } catch {
-    return 0;
-  }
-};
+/** What awardActivityXPOnceToday would give, without awarding or marking anything. */
+export const previewActivityXPOnceToday = (activityKey: string, amount: number): Promise<number> =>
+  previewActivityXPBatch([{ activityKey, amount }]);
 
 export const markWordXpAwardedToday = async (wordKey: string) => {
   try {
@@ -403,10 +342,10 @@ export const markWordXpAwardedToday = async (wordKey: string) => {
 };
 
 // Today's XP state travels with the account. Without it, signing in on another phone (or
-// signing out and back in) started the day from nothing: the replay discount and the daily
-// taper both reset, so the same exercises paid full XP again. One cloud row holds today's
-// banked total, which activities and typed words have already paid out, and the day's
-// leaderboard figures; sign-in merges it back (larger total, union of keys).
+// signing out and back in) started the day from nothing: the replay share reset, so the
+// same exercises paid full XP again. One cloud row holds which activities and typed words
+// have already paid out, and the day's leaderboard figures; sign-in merges it back (union
+// of keys, larger figures).
 export const XP_DAY_CLOUD_KEY = 'xp_day';
 
 const currentDateKey = () => todayKey('').slice(1);
@@ -416,8 +355,7 @@ const toStringList = (value: unknown) =>
 
 export const getXpDayCloudItems = async (): Promise<CloudProgressItem[]> => {
   const day = currentDateKey();
-  const [granted, record, paidDays] = await Promise.all([
-    getGrantedXPToday(),
+  const [record, paidDays] = await Promise.all([
     getDailyXpRecord(day),
     Promise.all(
       spacingDayOffsets().map(async (daysAgo) => {
@@ -433,7 +371,7 @@ export const getXpDayCloudItems = async (): Promise<CloudProgressItem[]> => {
   const paid = Object.fromEntries(
     paidDays.filter(([, keys]) => keys.activityKeys.length > 0 || keys.wordKeys.length > 0)
   );
-  if (granted <= 0 && Object.keys(paid).length === 0 && !record) return [];
+  if (Object.keys(paid).length === 0 && !record) return [];
 
   return [
     {
@@ -441,7 +379,6 @@ export const getXpDayCloudItems = async (): Promise<CloudProgressItem[]> => {
       itemKey: XP_DAY_CLOUD_KEY,
       value: {
         day,
-        granted,
         // Full payouts per day, for the spacing window: { "2026-11-11": { activityKeys, wordKeys } }
         paid,
         record: record ?? undefined,
@@ -469,14 +406,8 @@ export const mergeXpDayCloudItems = async (items: CloudProgressItem[]) => {
       if (daysAgo === 0) await addStringSetValues(todayKey(DAILY_PRACTICE_PREFIX), activityKeys);
     }
 
-    // Today's taper and leaderboard figures only come from a row written today.
+    // Today's leaderboard figures only come from a row written today.
     if (value.day !== currentDateKey()) return;
-
-    const cloudGranted = normalizeXP(Number(value.granted));
-    const localGranted = await getGrantedXPToday();
-    if (cloudGranted > localGranted) {
-      await AsyncStorage.setItem(todayKey(DAILY_GRANTED_XP_PREFIX), `${cloudGranted}`);
-    }
 
     await mergeDailyXpRecord(currentDateKey(), value.record);
   } catch {}
@@ -490,7 +421,7 @@ export const syncXpDayToCloud = async () => {
 };
 
 // Several phones on one account share one total and one day: before XP is priced or given, the
-// phone brings in what the account already has (total, today's taper, what already paid out),
+// phone brings in what the account already has (total, what already paid out),
 // then adds its own on top and sends it back (setXP, syncXpDayToCloud). A fresh pull is forced
 // when XP is actually given; previews reuse one taken in the last 30 seconds. Offline, the
 // phone carries on with its own figures and catches up at the next pull.
@@ -532,36 +463,76 @@ export const hasActivityXpAwardedToday = async (activityKey: string): Promise<bo
 };
 
 /**
- * What awarding these items one by one would give, without awarding anything: each is full
- * price unless it paid full within the spacing window, the replay share otherwise (also when the same activity
- * appears twice in the batch), all tapered as one batch by the day's soft cap.
+ * What claiming these items would give, without awarding anything: each is full price
+ * unless it paid full within the spacing window (or earlier in the batch), the replay share
+ * otherwise, then the perfect bonus on the whole session (see priceSessionXp).
  */
-export const previewActivityXPBatch = async (items: ActivityXpItem[], replayFraction: number = REPLAY_XP_FRACTION): Promise<number> => {
-  const { awardedActivityKeys } = await getDailyXPSnapshot();
-  const seen = new Set<string>();
-  let total = 0;
-
-  for (const item of items) {
-    const key = item.activityKey.trim();
-    const amount = normalizeXP(item.amount);
-    if (!key || amount <= 0) continue;
-    const beforeTaper = awardedActivityKeys.has(key) || seen.has(key) ? Math.round(amount * replayFraction) : amount;
-    seen.add(key);
-    total += await previewGrantXP(beforeTaper, total);
+export const previewActivityXPBatch = async (
+  items: ActivityXpItem[],
+  { perfect = false }: SessionXpOptions = {}
+): Promise<number> => {
+  try {
+    await pullAccountXpState();
+    const paid = await getActivityKeysPaidRecently();
+    return priceBatch(items, (item) => item.activityKey, paid, perfect).total;
+  } catch {
+    return 0;
   }
-
-  return total;
 };
 
-/** Awards the items in order (see previewActivityXPBatch) and returns what was banked. */
+/** Banks the batch (see previewActivityXPBatch), marks what paid full, and returns what was banked. */
 export const awardActivityXPBatch = async (
   items: ActivityXpItem[],
-  replayFraction: number = REPLAY_XP_FRACTION,
-  source: XpSourceId = 'other'
+  { perfect = false, source = 'other' }: SessionXpOptions & { source?: XpSourceId } = {}
 ): Promise<number> => {
-  let total = 0;
-  for (const item of items) {
-    total += await awardActivityXPOnceToday(item.activityKey, item.amount, replayFraction, source);
+  try {
+    // One write per record, not one per item: a 20-question lesson used to queue 40 writes.
+    await addStringSetValues(
+      todayKey(DAILY_PRACTICE_PREFIX),
+      items.map((item) => item.activityKey.trim()).filter(Boolean)
+    );
+    await pullAccountXpState({ force: true });
+    const paid = await getActivityKeysPaidRecently();
+    const { total, payFull } = priceBatch(items, (item) => item.activityKey, paid, perfect);
+    await addStringSetValues(todayKey(DAILY_ACTIVITY_XP_PREFIX), payFull);
+    return bankXP(total, source);
+  } catch {
+    return 0;
   }
-  return total;
+};
+
+export type TypingXpItem = { wordKey: string; amount: number };
+
+/** Typing's batch: words keep their own paid record (see markWordXpAwardedToday). */
+export const previewTypingXPBatch = async (
+  items: TypingXpItem[],
+  { perfect = false }: SessionXpOptions = {}
+): Promise<number> => {
+  try {
+    await pullAccountXpState();
+    const paid = await getWordKeysPaidRecently();
+    return priceBatch(items, (item) => item.wordKey, paid, perfect).total;
+  } catch {
+    return 0;
+  }
+};
+
+export const awardTypingXPBatch = async (
+  items: TypingXpItem[],
+  { perfect = false, source = 'vocabulary' }: SessionXpOptions & { source?: XpSourceId } = {}
+): Promise<number> => {
+  try {
+    await pullAccountXpState({ force: true });
+    const paid = await getWordKeysPaidRecently();
+    const { total, payFull } = priceBatch(items, (item) => item.wordKey, paid, perfect);
+    // Same marks as markWordXpAwardedToday, written once for the whole session.
+    await addStringSetValues(todayKey(DAILY_WORD_XP_PREFIX), payFull);
+    await addStringSetValues(
+      todayKey(DAILY_PRACTICE_PREFIX),
+      payFull.map((key) => `vocabulary:typing:${key}`)
+    );
+    return bankXP(total, source);
+  } catch {
+    return 0;
+  }
 };
