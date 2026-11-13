@@ -672,6 +672,15 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     setCompletionVisible(false);
   };
 
+  // Timer Mode for this visit, on a lesson where it has been unlocked. The Settings switch
+  // forces it everywhere and is independent of this, so the button hides while it is on.
+  const canToggleTimerMode =
+    sheetMode === 'matching' && timerModeAvailable && !isVocabTimerMode && !allSetsCompleted;
+  const toggleTimerMode = () => {
+    if (timerMode) setStartedTimerMode(false);
+    handleReplay(!timerMode);
+  };
+
   const toggleCategory = (cat: string) => {
     triggerSelectionHaptic();
     setSelectedCategories((prev) => {
@@ -864,6 +873,10 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                 isDarkMode={isDarkMode}
                 words={filteredWords}
                 timerMode={timerMode}
+                // Timer Mode for this visit, on a lesson where it has been unlocked. The
+                // Settings switch forces it everywhere and is independent of this.
+                // Phones get the labelled button in the sheet header instead.
+                onToggleTimerMode={canToggleTimerMode && isDesktopWebLesson ? toggleTimerMode : undefined}
                 bestTimeForActiveCategory={bestTimeForActiveCategory}
                 matchingSessionXp={matchingSessionXp}
                 lastMatchingXpGain={lastMatchingXpGain}
@@ -1011,6 +1024,15 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
         isDarkMode={isDarkMode}
         isDesktopWeb={isDesktopWebLesson}
         colors={colors}
+        headerAction={canToggleTimerMode
+          ? {
+              label: 'Timer Mode',
+              icon: 'timer',
+              active: timerMode,
+              onPress: toggleTimerMode,
+              accessibilityLabel: timerMode ? 'Leave Timer Mode' : 'Start Timer Mode',
+            }
+          : null}
         baseLayer={
           <>
           <LessonHeaderRow

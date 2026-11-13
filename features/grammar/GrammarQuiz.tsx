@@ -33,7 +33,7 @@ import { getGrammarLessonProgressKey } from './grammarProgressStorage';
 import { awardActivityXPBatch, getXP, previewActivityXPBatch } from '../progress/xpStorage';
 import { PERFECT_RUN_XP_MULTIPLIER } from '../progress/xpRewards';
 import { saveLastLesson } from '../progress/lastLessonStorage';
-import { unlockMode } from '../progress/modeUnlockStorage';
+import { isModeUnlocked, unlockMode } from '../progress/modeUnlockStorage';
 import PracticeSheet from '../shared/PracticeSheet';
 import useReducedMotion from '../shared/useReducedMotion';
 import { triggerSelectionHaptic } from '../shared/haptics';
@@ -362,6 +362,21 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     [lesson?.id, lesson?.title]
   );
 
+  // Once a lesson has been finished, Game Mode stays on offer on its end screen for good
+  // ("Try Game Mode!"), like Timer Mode in vocabulary — not only at the moment of unlocking.
+  const [gameModeAvailable, setGameModeAvailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setGameModeAvailable(false);
+    void isModeUnlocked('grammarGame', gameModeUnlockKey)
+      .then((unlocked) => {
+        if (active) setGameModeAvailable(unlocked);
+      })
+      .catch(() => {});
+
+    return () => { active = false; };
+  }, [gameModeUnlockKey]);
+
   // Only announce a newly earned unlock outside Game Mode.
   useEffect(() => {
     if (!isComplete) {
@@ -378,6 +393,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
         // actually saw isNewUnlock===true gets skipped by `active`, while the surviving run
         // sees isNewUnlock===false because the first run's storage write already landed.
         if (isNewUnlock && !wasPlayingGameMode) dispatchSession({ type: 'MARK_GAME_MODE_UNLOCKED' });
+        if (active) setGameModeAvailable(true);
       })
       .catch((error) => {
         console.warn('Failed to unlock Grammar Game Mode', error);
@@ -723,11 +739,23 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   };
 
   const replayGrammarCompletion = () => {
-    if (startedGameMode || gameModeJustUnlocked) {
+    if (startedGameMode || gameModeJustUnlocked || gameModeAvailable) {
       startChallenge();
       return;
     }
     switchExerciseMode(exerciseMode);
+  };
+  // Game Mode for this visit, offered inside a lesson where it has been unlocked. The
+  // Settings switch forces Game Mode everywhere and is independent of this, so the button
+  // is hidden while that switch is on.
+  const canToggleGameMode = gameModeAvailable && !isGrammarGameMode && !isComplete;
+  const toggleGameMode = () => {
+    if (isGameMode) {
+      triggerSelectionHaptic();
+      switchExerciseMode(exerciseMode);
+      return;
+    }
+    startChallenge();
   };
   const activePracticeLabel = practiceSheetOpen
     ? PRACTICE_MODE_LABELS[exerciseMode as keyof typeof PRACTICE_MODE_LABELS] ?? null
@@ -768,6 +796,15 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
           isDarkMode={isDarkMode}
           isDesktopWeb={isDesktopWebLayout}
           colors={colors}
+          headerAction={canToggleGameMode
+            ? {
+                label: 'Game Mode',
+                icon: 'sports-esports',
+                active: isGameMode,
+                onPress: toggleGameMode,
+                accessibilityLabel: isGameMode ? 'Leave Game Mode' : 'Start Game Mode',
+              }
+            : null}
           baseLayer={
             <>
             <LessonHeaderRow
@@ -1080,6 +1117,31 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                     <Text style={[styles.progressText, isDesktopWebLayout && styles.progressTextDesktop, { fontSize: desktopProgressTextFontSize, color: grammarGame.progressLabelText }]}>
                       {isDesktopWebLayout ? 'Question ' : ''}{currentQuestionIndex + 1}/{selectedQuestions.length}
                     </Text>
+                    {/* Phones get the labelled button in the sheet header; desktop web has no
+                        header to hold it, so it keeps this compact one. */}
+                    {canToggleGameMode && isDesktopWebLayout && (
+                      <TouchableOpacity
+                        onPress={toggleGameMode}
+                        activeOpacity={0.7}
+                        hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }}
+                        accessibilityRole="button"
+                        accessibilityLabel={isGameMode ? 'Leave Game Mode' : 'Start Game Mode'}
+                        accessibilityState={{ selected: isGameMode }}
+                        style={[
+                          styles.gameModeToggle,
+                          {
+                            backgroundColor: isGameMode ? colors.primary : 'transparent',
+                            borderColor: isGameMode ? colors.primary : grammarGame.progressLabelText,
+                          },
+                        ]}
+                      >
+                        <MaterialIcons
+                          name="sports-esports"
+                          size={15}
+                          color={isGameMode ? colors.buttonText : grammarGame.progressLabelText}
+                        />
+                      </TouchableOpacity>
+                    )}
                   </View>
                   {!isDesktopWebLayout && isGameMode && !isComplete && (
                     <View style={styles.secondaryStatusRow}>
@@ -1422,6 +1484,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
       startedGameMode={startedGameMode}
       lives={lives}
       gameModeJustUnlocked={gameModeJustUnlocked}
+      gameModeAvailable={gameModeAvailable}
       backLabel={backLabel ?? 'Back'}
       onReplay={replayGrammarCompletion}
       onBack={onBack}
@@ -1713,6 +1776,17 @@ const styles = StyleSheet.create({
   feedbackCard: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 10, borderWidth: 1.5, borderColor: 'rgba(223,255,238,0.5)', elevation: 7 },
   feedbackText: { color: '#fff', fontWeight: freshFontFamily.extrabold, textAlign: 'center' },
   gameModeButton: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  // Sits in the progress row. The negative margin keeps the row exactly as tall as its
+  // "3/10" label: the header's height is budgeted and must not grow.
+  gameModeToggle: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: -6,
+  },
   gameModeButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
   gameOverImage: {
     marginBottom: 16,

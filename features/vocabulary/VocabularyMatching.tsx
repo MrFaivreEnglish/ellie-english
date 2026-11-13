@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Pressable, StyleSheet, useWindowDimensions, Platform, LayoutAnimation, UIManager, Animated, Easing } from 'react-native';
 import Text from '../shared/ThemedText';
+import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { GameCard, MatchingGamePairs, GameState } from '../../types/VocabularyTypes';
 import type { Word } from '../../types/VocabularyTypes';
 import {
@@ -41,6 +42,8 @@ interface MatchingProps {
   isDarkMode: boolean;
   words: Word[];
   timerMode: boolean;
+  // Given when Timer Mode is unlocked for this lesson: shows a button to start or leave it.
+  onToggleTimerMode?: () => void;
   bestTimeForActiveCategory?: number | null;
   matchingSessionXp?: number;
   lastMatchingXpGain?: number;
@@ -62,6 +65,7 @@ export default function VocabularyMatching({
   isDarkMode,
   words,
   timerMode,
+  onToggleTimerMode,
   bestTimeForActiveCategory,
   matchingSessionXp = 0,
   refillOnMatch = false,
@@ -644,9 +648,33 @@ export default function VocabularyMatching({
       )}
 
       <View style={[styles.matchMetricsRow, { marginBottom: statsToBoardGap, width: '100%', maxWidth: progressRowMaxWidth, alignSelf: 'center' }]}>
-        <Text style={[styles.matchTaskLabel, { fontSize: matchTaskLabelFontSize }, { color: nowValueColor }]} numberOfLines={1}>
-          Match the pairs
-        </Text>
+        <View style={styles.matchTaskGroup}>
+          {/* With the clock running the row also holds Now and Best, so the button stands in
+              for the label instead of squeezing it. */}
+          {!(timerMode && onToggleTimerMode) && (
+            <Text style={[styles.matchTaskLabel, { fontSize: matchTaskLabelFontSize }, { color: nowValueColor }]} numberOfLines={1}>
+              Match the pairs
+            </Text>
+          )}
+          {onToggleTimerMode && (
+            <Pressable
+              onPress={onToggleTimerMode}
+              hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel={timerMode ? 'Leave Timer Mode' : 'Start Timer Mode'}
+              accessibilityState={{ selected: timerMode }}
+              style={[
+                styles.timerModeToggle,
+                {
+                  backgroundColor: timerMode ? colors.primary : 'transparent',
+                  borderColor: timerMode ? colors.primary : metricLabelColor,
+                },
+              ]}
+            >
+              <MaterialIcons name="timer" size={14} color={timerMode ? colors.buttonText : metricLabelColor} />
+            </Pressable>
+          )}
+        </View>
 
         <View style={styles.matchMetricsGroup}>
           {timerMode && (
@@ -791,6 +819,22 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.7,
     flexShrink: 1,
+  },
+  matchTaskGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 1,
+    minWidth: 0,
+  },
+  // 24 px: no taller than the row's own metrics, so the header height does not change.
+  timerModeToggle: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   matchMetricsGroup: {
     flexDirection: 'row',

@@ -3,6 +3,7 @@ import { createClient, type Session, type SupabaseClient, type User } from '@sup
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { bilingual } from '../shared/bilingual';
 import { looksLikeEmail } from '../shared/looksLikeEmail';
+import { markCloudUploadPending } from './pendingCloudUploads';
 
 const LEGACY_ACCOUNT_SESSION_KEY = '@ellie_account_session';
 const PROFILE_TABLE = 'student_profiles';
@@ -941,7 +942,13 @@ export const syncProgressItemToCloudIfSignedIn = async (item: CloudProgressItem)
     if (!authSession) return null;
     if (!(await localProgressBelongsToAccount(authSession.user.id))) return null;
 
-    await upsertCloudProgressItems([item]);
+    try {
+      await upsertCloudProgressItems([item]);
+    } catch {
+      // Sent later by the periodic sync (see pendingCloudUploads).
+      void markCloudUploadPending(item.type, item.itemKey);
+      return null;
+    }
     return item;
   } catch {
     return null;
@@ -957,7 +964,12 @@ export const uploadProgressItemIfSignedIn = async (item: CloudProgressItem) => {
   if (!authSession) return null;
   if (!(await localProgressBelongsToAccount(authSession.user.id))) return null;
 
-  await upsertCloudProgressItems([item]);
+  try {
+    await upsertCloudProgressItems([item]);
+  } catch (error) {
+    void markCloudUploadPending(item.type, item.itemKey);
+    throw error;
+  }
   return item;
 };
 

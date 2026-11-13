@@ -39,7 +39,7 @@ export const TODAY_CARD_ENABLED_KEY = '@today_card_enabled';
 export const TODAY_CARD_OPT_IN_KEY = '@today_card_opt_in';
 export const ANDROID_STATUS_BAR_ENABLED_KEY = '@android_status_bar_enabled';
 
-const ACCOUNT_PREFERENCES_CLOUD_KEY = 'account_preferences';
+export const ACCOUNT_PREFERENCES_CLOUD_KEY = 'account_preferences';
 
 export type AccountPreferenceSnapshot = {
   version: 1;

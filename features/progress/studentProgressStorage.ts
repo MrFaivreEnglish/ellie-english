@@ -27,6 +27,7 @@ import {
 import {
   MODE_UNLOCKS_KEY,
   clearModeUnlocks,
+  forgetModeUnlockCache,
   getModeUnlockCloudItems,
   mergeModeUnlockCloudItems,
 } from './modeUnlockStorage';
@@ -119,6 +120,10 @@ export const restoreLocalStudentProgressSnapshot = async (snapshot: LocalStudent
   try {
     await AsyncStorage.multiSet(snapshot.entries);
   } catch {}
+  // The unlocks were just put back in storage behind the cache's back: without this the
+  // restored Game Mode and Timer Mode unlocks stayed invisible until the app restarted, and
+  // the next unlock overwrote them.
+  forgetModeUnlockCache();
 };
 
 export const replaceLocalStudentXP = async (xp: number) => {

@@ -24,6 +24,16 @@ import {
   type CloudProgressItem,
 } from './accountStorage';
 import {
+  clearAllPendingCloudUploads,
+  clearPendingCloudUploads,
+  cloudItemId,
+  getPendingCloudUploads,
+  markFullCloudUploadToday,
+  pickPendingItems,
+  wasFullCloudUploadToday,
+} from './pendingCloudUploads';
+import { ACCOUNT_PREFERENCES_CLOUD_KEY } from './accountPreferencesStorage';
+import {
   clearLocalStudentProgress,
   getLocalStudentProgressCloudItems,
   getLocalStudentProgressSnapshot,
@@ -160,6 +170,11 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
   const [syncStatus, setSyncStatus] = useState<AccountSyncStatus>('local');
   const [error, setError] = useState('');
   const [lastSyncAt, setLastSyncAt] = useState<Date | null>(null);
+  // Read by the periodic sync without making it depend on the state.
+  const syncStatusRef = useRef(syncStatus);
+  useEffect(() => {
+    syncStatusRef.current = syncStatus;
+  }, [syncStatus]);
   const [accountAvatarId, setAccountAvatarId] = useState<AccountAvatarId>(DEFAULT_ACCOUNT_AVATAR_ID);
   const [accountAvatarColorId, setAccountAvatarColorId] = useState<AccountAvatarColorId>(
     DEFAULT_ACCOUNT_AVATAR_COLOR_ID
@@ -201,6 +216,9 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
       try {
         const localProgressItems = await getLocalStudentProgressCloudItems();
         await upsertCloudProgressItems(localProgressItems);
+        // Everything is online now: nothing is pending, and today's full copy is done.
+        await clearAllPendingCloudUploads();
+        await markFullCloudUploadToday();
       } catch {
         progressSyncFailed = true;
       }
@@ -423,9 +441,31 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     autoSyncInFlightRef.current = true;
 
     try {
-      const localProgressItems = await getLocalStudentProgressCloudItems();
-      await upsertCloudProgressItems(localProgressItems);
-      await syncAccountPreferencesToCloudIfSignedIn();
+      // Each change uploads itself as it happens, so this only sends what failed to upload
+      // (see pendingCloudUploads), plus one full copy a day — or after a failed sync — as a
+      // safety net. It used to re-upload every learnt word and answered question every time.
+      const pending = await getPendingCloudUploads();
+      const needsFullUpload = syncStatusRef.current === 'failed' || !(await wasFullCloudUploadToday());
+      const preferencesPending =
+        pending.has(cloudItemId('achievement', ACCOUNT_PREFERENCES_CLOUD_KEY)) || preferenceSyncTimerRef.current !== null;
+
+      if (needsFullUpload || pending.size > 0) {
+        const localProgressItems = await getLocalStudentProgressCloudItems();
+        const toUpload = needsFullUpload ? localProgressItems : pickPendingItems(localProgressItems, pending);
+        if (toUpload.length > 0) await upsertCloudProgressItems(toUpload);
+      }
+
+      if (needsFullUpload || preferencesPending) {
+        if (preferenceSyncTimerRef.current) {
+          clearTimeout(preferenceSyncTimerRef.current);
+          preferenceSyncTimerRef.current = null;
+        }
+        await syncAccountPreferencesToCloudIfSignedIn();
+      }
+
+      await clearPendingCloudUploads(pending);
+      if (needsFullUpload) await markFullCloudUploadToday();
+
       setLastSyncAt(new Date());
       setError('');
       setSyncStatus('synced');

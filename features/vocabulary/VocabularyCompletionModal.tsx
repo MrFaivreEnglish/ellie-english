@@ -79,6 +79,48 @@ interface CompletionModalProps {
 
 const normalizeXP = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
 
+// The "120 / 200 XP, 80 to Level 3" line, counting up with the bar. It holds the per-frame
+// progress as its own state, so each frame re-renders this one line of text — not the whole
+// screen, which used to happen about a hundred times per claim, exactly while the XP was
+// being banked. The number is derived from the animation value, so it is right even when the
+// bar jumps straight to the end (reduced motion) or switches level.
+function XpBarCaption({
+  anim,
+  fromXP,
+  toXP,
+  neededXP,
+  nextLevel,
+  staticText,
+  style,
+}: {
+  anim: Animated.Value;
+  fromXP: number;
+  toXP: number;
+  neededXP: number;
+  nextLevel: number;
+  staticText: string | null;
+  style: React.ComponentProps<typeof Text>['style'];
+}) {
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    const listenerId = anim.addListener(({ value }) => {
+      const next = Math.max(0, Math.min(1, value));
+      setProgress((current) => (current === next ? current : next));
+    });
+
+    return () => anim.removeListener(listenerId);
+  }, [anim]);
+
+  const shown = Math.round(fromXP + (toXP - fromXP) * progress);
+
+  return (
+    <Text style={style}>
+      {staticText ?? `${shown} / ${neededXP} XP, ${Math.max(0, neededXP - shown)} to Level ${nextLevel}`}
+    </Text>
+  );
+}
+
 export default function VocabularyCompletionModal({
   visible,
   timerMode,
@@ -124,6 +166,9 @@ export default function VocabularyCompletionModal({
   const xpCardAnim = useRef(new Animated.Value(0)).current;
   const actionAnim = useRef(new Animated.Value(0)).current;
   const barFillAnim = useRef(new Animated.Value(0)).current;
+  // JS-thread twin of barFillAnim, run in lockstep: the bar itself moves on the native
+  // driver, and only the counting number needs values on the JS side.
+  const barCountAnim = useRef(new Animated.Value(0)).current;
   const revealTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
   const flowActiveRef = useRef(visible);
   const claimStartedRef = useRef(false);
@@ -172,18 +217,6 @@ export default function VocabularyCompletionModal({
     100,
     ((previousStats.progressXP + earnedThisSessionXP) / Math.max(1, previousStats.neededXP)) * 100
   );
-  // How far the bar animation is (0-1). The XP number is derived from it, so it is right
-  // even when the bar jumps straight to the end (reduced motion) or switches level.
-  const [barProgress, setBarProgress] = useState(0);
-  useEffect(() => {
-    const listenerId = barFillAnim.addListener(({ value }) => {
-      const next = Math.max(0, Math.min(1, value));
-      setBarProgress((current) => (current === next ? current : next));
-    });
-
-    return () => barFillAnim.removeListener(listenerId);
-  }, [barFillAnim]);
-  const displayedBarXP = Math.round(barFromXP + (barToXP - barFromXP) * barProgress);
 
   const resultBanner: SessionResultBanner | null = banner !== undefined
     ? banner
@@ -237,9 +270,10 @@ export default function VocabularyCompletionModal({
     : xpClaimed || claimingXP
       ? `You've earned ${earnedThisSessionXP} XP`
       : `${earnedThisSessionXP} XP ready to claim`;
-  const xpCaption = earnedThisSessionXP > 0 && !xpClaimed && !claimingXP
+  // Null once the claim starts: the caption then counts along with the bar (XpBarCaption).
+  const xpWaitingCaption = earnedThisSessionXP > 0 && !xpClaimed && !claimingXP
     ? `${barFromXP} / ${barNeededXP} XP, plus ${earnedThisSessionXP} waiting`
-    : `${displayedBarXP} / ${barNeededXP} XP, ${Math.max(0, barNeededXP - displayedBarXP)} to Level ${displayedNextLevel}`;
+    : null;
 
   // The game's stats sit in the results card. The main stat is left out, and so are
   // XP figures (the card is about them already) and the perfect bonus (it has its own pill).
@@ -269,6 +303,7 @@ export default function VocabularyCompletionModal({
     flowActiveRef.current = false;
     clearRevealTimers();
     barFillAnim.stopAnimation();
+    barCountAnim.stopAnimation();
     setRevealStage(0);
     setXpReady(false);
     setXpClaimed(false);
@@ -288,6 +323,7 @@ export default function VocabularyCompletionModal({
     return () => {
       clearRevealTimers();
       barFillAnim.stopAnimation();
+      barCountAnim.stopAnimation();
     };
 
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -324,6 +360,7 @@ export default function VocabularyCompletionModal({
     xpCardAnim.setValue(animationsEnabled ? 0 : 1);
     actionAnim.setValue(animationsEnabled ? 0 : 1);
     barFillAnim.setValue(0);
+    barCountAnim.setValue(0);
 
     if (!animationsEnabled) {
       setRevealStage(actionRevealStage);
@@ -384,6 +421,7 @@ export default function VocabularyCompletionModal({
     animationsEnabled,
     backdropOpacity,
     barFillAnim,
+    barCountAnim,
     firstCardAnim,
     hasUnlockCard,
     unlockCardAnim,
@@ -474,18 +512,30 @@ export default function VocabularyCompletionModal({
     if (!animationsEnabled) {
       if (didLevelUpThisSession) setBarPhase('new');
       barFillAnim.setValue(1);
+      barCountAnim.setValue(1);
       finishXPClaim();
       return;
     }
 
-    // Animating width can't use the native driver, so this single value drives both the
-    // bar and the number that counts with it.
-    Animated.timing(barFillAnim, {
-      toValue: 1,
-      duration: earnedThisSessionXP > 0 ? (didLevelUpThisSession ? 1100 : 1650) : 600,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: false,
-    }).start(({ finished }) => {
+    // The bar scales on the native driver, so it stays smooth while the claim is busy on
+    // the JS thread (banking XP, storage, network); its twin counts the number alongside.
+    const fill = (duration: number) =>
+      Animated.parallel([
+        Animated.timing(barFillAnim, {
+          toValue: 1,
+          duration,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: Platform.OS !== 'web',
+        }),
+        Animated.timing(barCountAnim, {
+          toValue: 1,
+          duration,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: false,
+        }),
+      ]);
+
+    fill(earnedThisSessionXP > 0 ? (didLevelUpThisSession ? 1100 : 1650) : 600).start(({ finished }) => {
       if (!finished || !flowActiveRef.current) return;
       if (!didLevelUpThisSession) {
         finishXPClaim();
@@ -494,12 +544,8 @@ export default function VocabularyCompletionModal({
       // Level reached: the bar moves to the new level and fills with the carried-over XP.
       setBarPhase('new');
       barFillAnim.setValue(0);
-      Animated.timing(barFillAnim, {
-        toValue: 1,
-        duration: 650,
-        easing: Easing.out(Easing.cubic),
-        useNativeDriver: false,
-      }).start(({ finished: done }) => {
+      barCountAnim.setValue(0);
+      fill(650).start(({ finished: done }) => {
         if (done && flowActiveRef.current) finishXPClaim();
       });
     });
@@ -573,6 +619,7 @@ export default function VocabularyCompletionModal({
     }
     flowActiveRef.current = false;
     barFillAnim.stopAnimation();
+    barCountAnim.stopAnimation();
     setFlowFinished(true);
     if (onSecondaryAction) {
       onSecondaryAction();
@@ -827,18 +874,30 @@ export default function VocabularyCompletionModal({
                               style={[
                                 styles.xpBarFill,
                                 {
-                                  width: barFillAnim.interpolate({
-                                    inputRange: [0, 1],
-                                    outputRange: [`${barFromPercent}%`, `${barToPercent}%`],
-                                  }),
+                                  // Width can't animate on the native driver: the fill is laid
+                                  // out at its final width and scaled up from the start width.
+                                  width: `${barToPercent}%`,
+                                  transformOrigin: 'left',
+                                  transform: [{
+                                    scaleX: barFillAnim.interpolate({
+                                      inputRange: [0, 1],
+                                      outputRange: [barToPercent > 0 ? barFromPercent / barToPercent : 1, 1],
+                                    }),
+                                  }],
                                   backgroundColor: colors.primary,
                                 },
                               ]}
                             />
                           </View>
-                          <Text style={[styles.xpBarLabel, { color: colors.secondaryText }]}>
-                            {xpCaption}
-                          </Text>
+                          <XpBarCaption
+                            anim={barCountAnim}
+                            fromXP={barFromXP}
+                            toXP={barToXP}
+                            neededXP={barNeededXP}
+                            nextLevel={displayedNextLevel}
+                            staticText={xpWaitingCaption}
+                            style={[styles.xpBarLabel, { color: colors.secondaryText }]}
+                          />
                         </View>
                         <View style={[
                           styles.levelCircle,

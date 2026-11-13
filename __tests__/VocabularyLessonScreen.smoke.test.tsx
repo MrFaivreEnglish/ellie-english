@@ -31,8 +31,9 @@ jest.mock('../features/vocabulary/useVocabularyGame', () => ({
 }));
 
 jest.mock('../features/vocabulary/useTypingGame', () => ({
+  ...jest.requireActual('../features/vocabulary/useTypingGame'),
   useTypingGame: () => ({
-    typedAnswer: '',
+    typedAnswerStore: jest.requireActual('../features/vocabulary/useTypingGame').createTypedAnswerStore(),
     setTypedAnswer: jest.fn(),
     typingIndex: 0,
     typingFeedback: null,

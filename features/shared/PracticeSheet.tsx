@@ -14,6 +14,8 @@ import type { ThemeColors } from '../settings/ThemeContext';
 import { getWebLessonScale, scaleValue } from './responsiveLayout';
 import { withColorAlpha } from './uiPrimitives';
 import PracticeCollapseButton from './PracticeCollapseButton';
+import Text from './ThemedText';
+import MaterialIcons from './ThemedMaterialIcon';
 
 // Matches the reference mock's own transition: opacity fades faster than the slide settles.
 // Kept short so the whole thing reads as quick — the sheet's own opacity additionally
@@ -48,7 +50,24 @@ export type PracticeSheetProps = {
   // The lesson content this sheet rises to cover — rendered as the receding base layer.
   baseLayer: React.ReactNode;
   children: React.ReactNode;
+  // A mode the student can switch on for this visit (Game Mode, Timer Mode), shown as a
+  // labelled button in the header's free right-hand side: the same place in every lesson
+  // type, and inside height the header already has. Not drawn on desktop web, where the
+  // header is only a thin strip.
+  headerAction?: PracticeSheetHeaderAction | null;
 };
+
+export type PracticeSheetHeaderAction = {
+  label: string;
+  icon: React.ComponentProps<typeof MaterialIcons>['name'];
+  active: boolean;
+  onPress: () => void;
+  accessibilityLabel: string;
+};
+
+// Kept clear of the drag zone, like the collapse button on the other side: a plain
+// pressable can lose the gesture race against the sheet's drag-to-dismiss.
+const HEADER_ACTION_RESERVED_WIDTH = 160;
 
 const PracticeSheet: React.FC<PracticeSheetProps> = ({
   open,
@@ -59,7 +78,9 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
   colors,
   baseLayer,
   children,
+  headerAction = null,
 }) => {
+  const shownHeaderAction = isDesktopWeb ? null : headerAction;
   const palette = {
     scrim: withColorAlpha(isDarkMode ? '#000000' : '#2B2620', isDarkMode ? 0.56 : SCRIM_MAX_OPACITY),
     background: colors.background,
@@ -250,7 +271,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
               />
             </View>
             <GestureDetector gesture={dragGesture}>
-              <View style={styles.dragTouchZone} />
+              <View style={[styles.dragTouchZone, shownHeaderAction && { right: HEADER_ACTION_RESERVED_WIDTH }]} />
             </GestureDetector>
           </View>
           <View style={styles.content}>
@@ -273,6 +294,46 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
               onPress={onClose}
             />
           </View>
+          {shownHeaderAction && (
+            <View
+              style={[
+                styles.collapseButtonSlot,
+                { top: collapseButtonTop, right: scaleValue(12, webLessonScale) },
+              ]}
+            >
+              <Pressable
+                onPress={shownHeaderAction.onPress}
+                hitSlop={{ top: 6, bottom: 8, left: 8, right: 8 }}
+                accessibilityRole="button"
+                accessibilityLabel={shownHeaderAction.accessibilityLabel}
+                accessibilityState={{ selected: shownHeaderAction.active }}
+                style={({ pressed }) => [
+                  styles.headerAction,
+                  {
+                    height: collapseButtonSize,
+                    backgroundColor: shownHeaderAction.active ? colors.primary : colors.card,
+                    borderColor: shownHeaderAction.active ? colors.primary : colors.border,
+                    opacity: pressed ? 0.75 : 1,
+                  },
+                ]}
+              >
+                <MaterialIcons
+                  name={shownHeaderAction.icon}
+                  size={17}
+                  color={shownHeaderAction.active ? colors.buttonText : colors.text}
+                />
+                <Text
+                  numberOfLines={1}
+                  style={[
+                    styles.headerActionText,
+                    { color: shownHeaderAction.active ? colors.buttonText : colors.text },
+                  ]}
+                >
+                  {shownHeaderAction.label}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
       </Animated.View>
     </View>
@@ -369,6 +430,18 @@ const styles = StyleSheet.create({
     right: 0,
   },
   dragHandle: {},
+  headerAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 13,
+    borderRadius: 999,
+    borderWidth: 1.5,
+  },
+  headerActionText: {
+    fontSize: 14,
+    fontWeight: '800',
+  },
   collapseButtonSlot: {
     position: 'absolute',
     zIndex: 5,

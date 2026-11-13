@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   getXP,
   awardTypingXPBatch,
@@ -29,6 +29,44 @@ type TypingGameOptions = {
 
 // A second near-miss on the same word shows the answer and moves on, combo or not.
 const CLOSE_TRIES_BEFORE_REVEAL = 2;
+
+// The typed text lives outside React state on purpose: as state in this hook, every
+// keystroke re-rendered the whole typing screen, and the lesson screen that owns the hook
+// with it. Only the input and the few pieces that depend on the text subscribe to it.
+export type TypedAnswerStore = {
+  get: () => string;
+  set: (value: string) => void;
+  subscribe: (listener: () => void) => () => void;
+};
+
+export const createTypedAnswerStore = (initial = ''): TypedAnswerStore => {
+  let value = initial;
+  const listeners = new Set<() => void>();
+
+  return {
+    get: () => value,
+    set: (next) => {
+      if (next === value) return;
+      value = next;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+};
+
+export const useTypedAnswer = (store: TypedAnswerStore) =>
+  useSyncExternalStore(store.subscribe, store.get, store.get);
+
+// Re-renders only when the answer goes from empty to typed, or back.
+export const useHasTypedAnswer = (store: TypedAnswerStore) => {
+  const hasText = () => store.get().trim().length > 0;
+  return useSyncExternalStore(store.subscribe, hasText, hasText);
+};
 
 const wordKey = (word: Word) => `${word.english.trim().toLowerCase()}|${word.french.trim().toLowerCase()}`;
 
@@ -185,7 +223,8 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
   const recordMistakeForReview = useCallback((word: Word) => {
     void recordReviewMistake(word, word.sourceLesson?.title ?? lessonTitle);
   }, [lessonTitle]);
-  const [typedAnswer, setTypedAnswer] = useState('');
+  const typedAnswerStore = useRef(createTypedAnswerStore()).current;
+  const setTypedAnswer = typedAnswerStore.set;
   const [typingIndex, setTypingIndex] = useState(0);
   const [gameWords, setGameWords] = useState<Word[]>(() => shuffleArray(words));
   const [isReviewMode, setIsReviewMode] = useState(false);
@@ -377,6 +416,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
   }, [moveNext]);
 
   const handleSubmit = useCallback(async () => {
+    const typedAnswer = typedAnswerStore.get();
     if (!typedAnswer.trim() || !currentWord || !currentWordKey) return;
     if (answerLockedRef.current) return;
 
@@ -549,7 +589,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
     recordMistakeForReview,
     streak,
     isTypingStrictMode,
-    typedAnswer,
+    typedAnswerStore,
   ]);
 
   useEffect(() => {
@@ -657,7 +697,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
   }, [level, previousLevel]);
 
   return {
-    typedAnswer,
+    typedAnswerStore,
     setTypedAnswer,
     typingIndex,
     typingFeedback,

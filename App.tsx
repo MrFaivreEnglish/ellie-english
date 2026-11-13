@@ -581,7 +581,13 @@ function AppInner() {
     return () => task.cancel();
   }, []);
 
+  // Warms the lesson thumbnails. Bundled ones load instantly on demand anyway, so this is a
+  // nicety: it waits until the first screen has settled instead of starting ~70 loads at
+  // launch, in competition with the splash and Home.
   React.useEffect(() => {
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+
     const preloadThumbnails = async () => {
       try {
         const Assets = require('./assets/index') as typeof import('./assets/index');
@@ -606,7 +612,17 @@ function AppInner() {
       }
     };
 
-    preloadThumbnails();
+    const task = InteractionManager.runAfterInteractions(() => {
+      timer = setTimeout(() => {
+        if (!cancelled) void preloadThumbnails();
+      }, 3000);
+    });
+
+    return () => {
+      cancelled = true;
+      task.cancel();
+      if (timer) clearTimeout(timer);
+    };
   }, []);
 
 

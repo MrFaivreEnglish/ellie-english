@@ -2,8 +2,9 @@ import { act, fireEvent, render } from '@testing-library/react-native';
 import * as Speech from 'expo-speech';
 
 jest.mock('../features/vocabulary/useTypingGame', () => ({
+  ...jest.requireActual('../features/vocabulary/useTypingGame'),
   useTypingGame: () => ({
-    typedAnswer: '',
+    typedAnswerStore: jest.requireActual('../features/vocabulary/useTypingGame').createTypedAnswerStore(),
     setTypedAnswer: jest.fn(),
     typingIndex: 0,
     typingFeedback: null,

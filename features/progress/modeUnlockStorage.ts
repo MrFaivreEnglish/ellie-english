@@ -127,6 +127,12 @@ export const mergeModeUnlockCloudItems = async (items: CloudProgressItem[]) => {
   });
 };
 
+// After the stored unlocks were replaced from outside this module (a progress snapshot put
+// back at sign-out), so the next read comes from storage rather than a stale copy.
+export const forgetModeUnlockCache = () => {
+  unlocksCache = null;
+};
+
 export const clearModeUnlocks = async () => {
   await persistUnlocks((unlocks) => {
     unlocks.clear();

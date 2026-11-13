@@ -78,16 +78,18 @@ export default function SplashScreen() {
       try {
         await Font.loadAsync({});
 
+        // About a second in all. It used to hold for 2.25 s on every launch, which was the
+        // main reason the app felt slow to get going; Home is ready long before this ends.
         Animated.sequence([
           Animated.timing(fadeAnim, {
             toValue: 1,
-            duration: 800,
+            duration: 400,
             useNativeDriver: Platform.OS !== 'web',
           }),
-          Animated.delay(1200),
+          Animated.delay(500),
           Animated.timing(fadeAnim, {
             toValue: 0,
-            duration: 250,
+            duration: 150,
             useNativeDriver: Platform.OS !== 'web',
           }),
         ]).start(() => {

@@ -16,6 +16,8 @@ interface GrammarQuizCompletionProps {
   startedGameMode: boolean;
   lives: number;
   gameModeJustUnlocked: boolean;
+  // Unlocked at any time, today or before: Game Mode stays on offer for this lesson.
+  gameModeAvailable?: boolean;
   backLabel: string;
   onReplay: () => void;
   onBack: () => void;
@@ -34,6 +36,7 @@ const GrammarQuizCompletion: React.FC<GrammarQuizCompletionProps> = ({
   startedGameMode,
   lives,
   gameModeJustUnlocked,
+  gameModeAvailable = false,
   backLabel,
   onReplay,
   onBack,
@@ -70,7 +73,7 @@ const GrammarQuizCompletion: React.FC<GrammarQuizCompletionProps> = ({
 
   const primaryLabel = startedGameMode
     ? 'Retry Game Mode'
-    : gameModeJustUnlocked
+    : gameModeJustUnlocked || gameModeAvailable
       ? 'Try Game Mode!'
       : 'Play Again';
 

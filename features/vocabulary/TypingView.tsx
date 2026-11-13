@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { forwardRef, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -16,7 +16,7 @@ import { useEnglishSpeech } from '../shared/useEnglishSpeech';
 import useReducedMotion from '../shared/useReducedMotion';
 import { useAudioPlayer } from 'expo-audio';
 
-import { useTypingGame } from './useTypingGame';
+import { useHasTypedAnswer, useTypedAnswer, useTypingGame, type TypedAnswerStore } from './useTypingGame';
 import type { Word } from '../../types/VocabularyTypes';
 import { SOUND_EFFECT_OPTIONS, SUCCESS_SOUND, replayPooledSoundEffect } from '../shared/soundEffects';
 import { clampNumber, getMatchWriteCardScale, getWebLessonScale, isDesktopWebWidth, scaleValue } from '../shared/responsiveLayout';
@@ -108,7 +108,7 @@ interface TypingViewProps {
     setTypedAnswer: (value: string) => void;
     strictMode: boolean;
     streak: number;
-    typedAnswer: string;
+    typedAnswerStore: TypedAnswerStore;
     typingFeedback?: 'correct' | 'close' | 'wrong' | null;
     typingIndex: number;
     firstTryCount?: number;
@@ -123,6 +123,36 @@ const ACCURACY_EMOJI = '\uD83C\uDFAF';
 const COMBO_EMOJI = '\uD83D\uDD25';
 const XP_EMOJI = '\u2728';
 const STAR_EMOJI = '\u2B50';
+
+// Only these subscribe to the typed text, so a keystroke redraws the input, its
+// placeholder and the Check button \u2014 not the 2,000-line screen around them.
+type AnswerTextInputProps = Omit<React.ComponentProps<typeof TextInput>, 'value' | 'onChangeText'> & {
+  store: TypedAnswerStore;
+  // Feedback colours win; otherwise the border shows whether something has been typed.
+  feedbackBorderColor: string | null;
+  typedBorderColor: string;
+  idleBorderColor: string;
+};
+
+const AnswerTextInput = memo(forwardRef<React.ComponentRef<typeof TextInput>, AnswerTextInputProps>(
+  function AnswerTextInput({ store, feedbackBorderColor, typedBorderColor, idleBorderColor, style, ...rest }, ref) {
+    const value = useTypedAnswer(store);
+    const borderColor = feedbackBorderColor ?? (value.trim() ? typedBorderColor : idleBorderColor);
+
+    return <TextInput ref={ref} value={value} onChangeText={store.set} style={[style, { borderColor }]} {...rest} />;
+  }
+));
+
+const WhenAnswer = memo(function WhenAnswer({
+  store,
+  children,
+}: {
+  store: TypedAnswerStore;
+  children: (hasText: boolean) => React.ReactNode;
+}) {
+  const hasText = useHasTypedAnswer(store);
+  return <>{children(hasText)}</>;
+});
 
 const getTypingWordKey = (word: Word) => `${word.english.trim().toLowerCase()}|${word.french.trim().toLowerCase()}`;
 
@@ -275,10 +305,9 @@ export default function TypingView({
     currentHintCount = 0,
     sessionXp,
     resolvedSessionXp,
-    setTypedAnswer,
     strictMode,
     streak,
-    typedAnswer,
+    typedAnswerStore,
     typingFeedback = null,
     typingIndex,
     firstTryCount = 0,
@@ -551,7 +580,7 @@ export default function TypingView({
   }, []);
 
   const onSubmit = useCallback(() => {
-    if (isAdvancing || !typedAnswer.trim()) {
+    if (isAdvancing || !typedAnswerStore.get().trim()) {
       return;
     }
 
@@ -566,7 +595,7 @@ export default function TypingView({
         isSubmitRefocusPendingRef.current = false;
       }, 800);
     });
-  }, [focusInputSequence, handleSubmit, isAdvancing, isFinished, typedAnswer]);
+  }, [focusInputSequence, handleSubmit, isAdvancing, isFinished, typedAnswerStore]);
 
   const handlePlayAgain = useCallback(() => {
     triggerSelectionHaptic();
@@ -981,10 +1010,9 @@ export default function TypingView({
           <View style={{ position: 'relative' }}>
           <View style={[styles.answerPanel, { marginTop: answerMarginTop }]}>
             <Pressable style={styles.inputWrap} onPress={handleInputAreaPress}>
-              <TextInput
+              <AnswerTextInput
                 ref={inputRef}
-                value={typedAnswer}
-                onChangeText={setTypedAnswer}
+                store={typedAnswerStore}
                 onSubmitEditing={onSubmit}
                 submitBehavior="submit"
                 autoCapitalize="none"
@@ -992,6 +1020,15 @@ export default function TypingView({
                 showSoftInputOnFocus
                 returnKeyType="send"
                 onFocus={handleInputFocus}
+                feedbackBorderColor={typingFeedback === 'correct'
+                  ? theme.success
+                  : typingFeedback === 'close'
+                    ? theme.warning
+                    : typingFeedback === 'wrong'
+                      ? theme.error
+                      : null}
+                typedBorderColor={theme.primary}
+                idleBorderColor={theme.border}
                 style={[
                   styles.input,
                   keyboardMode && styles.inputTight,
@@ -999,40 +1036,33 @@ export default function TypingView({
                   {
                     color: theme.text,
                     backgroundColor: theme.card,
-                    borderColor: typingFeedback === 'correct'
-                      ? theme.success
-                      : typingFeedback === 'close'
-                        ? theme.warning
-                        : typingFeedback === 'wrong'
-                          ? theme.error
-                          : typedAnswer.trim()
-                            ? theme.primary
-                            : theme.border,
                     paddingVertical: inputVerticalPadding,
                     fontSize: inputFontSize,
                   },
                   Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null,
                 ]}
               />
-              {!typedAnswer && (
-                <View
-                  style={[
-                    styles.inputPlaceholderOverlay,
-                    !strictMode && styles.inputPlaceholderOverlayWithHint,
-                    { pointerEvents: 'none' },
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
+              <WhenAnswer store={typedAnswerStore}>
+                {(hasText) => !hasText && (
+                  <View
                     style={[
-                      styles.inputPlaceholderText,
-                      { color: theme.subText, fontSize: keyboardMode ? 16 : inputFontSize },
+                      styles.inputPlaceholderOverlay,
+                      !strictMode && styles.inputPlaceholderOverlayWithHint,
+                      { pointerEvents: 'none' },
                     ]}
                   >
-                    {answerPlaceholder}
-                  </Text>
-                </View>
-              )}
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.inputPlaceholderText,
+                        { color: theme.subText, fontSize: keyboardMode ? 16 : inputFontSize },
+                      ]}
+                    >
+                      {answerPlaceholder}
+                    </Text>
+                  </View>
+                )}
+              </WhenAnswer>
               {!strictMode && (
               <TouchableOpacity
                 onPress={requestHint}
@@ -1079,35 +1109,35 @@ export default function TypingView({
                 <MaterialIcons name="chevron-left" size={20} color={theme.text} />
               </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={onSubmit}
-                disabled={isAdvancing || !typedAnswer.trim()}
-                style={[
-                  styles.button,
-                  styles.primaryCheckButton,
-                  keyboardMode && styles.primaryCheckButtonTight,
-                  checkButtonMobileStyle,
-                  {
-                    flex: 1,
-                    marginTop: 0,
-
-
-
-
-                    backgroundColor: typingFeedback === 'correct'
-                      ? theme.success
-                      : typingFeedback === 'close'
-                        ? theme.warning
-                        : typingFeedback === 'wrong'
-                          ? theme.error
-                          : theme.primary,
-                    opacity: isAdvancing || !typedAnswer.trim() ? 0.55 : 1,
-                  },
-                ]}
-              >
-                <MaterialIcons name="check" size={17} color={theme.buttonText} />
-                <Text style={[styles.buttonText, { color: theme.buttonText }]}>Check</Text>
-              </TouchableOpacity>
+              <WhenAnswer store={typedAnswerStore}>
+                {(hasText) => (
+                  <TouchableOpacity
+                    onPress={onSubmit}
+                    disabled={isAdvancing || !hasText}
+                    style={[
+                      styles.button,
+                      styles.primaryCheckButton,
+                      keyboardMode && styles.primaryCheckButtonTight,
+                      checkButtonMobileStyle,
+                      {
+                        flex: 1,
+                        marginTop: 0,
+                        backgroundColor: typingFeedback === 'correct'
+                          ? theme.success
+                          : typingFeedback === 'close'
+                            ? theme.warning
+                            : typingFeedback === 'wrong'
+                              ? theme.error
+                              : theme.primary,
+                        opacity: isAdvancing || !hasText ? 0.55 : 1,
+                      },
+                    ]}
+                  >
+                    <MaterialIcons name="check" size={17} color={theme.buttonText} />
+                    <Text style={[styles.buttonText, { color: theme.buttonText }]}>Check</Text>
+                  </TouchableOpacity>
+                )}
+              </WhenAnswer>
 
               <TouchableOpacity
                 onPress={handleNextWordPress}
@@ -1450,10 +1480,9 @@ export default function TypingView({
             ]}
           >
             <View style={styles.inputWrap}>
-              <TextInput
+              <AnswerTextInput
                 ref={inputRef}
-                value={typedAnswer}
-                onChangeText={setTypedAnswer}
+                store={typedAnswerStore}
                 onSubmitEditing={onSubmit}
                 submitBehavior="submit"
                 autoCapitalize="none"
@@ -1461,6 +1490,15 @@ export default function TypingView({
                 showSoftInputOnFocus
                 returnKeyType="send"
                 onFocus={handleInputFocus}
+                feedbackBorderColor={typingFeedback === 'correct'
+                  ? theme.success
+                  : typingFeedback === 'close'
+                    ? theme.warning
+                    : typingFeedback === 'wrong'
+                      ? theme.error
+                      : null}
+                typedBorderColor={theme.primary}
+                idleBorderColor={theme.border}
                 style={[
                   styles.input,
                   !strictMode && styles.inputWithHint,
@@ -1469,40 +1507,33 @@ export default function TypingView({
                     // Matches the surrounding card (theme.card), same as the mobile input —
                     // theme.inputBackground (colors.surfaceAlt) painted a mismatched tint here.
                     backgroundColor: theme.card,
-                    borderColor: typingFeedback === 'correct'
-                      ? theme.success
-                      : typingFeedback === 'close'
-                        ? theme.warning
-                        : typingFeedback === 'wrong'
-                          ? theme.error
-                          : typedAnswer.trim()
-                            ? theme.primary
-                            : theme.border,
                     paddingVertical: inputVerticalPadding,
                     fontSize: inputFontSize,
                   },
                   Platform.OS === 'web' ? ({ outlineStyle: 'none' } as any) : null,
                 ]}
               />
-              {!typedAnswer && (
-                <View
-                  style={[
-                    styles.inputPlaceholderOverlay,
-                    !strictMode && styles.inputPlaceholderOverlayWithHint,
-                    { pointerEvents: 'none' },
-                  ]}
-                >
-                  <Text
-                    numberOfLines={1}
+              <WhenAnswer store={typedAnswerStore}>
+                {(hasText) => !hasText && (
+                  <View
                     style={[
-                      styles.inputPlaceholderText,
-                      { color: theme.subText, fontSize: inputFontSize },
+                      styles.inputPlaceholderOverlay,
+                      !strictMode && styles.inputPlaceholderOverlayWithHint,
+                      { pointerEvents: 'none' },
                     ]}
                   >
-                    {answerPlaceholder}
-                  </Text>
-                </View>
-              )}
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.inputPlaceholderText,
+                        { color: theme.subText, fontSize: inputFontSize },
+                      ]}
+                    >
+                      {answerPlaceholder}
+                    </Text>
+                  </View>
+                )}
+              </WhenAnswer>
               {!strictMode && (
               <TouchableOpacity
                 onPress={requestHint}
@@ -1551,39 +1582,39 @@ export default function TypingView({
                 <MaterialIcons name="chevron-left" size={scaleValue(20, typingWebScale)} color={theme.text} />
               </TouchableOpacity>
 
-              <TouchableOpacity
-                onPress={onSubmit}
-                disabled={isAdvancing || !typedAnswer.trim()}
-                style={[
-                  styles.button,
-                  styles.primaryCheckButton,
-                  {
-                    minHeight: scaleValue(47, typingWebScale),
-                    paddingVertical: scaleValue(11, typingWebScale),
-                    paddingHorizontal: scaleValue(27, typingWebScale),
-                  },
-                  {
-                    flex: 0,
-                    minWidth: scaleValue(170, typingWebScale),
-                    marginTop: 0,
-
-
-
-
-                    backgroundColor: typingFeedback === 'correct'
-                      ? theme.success
-                      : typingFeedback === 'close'
-                        ? theme.warning
-                        : typingFeedback === 'wrong'
-                          ? theme.error
-                          : theme.primary,
-                    opacity: isAdvancing || !typedAnswer.trim() ? 0.55 : 1,
-                  },
-                ]}
-              >
-                <MaterialIcons name="check" size={scaleValue(17, typingWebScale)} color={theme.buttonText} />
-                <Text style={[styles.buttonText, { fontSize: scaleValue(15, typingWebScale) }, { color: theme.buttonText }]}>Check</Text>
-              </TouchableOpacity>
+              <WhenAnswer store={typedAnswerStore}>
+                {(hasText) => (
+                  <TouchableOpacity
+                    onPress={onSubmit}
+                    disabled={isAdvancing || !hasText}
+                    style={[
+                      styles.button,
+                      styles.primaryCheckButton,
+                      {
+                        minHeight: scaleValue(47, typingWebScale),
+                        paddingVertical: scaleValue(11, typingWebScale),
+                        paddingHorizontal: scaleValue(27, typingWebScale),
+                      },
+                      {
+                        flex: 0,
+                        minWidth: scaleValue(170, typingWebScale),
+                        marginTop: 0,
+                        backgroundColor: typingFeedback === 'correct'
+                          ? theme.success
+                          : typingFeedback === 'close'
+                            ? theme.warning
+                            : typingFeedback === 'wrong'
+                              ? theme.error
+                              : theme.primary,
+                        opacity: isAdvancing || !hasText ? 0.55 : 1,
+                      },
+                    ]}
+                  >
+                    <MaterialIcons name="check" size={scaleValue(17, typingWebScale)} color={theme.buttonText} />
+                    <Text style={[styles.buttonText, { fontSize: scaleValue(15, typingWebScale) }, { color: theme.buttonText }]}>Check</Text>
+                  </TouchableOpacity>
+                )}
+              </WhenAnswer>
 
               <TouchableOpacity
                 onPress={handleNextWordPress}
