@@ -68,11 +68,7 @@ type MaterialIconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
 const ACCOUNT_TOUR_SEEN_KEY = '@ellie_account_signed_in_tour_seen';
 
-
-
 export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onAvatarSectionLayout }: AccountPanelProps) {
-
-
 
   const desktopScale = useDesktopTypographyScale();
   const {
@@ -166,7 +162,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
     [isMaster, levelStats.level]
   );
   const profileProgressNextLabel = `${levelStats.remainingXP} XP to Level ${levelStats.level + 1}`;
-  // Masters get the rarer milestone on its own line — it's the thing actually worth
+  // Masters get the rarer milestone on its own line, it's the thing actually worth
   // working toward once the next level is only ever 280 XP away.
   const profileProgressTierHint = isMaster && nextMasterTierLevel
     ? `${getMasterTierLabel(nextMasterTierLevel)} at Level ${nextMasterTierLevel}`
@@ -174,8 +170,8 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
   const streakDayLabel = streak.currentStreak === 1 ? 'day' : 'days';
   const profileProgressStats = useMemo(() => [
     {
-      // XP and streak both used to be an amber flame, so the two leftmost stats read as
-      // the same thing twice. XP is the bolt; the flame belongs to the streak.
+      // XP is the bolt; the flame belongs to the streak. One shared icon would make the two
+      // leftmost stats read as the same thing twice.
       key: 'xp',
       icon: 'bolt' as MaterialIconName,
       value: `${localXP}`,
@@ -445,7 +441,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
     if (!isMaster) return null;
 
     return (
-      // The level number is already in the pill above and the progress line below — saying
+      // The level number is already in the pill above and the progress line below, saying
       // it a third time here left a wide banner carrying no information of its own. This
       // row is the rank: title, tier, stars.
       <View style={[styles.masterProfileBadge, { backgroundColor: masterSurfaceColor, borderColor: colors.warning }]}>

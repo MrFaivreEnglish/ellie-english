@@ -11,12 +11,6 @@ export function setImmersiveLock(active: boolean) {
   immersiveLock = active;
 }
 
-
-
-
-
-
-
 export async function enterImmersive(
   navigationBarColor = 'transparent',
   navigationBarButtonStyle: 'dark' | 'light' = 'light'
@@ -46,13 +40,6 @@ export async function enterImmersive(
   }
 }
 
-
-
-
-
-
-
-
 export async function exitImmersiveOpaque(
   backgroundColor = '#000000',
   buttonStyle: 'dark' | 'light' = 'light',
@@ -80,10 +67,6 @@ export async function exitImmersiveOpaque(
   }
 }
 
-
-
-
-
 export async function applyAppChrome(
   backgroundColor = '#000000',
   buttonStyle: 'dark' | 'light' = 'light',
@@ -109,12 +92,6 @@ export async function applyAppChrome(
   }
 }
 
-
-
-
-
-
-
 export async function applyImmersiveMode(
   navigationBarColor = 'transparent',
   navigationBarButtonStyle: 'dark' | 'light' = 'light'
@@ -138,10 +115,6 @@ export async function applyImmersiveMode(
     } catch {}
   }
 }
-
-
-
-
 
 export function bindImmersiveOnForeground(
   appBackgroundColor = '#000000',

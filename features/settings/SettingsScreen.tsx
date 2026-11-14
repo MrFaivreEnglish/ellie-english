@@ -68,15 +68,11 @@ export default function SettingsScreen() {
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
   const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'scroll', windowHeight);
 
-
-
-
-
   const desktopScale = getDesktopTypographyScale(windowWidth, windowHeight, 'scroll');
   // Tablet keeps the mobile structural layout (isDesktopWeb stays false)
-  // but still gets a real desktopScale > 1 — numeric-only scale call sites
-  // gate on this instead of isDesktopWeb alone, which used to leave tablet
-  // at the flat phone size even though its own scale was already correct.
+  // but still gets a real desktopScale > 1, numeric-only scale call sites
+  // gate on this instead of isDesktopWeb alone, which would leave tablet
+  // at the flat phone size even though its own scale is already correct.
   const isScaledLayout = isDesktopWeb || desktopScale > 1;
   const isHeaderTitleCompact = windowWidth < NARROW_TRAY_WIDTH;
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
@@ -88,7 +84,7 @@ export default function SettingsScreen() {
 
   // Shown at every web width: the pill and its icons already scale with desktopScale, and a
   // desktop visitor is just as likely to want the iPhone guide or the Android download.
-  // Native is the only place with no install to offer — it is the installed app.
+  // Native is the only place with no install to offer, it is the installed app.
   const showInstallBadge = Platform.OS === 'web';
   const appCopy = getMenuCopy();
   const copy = appCopy.settings;

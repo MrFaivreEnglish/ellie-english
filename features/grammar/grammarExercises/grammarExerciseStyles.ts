@@ -2,33 +2,14 @@ import { StyleSheet } from 'react-native';
 import { freshFontFamily } from '../../shared/freshDirection';
 import { getWebLessonScale, isCompactViewport, isDesktopWebWidth } from '../../shared/responsiveLayout';
 
-
-
-
 export const BLANK_SLOT_WIDTH = 92;
-
-
-
-
-
-
 
 export const ANSWER_TRAY_COMPACT_PADDING_H = 14;
 export const BUILD_AREA_HEIGHT_MOBILE = 126;
 export const BUILD_AREA_HEIGHT_DESKTOP = 124;
 
-
-
-
-
-
-
-
 export const WORD_BANK_HEIGHT_MOBILE = 116;
 export const WORD_BANK_HEIGHT_DESKTOP = 100;
-
-
-
 
 export const WORD_BANK_OUTER_MAX_WIDTH = 640;
 
@@ -38,14 +19,6 @@ export const wordBankStyles = StyleSheet.create({
     padding: 0,
     position: 'relative',
   },
-
-
-
-
-
-
-
-
 
   buildArea: {
     width: '100%',
@@ -90,16 +63,12 @@ export const wordBankStyles = StyleSheet.create({
     fontSize: 14,
   },
 
-
-
   answerTrayCompact: {
     paddingHorizontal: ANSWER_TRAY_COMPACT_PADDING_H,
   },
   answerTrayIncorrect: {
     borderTopColor: 'transparent',
   },
-
-
 
   wordBankOuterWrap: {
     alignSelf: 'center',
@@ -126,14 +95,6 @@ export const wordBankStyles = StyleSheet.create({
     width: '100%',
   },
 
-
-
-
-
-
-
-
-
   selectedWordsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -153,10 +114,6 @@ export const wordBankStyles = StyleSheet.create({
     borderWidth: 2,
     borderStyle: 'dashed',
   },
-
-
-
-
 
   blankSlotDesktopWeb: {
     borderRadius: 0,
@@ -180,9 +137,6 @@ export const wordBankStyles = StyleSheet.create({
     borderWidth: 1,
     padding: 10,
     marginBottom: 0,
-
-
-
 
     justifyContent: 'center',
   },
@@ -226,10 +180,6 @@ export const wordBankStyles = StyleSheet.create({
     fontSize: 15,
   },
 
-
-
-
-
   selectedWordChip: {
     minHeight: 48,
     minWidth: 44,
@@ -248,8 +198,6 @@ export const wordBankStyles = StyleSheet.create({
   },
   selectedWordDragWrap: {
     alignSelf: 'flex-start',
-
-
 
     borderRadius: 14,
   },
@@ -310,10 +258,6 @@ export const wordBankStyles = StyleSheet.create({
     minHeight: 52,
   },
 
-
-
-
-
   checkAnswerButtonDesktopWeb: {},
   disabledCheckAnswerButton: {
     opacity: 0.45,
@@ -335,18 +279,6 @@ export const wordBankStyles = StyleSheet.create({
     borderBottomColor: '#D94E64',
   },
 });
-
-
-
-
-
-
-
-
-
-
-
-
 
 export type ChipMetrics = {
   fontSize: number;
@@ -370,16 +302,6 @@ export const TRANSLATE_CHIP_METRICS: ChipDensityTable = {
   desktop: { fontSize: 20, paddingHorizontal: 14, paddingVertical: 9, minHeight: 46 },
 };
 
-
-
-
-
-
-
-
-
-
-
 export const CHIP_COMPACT_MAX_HEIGHT = 700;
 export const CHIP_COMPACT_MAX_WIDTH = 380;
 
@@ -388,7 +310,7 @@ export const getChipPreset = (
   windowWidth: number,
   windowHeight: number,
   // Lets a caller (e.g. Reorder/Translate's desktop dampening) override the scale instead of
-  // this recomputing its own raw one — otherwise the chips silently ignore whatever correction
+  // this recomputing its own raw one, otherwise the chips silently ignore whatever correction
   // the surrounding container already applied to itself.
   desktopScaleOverride?: number,
 ): ChipMetrics => {
@@ -405,30 +327,14 @@ export const getChipPreset = (
 
   const scale = getWebLessonScale(windowWidth, windowHeight);
 
-
-
   return scaleChipMetrics(table.mobile, scale);
 };
-
-
-
-
-
-
-
-
-
-
-
 
 export type CheckButtonMetrics = {
   height: number;
   fontSize: number;
   iconSize: number;
 };
-
-
-
 
 export const CHECK_COMPACT_MAX_STAGE_HEIGHT = 700;
 export const CHECK_COMPACT_MAX_WIDTH = 390;
@@ -437,7 +343,7 @@ export const getCheckButtonMetrics = (
   windowWidth: number,
   availableStageHeight: number,
   windowHeight = availableStageHeight,
-  // Same override as getChipPreset — Reorder/Translate's desktop dampening otherwise never
+  // Same override as getChipPreset, Reorder/Translate's desktop dampening otherwise never
   // reaches this button, so it scales faster than the chips sitting next to it.
   desktopScaleOverride?: number,
 ): CheckButtonMetrics => {
@@ -447,9 +353,6 @@ export const getCheckButtonMetrics = (
   });
   const isDesktopWeb = isDesktopWebWidth(windowWidth);
 
-
-
-
   const desktopScale = desktopScaleOverride ?? getWebLessonScale(windowWidth, windowHeight);
   return {
     height: Math.round((isCompact ? 46 : 52) * desktopScale),
@@ -458,16 +361,10 @@ export const getCheckButtonMetrics = (
   };
 };
 
-
-
-
-
 const CHIP_CHAR_WIDTH_RATIO = 0.6;
 
 
 const CHIP_WIDTH_SAFETY = 6;
-
-
 
 const CHIP_LONGEST_TAPER_START = 8;
 const CHIP_LONGEST_TAPER_PER_CHAR = 0.02;
@@ -475,8 +372,6 @@ const CHIP_LONGEST_TAPER_PER_CHAR = 0.02;
 
 const CHIP_TOTAL_TAPER_START = 42;
 const CHIP_TOTAL_TAPER_PER_CHAR = 0.006;
-
-
 
 const CHIP_MIN_TAPER_SCALE = 0.85;
 
@@ -499,18 +394,6 @@ const predictChipWidth = (charCount: number, metrics: ChipMetrics) =>
   charCount * metrics.fontSize * CHIP_CHAR_WIDTH_RATIO
   + metrics.paddingHorizontal * 2
   + CHIP_WIDTH_SAFETY;
-
-
-
-
-
-
-
-
-
-
-
-
 
 // Conservative width prediction prevents long word banks from wrapping outside the fixed stage.
 export const getChipMetrics = (

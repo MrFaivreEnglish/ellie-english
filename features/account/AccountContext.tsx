@@ -304,8 +304,6 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
-
-
         setSession(savedSession);
         setSyncStatus('waiting');
         setIsLoading(false);
@@ -400,9 +398,9 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
 
   const preferenceSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Students tap through several avatars and colours in a row, and each tap used to start
-  // its own upload, so an early pick could land online after a later one. Waiting until
-  // they stop sends one upload with the final choice. Nothing is lost if the app closes
+  // Students tap through several avatars and colours in a row. One upload per tap could
+  // land an early pick online after a later one, so this waits until they stop and sends
+  // one upload with the final choice. Nothing is lost if the app closes
   // inside the wait: going to the background runs autoSyncQuietly, which uploads
   // preferences too.
   const syncPreferencesQuietly = useCallback(() => {
@@ -442,8 +440,8 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
 
     try {
       // Each change uploads itself as it happens, so this only sends what failed to upload
-      // (see pendingCloudUploads), plus one full copy a day — or after a failed sync — as a
-      // safety net. It used to re-upload every learnt word and answered question every time.
+      // (see pendingCloudUploads), plus one full copy a day, or after a failed sync, as a
+      // safety net.
       const pending = await getPendingCloudUploads();
       const needsFullUpload = syncStatusRef.current === 'failed' || !(await wasFullCloudUploadToday());
       const preferencesPending =

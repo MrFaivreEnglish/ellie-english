@@ -106,7 +106,7 @@ describe('Fill success card sizing', () => {
     expect(typeof flatStyle(firstOptionRef.current).minHeight).toBe('number');
 
     // The success card measures optionsContainerRef, so that has to be the snug group
-    // wrapping the input and Check — measuring the card is what made the green
+    // wrapping the input and Check, measuring the card is what made the green
     // "Well done!" card cover that empty space too.
     expect(flatStyle(optionsContainerRef.current).minHeight).toBeUndefined();
     expect(optionsContainerRef.current).not.toBe(firstOptionRef.current);

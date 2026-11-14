@@ -6,7 +6,7 @@ const normalizeXP = (xp: number) => {
 export const MASTER_LEVEL_START = 100;
 
 // Master tiers deliberately widen. At a flat 10 levels each, all five stars were collected
-// by level 140 — about seven months for a keen student — and every level after that showed
+// by level 140, about seven months for a keen student, and every level after that showed
 // an identical badge on a bar already pinned full. These milestones stretch the ladder
 // across the several school years a student may actually use Ellie, and past the table
 // tiers keep arriving every MASTER_TIER_TAIL_SIZE levels so it never simply stops.
@@ -41,7 +41,7 @@ const LEVEL_XP_CAP = 280;
 // Below Master the cost flattens at 280 (level 18 onward), which meant a level 250 student
 // paid what a level 18 one did. Each master tier adds this on top, so the ladder keeps
 // steepening exactly where the tier milestones already widen: Master I levels cost 320,
-// Master II 360, and so on. Tier-aligned on purpose — it reinforces the star ladder rather
+// Master II 360, and so on. Tier-aligned on purpose, it reinforces the star ladder rather
 // than running a second, unrelated curve alongside it.
 const MASTER_TIER_XP_STEP = 40;
 
@@ -147,8 +147,8 @@ export const getMasterTierLabel = (level: number) => {
 
 export const getMasterStarCount = (level: number) => Math.min(5, getMasterTier(level));
 
-// Masters used to all read "Level 100+", so a level 187 student wore the same badge as one
-// who had just crossed 100 — the exact point at which the number stops meaning anything.
+// The real level, past 100 too: a flat "Level 100+" would give a level 187 student the
+// same badge as one who has just crossed 100.
 export const getLevelBadgeLabel = (level: number) => `Level ${normalizeXP(level) || 1}`;
 
 export const getLevelDisplayLabel = (level: number) => {

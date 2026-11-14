@@ -66,10 +66,6 @@ const restartApp = () => {
   Updates.reloadAsync().catch(() => {});
 };
 
-
-
-
-
 function AndroidStatusBarBackdrop({ visible, color }: { visible: boolean; color: string }) {
   const insets = useSafeAreaInsets();
 
@@ -266,8 +262,6 @@ function MainTabNavigator() {
       && activeVocabularyRoute?.params?.backTarget === 'Grammar';
   }, [tabState]);
 
-
-
   const isVocabRushFocused = React.useMemo(() => {
     const activeTabRoute = tabState?.routes?.[tabState.index ?? 0];
     if (activeTabRoute?.name !== 'Vocabulary') return false;
@@ -303,7 +297,7 @@ function MainTabNavigator() {
         headerShown: false,
         // Not 'fade': a crossfade keeps the outgoing and incoming screens composited at the
         // same time, and on Android react-native-screens could end up leaving the incoming
-        // one invisible while the outgoing one stayed drawn underneath — a blank content
+        // one invisible while the outgoing one stayed drawn underneath, a blank content
         // area (with the previous tab's content showing through) that only ever reproduced
         // when switching via the tab bar.
         animation: 'none',
@@ -355,9 +349,6 @@ function MainTabNavigator() {
               style={[
                 styles.tabIconPill,
                 isMobileWebTabBar && styles.tabIconPillMobileWeb,
-
-
-
 
                 isWebTabBar && !isMobileWebTabBar && {
                   width: Math.round(44 * desktopChromeScale),

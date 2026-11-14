@@ -1,12 +1,5 @@
 
-
-
-
-
 import { Platform, type ViewStyle } from 'react-native';
-
-
-
 
 export const APP_LIGHT_COLORWAYS = {
   standard: {
@@ -47,9 +40,6 @@ export const APP_LIGHT_COLORWAYS = {
   },
 } as const;
 
-
-
-
 export const FRESH_COLORS = {
 
   pageBackground: APP_LIGHT_COLORWAYS.standard.background,
@@ -73,11 +63,6 @@ export const FRESH_COLORS = {
   primaryBlue: '#0D7DD4',
   primaryBluePressed: '#0055A9',
   primaryBlueShadow: '#005EB3',
-
-
-
-
-
 
   exerciseBlue: '#7692FF',
   exerciseBlueLabel: '#3D64FF',
@@ -123,10 +108,6 @@ export const FRESH_COLORS = {
   progressTodo: APP_LIGHT_COLORWAYS.standard.progressTrack,
 } as const;
 
-
-
-
-
 export const CHAPTER_LEVEL_COLORS = {
   '6e': {
     solid: '#EB9191', shadow: '#C97273', border: '#EBAAA9',
@@ -153,12 +134,6 @@ export const CHAPTER_LEVEL_COLORS = {
     wash: '#E9F6F9', tint: '#DBFCFF', textDark: '#005864',
   },
 } as const;
-
-
-
-
-
-
 
 export const FRESH_COLORS_DARK = {
   pageBackground: '#070F1C',
@@ -210,12 +185,6 @@ export const FRESH_COLORS_DARK = {
   progressTodo: '#16233A',
 } as const;
 
-
-
-
-
-
-
 export const freshFontFamily = {
   regular: '400',
   medium: '500',
@@ -225,8 +194,6 @@ export const freshFontFamily = {
 } as const;
 
 export type FreshFontWeight = keyof typeof freshFontFamily;
-
-
 
 export const freshType = {
   screenTitle: { fontWeight: freshFontFamily.extrabold, fontSize: 29 },
@@ -243,25 +210,12 @@ export const freshType = {
   },
 } as const;
 
-
-
-
-
-
-
-
 export const freshSpacing = {
   gutterPhone: 22,
   gutterDesktop: 36,
   rhythm: [10, 12, 14, 18, 22, 26] as const,
   exerciseMaxWidth: 640,
 };
-
-
-
-
-
-
 
 const rgba = (hex: string, alpha: number) => {
   const h = hex.replace('#', '');
@@ -300,10 +254,6 @@ export const freshSmallPillShadow = (shadowHex: string): ViewStyle =>
 
 export const freshGlowShadow = (glowHex: string = FRESH_COLORS.exerciseBlue): ViewStyle =>
   ({ boxShadow: `0px 6px 14px ${rgba(glowHex, 0.3)}` } as ViewStyle);
-
-
-
-
 
 export const freshPressTransform = (pressed: boolean): ViewStyle =>
   pressed ? { transform: [{ translateX: 1 }, { translateY: 1 }] } : {};

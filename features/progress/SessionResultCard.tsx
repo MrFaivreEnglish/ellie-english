@@ -96,9 +96,6 @@ const TONES = {
   },
 } as const;
 
-
-
-
 const STAT_PALETTE_LIGHT = [
   { background: '#F2F6FE', label: '#7D8AA5', ink: '#1B9E77' },
   { background: '#F2F6FE', label: '#7D8AA5', ink: '#3B4FA0' },
@@ -285,7 +282,7 @@ export default function SessionResultCard({
   );
 }
 
-// Only plain integer values count up — formatted stats (e.g. "5/8", "01:23", "+3") stay static.
+// Only plain integer values count up, formatted stats (e.g. "5/8", "01:23", "+3") stay static.
 const getNumericStatValue = (value: string | number): number | null => {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value === 'string' && /^\d+$/.test(value.trim())) return Number(value);
@@ -306,7 +303,7 @@ export function SessionResultStats({
   const { width, height } = useWindowDimensions();
   const desktopScale = useDesktopTypographyScale();
   const tileAnimations = useRef(Array.from({ length: 6 }, () => new Animated.Value(0))).current;
-  // Separate, JS-driven values just for the count-up listeners — the tile reveal above runs
+  // Separate, JS-driven values just for the count-up listeners, the tile reveal above runs
   // on the native driver, where per-frame listeners don't fire reliably.
   const countAnimations = useRef(Array.from({ length: 6 }, () => new Animated.Value(0))).current;
   const [displayedValues, setDisplayedValues] = useState<Record<number, number>>({});
@@ -335,7 +332,7 @@ export function SessionResultStats({
       countAnimations[index].setValue(0);
       const listenerId = countAnimations[index].addListener(({ value }) => {
         const next = Math.round(value * numericTarget);
-        // Only re-render when the displayed integer actually changes — without this it
+        // Only re-render when the displayed integer actually changes, without this it
         // fired every frame per tile, rebuilding the whole map each time.
         setDisplayedValues((prev) => (prev[index] === next ? prev : { ...prev, [index]: next }));
       });
@@ -376,7 +373,7 @@ export function SessionResultStats({
       removeListeners.forEach((remove) => remove());
     };
     // Deliberately keyed on items.length, not `items`. Callers build this array inline, so
-    // its identity changes on every render of the end screen — including the many renders
+    // its identity changes on every render of the end screen, including the many renders
     // the counters here cause. Depending on it restarted this effect each time, resetting
     // every tile to 0 and replaying the cascade, which is what made the stats blink in and
     // out. The stat values themselves are fixed for the life of an end screen, so the tile

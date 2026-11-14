@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { toast } from 'sonner-native';
 
-
-
 // Keep speech optional so unsupported builds can load without the native module.
 const Speech = (() => {
   try { return require('expo-speech') as typeof import('expo-speech'); } catch { return null; }
@@ -13,9 +11,6 @@ type SpeakOptions = {
   rate?: number;
   pitch?: number;
 };
-
-
-
 
 const scoreVoice = (voice: import('expo-speech').Voice) => {
   const language = voice.language?.toLowerCase() ?? '';
@@ -35,11 +30,6 @@ const scoreVoice = (voice: import('expo-speech').Voice) => {
 
   return score;
 };
-
-
-
-
-
 
 // Once per app session is enough to explain it; the student may not be able to fix it.
 let hasShownMissingVoiceTip = false;

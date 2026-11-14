@@ -1,11 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { syncProgressItemToCloudIfSignedIn, type CloudProgressItem } from '../account/accountStorage';
 
-
-
-
-
-
 export const MODE_UNLOCKS_KEY = '@mode_unlocks_v1';
 const MODE_UNLOCK_CLOUD_PREFIX = 'mode_unlock:';
 
@@ -25,9 +20,6 @@ const normalizeScopeKey = (scopeKey: string) =>
 
 export const buildModeUnlockKey = (mode: UnlockableMode, scopeKey: string) =>
   `${MODE_PREFIX[mode]}:${normalizeScopeKey(scopeKey)}`;
-
-
-
 
 let unlocksCache: Set<string> | null = null;
 // Serialize read-modify-write operations so concurrent unlocks cannot overwrite each other.
@@ -77,8 +69,6 @@ export const isModeUnlocked = async (mode: UnlockableMode, scopeKey: string): Pr
   const unlocks = await readUnlocks();
   return unlocks.has(buildModeUnlockKey(mode, scopeKey));
 };
-
-
 
 export const unlockMode = async (mode: UnlockableMode, scopeKey: string): Promise<boolean> => {
   const unlockKey = buildModeUnlockKey(mode, scopeKey);

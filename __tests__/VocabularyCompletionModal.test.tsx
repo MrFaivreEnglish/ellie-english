@@ -115,7 +115,7 @@ describe('VocabularyCompletionModal', () => {
     );
     await flush();
 
-    // The end card comes first — the level up popup must not pre-empt it.
+    // The end card comes first, the level up popup must not pre-empt it.
     expect(screen.getByText('Great job!')).toBeTruthy();
     expect(screen.queryByText('You reached Level 2')).toBeNull();
 

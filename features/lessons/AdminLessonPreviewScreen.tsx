@@ -26,8 +26,6 @@ export default function AdminLessonPreviewScreen() {
   const { width } = useWindowDimensions();
   const { colors, isDarkMode } = useTheme();
 
-
-
   const isWideLayout = width >= 820;
   const isDesktopWeb = isDesktopWebWidth(width);
   const desktopContentMaxWidth = getDesktopContentMaxWidth(width, 'scroll');

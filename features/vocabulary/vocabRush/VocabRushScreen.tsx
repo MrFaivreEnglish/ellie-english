@@ -27,9 +27,6 @@ export default function VocabRushScreen({ navigation }: any) {
 
   const [words, setWords] = useState<Word[] | null>(null);
 
-
-
-
   useEffect(() => {
     let active = true;
     getKnownVocabularyWords(MAX_VOCAB_RUSH_WORDS).then((known) => {

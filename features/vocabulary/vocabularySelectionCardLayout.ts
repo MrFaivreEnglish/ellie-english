@@ -4,8 +4,6 @@ export const VOCABULARY_SELECTION_CARD_HEIGHTS = {
   tile: 194,
 } as const;
 
-
-
 export const getVocabularySelectionCardHeight = (
   cardView: 'list' | 'tile',
   compactTile: boolean,

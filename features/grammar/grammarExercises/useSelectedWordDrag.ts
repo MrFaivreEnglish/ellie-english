@@ -46,10 +46,6 @@ export const useSelectedWordDrag = <T,>(
     });
   }, [setItems]);
 
-
-
-
-
   const removeItem = useCallback((position: number) => {
     setItems((currentItems) => {
       if (position < 0 || position >= currentItems.length) return currentItems;
@@ -96,9 +92,6 @@ export const useSelectedWordDrag = <T,>(
   }, []);
 
   const handleDragMove = useCallback((position: number, gestureState: DragGestureState) => {
-
-
-
 
     if (gestureState.dy > CHIP_DRAG_COMMIT_THRESHOLD_DY) {
       setDropTargetPosition(null);

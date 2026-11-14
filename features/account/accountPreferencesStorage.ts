@@ -217,8 +217,8 @@ export const findAccountPreferenceSnapshot = (items: CloudProgressItem[]) => {
   return item ? normalizeSnapshot(item.value) : null;
 };
 
-// Upload errors are thrown: callers report them ("Tap Retry to save them online"). This
-// used to swallow them, so a failed profile backup still showed as backed up. Not being
+// Upload errors are thrown: callers report them ("Tap Retry to save them online"). Swallowing
+// them would show a failed profile backup as backed up. Not being
 // signed in isn't an error and still returns null.
 export const syncAccountPreferencesToCloudIfSignedIn = async () => {
   const accountId = await getSignedInAccountIdIfSignedIn();

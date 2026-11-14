@@ -7,10 +7,6 @@ import { useTheme } from '../settings/ThemeContext';
 type NativeIconProps = React.ComponentProps<typeof NativeMaterialIcons>;
 type PixelGlyphName = keyof typeof PIXEL_GLYPHS;
 
-
-
-
-
 const PIXEL_GLYPHS = {
   left: ['000000000', '000100000', '001000000', '010000000', '111111110', '010000000', '001000000', '000100000', '000000000'],
   right: ['000000000', '000001000', '000000100', '000000010', '011111111', '000000010', '000000100', '000001000', '000000000'],

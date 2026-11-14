@@ -1,8 +1,5 @@
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 
-
-
-
 export const isLessonTitleFetchConfigured = () => supabaseUrl.length > 0 && supabaseAnonKey.length > 0;
 
 export const fetchLessonTitleFromUrl = async (url: string): Promise<string> => {

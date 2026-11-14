@@ -46,9 +46,6 @@ import { vocabularyLessons as bundledVocabularyLessons } from '../../content/les
 const bundledCustomChapterLinks = require('../../content/lessons/customChapterLinks.json') as any[];
 const OPEN_LEVELS_STORAGE_KEY = '@lessons_open_levels_v1';
 
-
-
-
 const LEVEL_COLORS = [
   '#ee9cb0ff',
   '#D9A6E8',
@@ -57,10 +54,6 @@ const LEVEL_COLORS = [
   '#6FA8FF',
   '#92c490ff',
 ];
-
-
-
-
 
 const getVocabularyLessonImageUrl = (lesson: any) => {
   const rawImage = lesson?.imageUrl ?? lesson?.image;
@@ -107,18 +100,12 @@ export default function LessonsScreen() {
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
   const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'scroll', windowHeight);
 
-
-
-
-
   const desktopScale = getDesktopTypographyScale(windowWidth, windowHeight, 'scroll');
   // Tablet keeps the mobile structural layout (isDesktopWeb stays false)
-  // but still gets a real desktopScale > 1 — numeric-only scale call sites
-  // gate on this instead of isDesktopWeb alone, which used to leave tablet
-  // at the flat phone size even though its own scale was already correct.
+  // but still gets a real desktopScale > 1, numeric-only scale call sites
+  // gate on this instead of isDesktopWeb alone, which would leave tablet
+  // at the flat phone size even though its own scale is already correct.
   const isScaledLayout = isDesktopWeb || desktopScale > 1;
-
-
 
   const isNarrowScreen = windowWidth < NARROW_CARD_WIDTH;
   const isHeaderTitleCompact = windowWidth < NARROW_TRAY_WIDTH;
@@ -134,8 +121,8 @@ export default function LessonsScreen() {
   const [openResourceLevels, setOpenResourceLevels] = useState<Set<string>>(() => new Set());
   const hasLoadedOpenLevelsRef = useRef(false);
 
-  // Every visit used to start with all years closed, so students reopened their own (6e,
-  // 4e…) each time. Remember what they left open instead.
+  // Remembers which years the student left open (6e, 4e…), so they don't have to reopen
+  // their own on every visit.
   useEffect(() => {
     let active = true;
     AsyncStorage.getItem(OPEN_LEVELS_STORAGE_KEY)
@@ -427,10 +414,6 @@ export default function LessonsScreen() {
 
   const hasAnyOpen = viewMode === 'chapters' ? openChapterLevels.size > 0 : openResourceLevels.size > 0;
 
-
-
-
-
   const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
   const [scrollContentHeight, setScrollContentHeight] = useState(0);
   const [isNearScrollEnd, setIsNearScrollEnd] = useState(false);
@@ -638,8 +621,6 @@ export default function LessonsScreen() {
                   const grammarAppLinks = appLinks.filter(
                     (link) => link.target === 'grammar' && link.lesson?.practiceType !== 'vocabulary'
                   );
-
-
 
                   const isLinksOnlyChapter = category.title === 'Irregular Verbs';
 

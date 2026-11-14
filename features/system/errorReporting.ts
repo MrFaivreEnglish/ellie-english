@@ -3,8 +3,8 @@ import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 
-// APKs are handed out by hand, so a crash used to reach the teacher only if a student
-// mentioned it. Reports go to the app_error_reports table (see the migration of the same
+// APKs are handed out by hand, so without this a crash reaches the teacher only if a
+// student mentions it. Reports go to the app_error_reports table (see the migration of the same
 // name). They carry no account, username or device id: just what broke and which build.
 
 export type ErrorReportSource = 'screen' | 'app' | 'fatal';

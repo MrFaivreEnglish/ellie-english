@@ -100,8 +100,8 @@ describe('GrammarQuiz', () => {
     );
 
     // The success-feedback card holds the answer for ~1.4s (see useGrammarFeedback) before
-    // dispatching FINISH_CORRECT_ANSWER, which completes the session — comfortably past
-    // waitFor's default timeout. Completing no longer banks the XP: that happens only when
+    // dispatching FINISH_CORRECT_ANSWER, which completes the session, comfortably past
+    // waitFor's default timeout. Completing does not bank the XP: that happens only when
     // the student presses Claim on the end screen, so nothing is persisted here.
     await waitFor(() => {
       expect(addXP).not.toHaveBeenCalled();

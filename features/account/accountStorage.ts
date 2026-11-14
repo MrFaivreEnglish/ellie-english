@@ -546,8 +546,6 @@ export const loadAccountSession = async (): Promise<AccountSession | null> => {
 
     if (!authSession) return null;
 
-
-
     const metadata = getAuthMetadata(authSession.user);
     const username = normalizeUsername(metadata.username || authSession.user.email?.split('@')[0] || '');
 

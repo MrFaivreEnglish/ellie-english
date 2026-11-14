@@ -1,8 +1,5 @@
 import Constants from 'expo-constants';
 
-
-
-
 export type FeatureToggles = {
 
   showGrammarExerciseCount: boolean;

@@ -14,13 +14,11 @@ import type { ThemeColors } from '../../settings/ThemeContext';
 import { DesktopTypographyProvider } from '../../shared/DesktopTypography';
 import { getDesktopTypographyScale, NARROW_CARD_WIDTH } from '../../shared/responsiveLayout';
 
-
-
 type Props = {
   visible: boolean;
   score: number;
   sessionXp: number;
-  // Claiming is what actually banks the run's XP — nothing is written before it.
+  // Claiming is what actually banks the run's XP, nothing is written before it.
   onClaimXP?: () => Promise<unknown> | void;
   bestCombo: number;
   matchedCount: number;
@@ -196,12 +194,6 @@ export default function VocabRushGameOverCard({
           setFlowFinished(true);
           setShowLevelUp(false);
 
-
-
-
-
-
-
           // Let the nested native modal dismiss before navigation presents another screen.
           setTimeout(onGoToAccount, 220);
         } : undefined}
@@ -220,11 +212,11 @@ const styles = StyleSheet.create({
     bottom: 0,
     zIndex: 24,
     // Unlike the Modal-wrapped completion screens, this overlay isn't inside a native
-    // <Modal> — it shares the normal view tree with the game screen underneath, so it
+    // <Modal>, it shares the normal view tree with the game screen underneath, so it
     // still needs real elevation to draw/stack above that content on Android. But this
     // background is intentionally translucent, and an elevation as extreme as the old
     // 1000 made Android render it as an opaque white plate with a thick grey shadow ring
-    // instead of a see-through scrim — 24 is already well clear of anything else on this
+    // instead of a see-through scrim, 24 is already well clear of anything else on this
     // screen (the game UI tops out at elevation 2), and shadowColor suppresses the ring.
     elevation: 24,
     shadowColor: 'transparent',

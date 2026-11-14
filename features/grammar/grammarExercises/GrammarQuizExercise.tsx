@@ -16,10 +16,6 @@ interface GrammarQuizExerciseProps {
   isGameMode: boolean;
   isDesktopWeb: boolean;
 
-
-
-
-
   isScaledLayout?: boolean;
   webLessonScale: number;
   optionHeight: number;
@@ -113,9 +109,6 @@ const GrammarQuizExercise: React.FC<GrammarQuizExerciseProps> = ({
         isDesktopWeb && styles.optionsContainerDesktopWeb,
         isDesktopWeb && { maxWidth: scaleValue(QUIZ_OPTIONS_MAX_WIDTH, webLessonScale) },
         {
-
-
-
 
           minHeight: options.length * optionHeight + Math.max(0, options.length - 1) * optionGap,
           gap: optionGap,
@@ -232,22 +225,15 @@ export default GrammarQuizExercise;
 
 const styles = StyleSheet.create({
 
-
-
-
   optionsContainer: {
     backgroundColor: 'transparent',
     flexDirection: 'column',
     width: '90%',
   },
 
-
-
   optionsContainerDesktopWeb: {
     alignSelf: 'center',
   },
-
-
 
   optionButton: {
     borderRadius: 16,
@@ -260,8 +246,6 @@ const styles = StyleSheet.create({
     gap: 14,
     boxShadow: '0px 3px 8px rgba(0,0,0,0.05)',
   },
-
-
 
   optionLetterBadge: {
     width: 38,

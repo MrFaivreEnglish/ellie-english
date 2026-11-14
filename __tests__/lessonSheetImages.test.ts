@@ -35,7 +35,7 @@ describe('getLessonSheetImageUris', () => {
   });
 });
 
-// getLessonImage no longer knows any lesson by title, so a lesson without its own image
+// getLessonImage does not know any lesson by title, so a lesson without its own image
 // would show the generic placeholder sheet.
 it('every bundled vocabulary lesson has its own sheet or thumbnail', () => {
   const lessons = [...vocabularyCategories.flatMap((category) => category.lessons), ...bundledCustomLessons];

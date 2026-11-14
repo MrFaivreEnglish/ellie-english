@@ -58,9 +58,6 @@ export const getLessonWords = (lesson: any): Word[] => {
     .filter((word: Word) => word.english && word.french);
 };
 
-
-
-
 export const MAX_VOCAB_RUSH_WORDS = 30;
 
 
@@ -109,11 +106,6 @@ export const getKnownVocabularyWords = async (limit = MAX_VOCAB_RUSH_WORDS): Pro
   if (knownWords.length <= limit) {
     return shuffleArray(knownWords.map((entry) => entry.word));
   }
-
-
-
-
-
 
   const sortedByRecency = [...knownWords].sort((a, b) =>
     b.recencyDate > a.recencyDate ? 1 : b.recencyDate < a.recencyDate ? -1 : 0

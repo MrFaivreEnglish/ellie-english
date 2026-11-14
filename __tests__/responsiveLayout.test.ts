@@ -51,7 +51,7 @@ describe('getViewportScale — desktop web branch (scales up, anchored at the us
 
   it('a web window below getWebLessonScale\'s 900px gate falls through to the phone/tablet curve, not a flat 1', () => {
     // 768-900px web windows aren't "desktop" by this gate, so they're scaled like any other
-    // device narrower than the desktop threshold — same curve a tablet uses, not a special case.
+    // device narrower than the desktop threshold, same curve a tablet uses, not a special case.
     expect(getWebLessonScale(800, 900)).toBe(1.35);
   });
 

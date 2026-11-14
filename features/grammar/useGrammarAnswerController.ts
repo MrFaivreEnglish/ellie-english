@@ -108,7 +108,7 @@ export const useGrammarAnswerController = ({
     const xpGain = isReplay ? Math.round(baseXpGain * REPLAY_XP_FRACTION) : baseXpGain;
 
     // XP is only persisted to the account once the lesson is actually completed
-    // (see GrammarQuiz's completion effect) — not per answer, so quitting mid-lesson
+    // (see GrammarQuiz's completion effect), not per answer, so quitting mid-lesson
     // doesn't bank partial XP. grammarSessionXp still accumulates for the in-session display.
     dispatchSession({
       type: 'SAVE_CORRECT_ANSWER',

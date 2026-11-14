@@ -238,11 +238,9 @@ export default function LevelUpModal({
     onDismiss();
   };
 
-
-
   const levelActionLabel = 'Continue';
 
-  // Enter activates the same primary action the button does — a leftover-focused
+  // Enter activates the same primary action the button does, a leftover-focused
   // exercise input underneath this overlay could otherwise react to the same
   // keypress and exit the screen entirely instead.
   useEffect(() => {
@@ -580,7 +578,7 @@ export default function LevelUpModal({
                           styles.progressFill,
                           {
                             // A true low percentage (e.g. 6%) reads as an empty/broken bar right
-                            // after a celebratory level-up — floor it so there's always a
+                            // after a celebratory level-up, floor it so there's always a
                             // visible sliver of progress to build from.
                             // Scaled from the left rather than an animated width, so this can
                             // run on the native driver.

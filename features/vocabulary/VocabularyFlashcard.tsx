@@ -100,17 +100,9 @@ export default function VocabularyFlashcard({
   const webScale = getWebLessonScale(windowWidth, responsiveHeight);
   const controlScale = webScale;
 
-
-
-
-
-
   const isScaledLayout = isDesktopWeb || webScale > 1;
-  // Heavier than the 2 / 1.6 it used to be: the border is what gives the card its presence,
-  // since it carries no shadow.
+  // A heavy border: it is what gives the card its presence, since it carries no shadow.
   const flashcardBorderWidth = isScaledLayout ? scaleValue(2, webScale) : 1.8;
-
-
 
   const isCompact = !isDesktopWeb && isCompactViewport(windowWidth, responsiveHeight, {
     widthThreshold: 380,
@@ -126,7 +118,7 @@ export default function VocabularyFlashcard({
       ? scaleValue(isLarge ? 372 : 348, webScale)
       // A fixed height left a tall phone (and native, with no browser chrome) with a big
       // dead gap under the card. Keep the old size as the floor and let it grow into
-      // whatever room there actually is — cardHeight below still clamps to what fits, and
+      // whatever room there actually is, cardHeight below still clamps to what fits, and
       // Cards has no keyboard that could later cover it.
       : Math.round(clampNumber(
           responsiveHeight * 0.46,
@@ -134,18 +126,12 @@ export default function VocabularyFlashcard({
           460
         ));
 
-
-
-
   const desktopCardTextScale = Math.min(webScale * 1.25, 2.3);
   const baseCardTextSize = isCompact
     ? 34
     : isDesktopWeb
       ? scaleValue(isLarge ? 54 : 48, desktopCardTextScale)
       : scaleValue(isLarge ? 46 : 42, webScale);
-
-
-
 
   const navControlScale = isScaledLayout ? Math.min(controlScale * 1.2, 2.2) : controlScale;
   const navButtonSize = scaleValue(isCompact ? 48 : 52, navControlScale);
@@ -229,10 +215,10 @@ export default function VocabularyFlashcard({
 
   const matchTileBorderNeutral = isDarkMode ? '#3A3E48' : colors.border;
   // White in dark mode, same as the French side and the same rule the lesson cards use
-  // (mixedLessonBorder) — a neutral border disappears against a dark surface.
+  // (mixedLessonBorder), a neutral border disappears against a dark surface.
   const englishSideBorder = isDarkMode ? '#FFFFFF' : matchTileBorderNeutral;
   const frenchSideBackground = isDarkMode ? (colors.buttonBackground ?? gameAccentColor) : gameAccentColor;
-  // Was gameAccentColor — the same colour as this side's own background, so the border was
+  // Was gameAccentColor, the same colour as this side's own background, so the border was
   // effectively invisible. White is how the rest of the app edges a coloured surface (the
   // grammar category cards, the mix-stack cards, the lesson tiles), and it echoes the white
   // inner highlight already on this side.
@@ -258,9 +244,6 @@ export default function VocabularyFlashcard({
 
   const frontAppearance = getSideAppearance(frontIsEnglish);
   const backAppearance = getSideAppearance(!frontIsEnglish);
-
-
-
 
   const translateX = useSharedValue(0);
   const cardChangeOffset = useSharedValue(0);
@@ -317,9 +300,6 @@ export default function VocabularyFlashcard({
     };
   });
 
-
-
-
   const flip = useSharedValue(0);
 
   const frontStyle = useAnimatedStyle(() => ({
@@ -359,9 +339,6 @@ export default function VocabularyFlashcard({
   React.useEffect(() => {
     flip.value = withTiming(isFlipped ? 180 : 0, { duration: 220 });
   }, [isFlipped, reverseDirection]);
-
-
-
 
   const tapGesture = Gesture.Tap()
     .maxDistance(8)
@@ -416,9 +393,6 @@ export default function VocabularyFlashcard({
     speakEnglish(currentWord?.english);
   }, [currentWord?.english, speakEnglish]);
 
-
-
-
   if (!currentWord) return null;
 
   const englishSideLabel = sideLabels?.english ?? 'English';
@@ -427,7 +401,7 @@ export default function VocabularyFlashcard({
   const directionLabel = reverseDirection
     ? `${frenchSideLabel} → ${englishSideLabel}`
     : `${englishSideLabel} → ${frenchSideLabel}`;
-  // Mobile's tool button has less room than the desktop rail — abbreviate to initials
+  // Mobile's tool button has less room than the desktop rail, abbreviate to initials
   // instead of shrinking the font to fit, which was making the label hard to read.
   const abbreviate = (label: string) => label.slice(0, 2).toUpperCase();
   const directionLabelMobile = reverseDirection
@@ -1369,9 +1343,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 7,
   },
-
-
-
 
   toolButtonMobile: {
     flex: 1,

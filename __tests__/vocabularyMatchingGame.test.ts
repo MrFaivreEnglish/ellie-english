@@ -98,8 +98,8 @@ describe('matching game', () => {
       });
 
       // The running metric already showed every pair at its real price, so there is nothing
-      // left over to present as a bonus. This used to report the whole session total as
-      // bonus, so the "Perfect bonus" row showed no matter how many mistakes were made.
+      // left over to present as a bonus. Reporting the whole session total as bonus
+      // would show the "Perfect bonus" row no matter how many mistakes were made.
       expect(result.current.wasMatchingPerfectRun).toBe(false);
       expect(result.current.matchingBonusXp).toBe(0);
     });
@@ -156,7 +156,7 @@ describe('matching game', () => {
       expect(playsAfterCompletion).toBeGreaterThan(0);
 
       // A new words array identity rebuilds advanceToNextSet, re-running the advance effect.
-      // Its cleanup used to clear the "already sounded" flag, so this replayed the sound.
+      // Its cleanup must not clear the "already sounded" flag, or this replays the sound.
       rerender({ list: [...words] });
       rerender({ list: [...words] });
       await act(async () => { await Promise.resolve(); });

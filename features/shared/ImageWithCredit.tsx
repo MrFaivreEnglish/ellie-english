@@ -56,8 +56,6 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
   const { colors } = useTheme();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
-
-
   const creditScale = getWebLessonScale(windowWidth, windowHeight);
   const isLocalBundledAsset = typeof source === 'number';
   const [loading, setLoading] = useState(!isLocalBundledAsset && (!!source || !!uri));
@@ -68,9 +66,6 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
   const reducedMotion = useReducedMotion();
   const safeImageScale = Number.isFinite(imageScale) ? Math.max(1, imageScale) : 1;
-
-
-
 
   const imgSource = useMemo(() => {
     if (source) return source as any;
@@ -88,15 +83,9 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
     return `uri:${sourceUri || uri || ''}`;
   }, [source, uri]);
 
-
-
-
   useEffect(() => {
     const hasImageSource = !!source || !!uri;
     const isLocal = typeof source === 'number';
-
-
-
 
     setNaturalSize(null);
 
@@ -112,9 +101,6 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
     // Keyed by the image itself: callers often pass a fresh `{ uri }` object on every render, and
     // resetting the measured size then would drop the credit badge to the edge of the box.
   }, [imageIdentity]); // eslint-disable-line react-hooks/exhaustive-deps
-
-
-
 
   useEffect(() => {
     // Ignore a late natural-size callback after the source changes or unmounts.
@@ -133,8 +119,8 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
           applyNaturalSize({ width: asset.width, height: asset.height });
         }
       } else {
-        // Remote sheets report their size in handleLoad. Image.getSize used to fetch each
-        // one a second time just to measure it, and failed outright when offline.
+        // Remote sheets report their size in handleLoad. Image.getSize would fetch each
+        // one a second time just to measure it, and fails outright when offline.
         const s = source as any;
         if (!s?.uri && s?.width && s?.height) {
           applyNaturalSize({ width: s.width, height: s.height });
@@ -148,16 +134,10 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [source, uri]);
 
-
-
-
   const onLayout = (e: LayoutChangeEvent) => {
     const { width, height } = e.nativeEvent.layout;
     setContainerSize({ width, height });
   };
-
-
-
 
   const fittedBox = useMemo(() => {
     const { width: cw, height: ch } = containerSize;
@@ -185,9 +165,6 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
     (containerSize.height - fittedBox.height * safeImageScale) / 2
   );
 
-
-
-
   // The image is keyed by its source, so a load event always belongs to the current one.
   const handleLoad = (event: ImageLoadEventData) => {
     setLoading(false);
@@ -204,9 +181,6 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
     setLoading(false);
     setHasImageError(true);
   };
-
-
-
 
   const content = (
     <View

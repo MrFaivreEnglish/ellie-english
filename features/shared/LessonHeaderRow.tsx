@@ -10,9 +10,6 @@ import { getWebLessonScale, scaleValue } from './responsiveLayout';
 
 const HEADER_HIT_SLOP = { top: 5, bottom: 5, left: 5, right: 5 };
 
-
-
-
 const IDLE_TITLE_FONT_SIZE = 17;
 const IDLE_TITLE_FONT_SIZE_DESKTOP = 20;
 // Native (APK) runs full-screen with no browser chrome above the header, so the lesson title
@@ -25,9 +22,6 @@ export type LessonHeaderRowProps = {
   colors: ThemeColors;
   onBack: () => void;
   backLabel: string;
-
-
-
 
   title: string;
   activeModeLabel: string | null;
@@ -46,14 +40,7 @@ const LessonHeaderRow: React.FC<LessonHeaderRowProps> = ({
 }) => {
   const { width, height } = useWindowDimensions();
 
-
-
   const desktopScale = getWebLessonScale(width, height);
-
-
-
-
-
 
   const isScaledLayout = isDesktopWeb || desktopScale > 1;
   const [chromeFontsLoaded] = useFonts({ LibreFranklin_700Bold, LibreFranklin_800ExtraBold });
@@ -136,11 +123,6 @@ const styles = StyleSheet.create({
     flexShrink: 0,
     gap: 14,
   },
-
-
-
-
-
 
   headerDesktop: {
     minHeight: 56,

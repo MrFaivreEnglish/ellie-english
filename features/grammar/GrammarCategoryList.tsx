@@ -374,9 +374,9 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
   const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'scroll', windowHeight);
   const desktopScale = useDesktopTypographyScale();
   // Tablet keeps the mobile structural layout (isDesktopWeb stays false)
-  // but still gets a real desktopScale > 1 — numeric-only scale call sites
-  // gate on this instead of isDesktopWeb alone, which used to leave tablet
-  // at the flat phone size even though its own scale was already correct.
+  // but still gets a real desktopScale > 1, numeric-only scale call sites
+  // gate on this instead of isDesktopWeb alone, which would leave tablet
+  // at the flat phone size even though its own scale is already correct.
   const isScaledLayout = isDesktopWeb || desktopScale > 1;
   // Growing 1:1 with desktopScale makes the "Select lessons" button dominate the header on
   // wide screens, so its whole box (and the text inside it) scales at a gentler rate instead.
@@ -706,10 +706,6 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
                 borderRadius: uiRadii.control,
               },
 
-
-
-
-
               desktopScale > 1 && { borderRadius: Math.round(uiRadii.control * desktopScale) },
               searchFocusAnim.animatedStyle,
             ]}
@@ -732,9 +728,6 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
                   paddingVertical: 14,
                   fontSize: 16,
                 },
-
-
-
 
                 desktopScale > 1 && {
                   minHeight: Math.round(46 * desktopScale),
@@ -1090,9 +1083,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
 
-
-
-
   headerTitleCompact: {
     fontSize: 26,
   },
@@ -1184,7 +1174,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     bottom: 0,
     // Keep elevation (it's what puts the tray above the tab bar on Android), but this
-    // wrapper is explicitly transparent — the shadow it casts is a rectangular grey halo
+    // wrapper is explicitly transparent, the shadow it casts is a rectangular grey halo
     // around the rounded tray inside it, drawn from this view's own outline.
     elevation: 20,
     shadowColor: 'transparent',
@@ -1260,8 +1250,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '800',
   },
-
-
 
   selectedMixPreviewRow: {
     alignItems: 'center',

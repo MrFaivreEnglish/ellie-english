@@ -64,4 +64,3 @@ export const mergeCustomChapters = (
 
   return categories;
 };
-

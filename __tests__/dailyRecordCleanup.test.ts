@@ -50,7 +50,7 @@ describe('pruneOldDailyProgressRecords', () => {
 
     await pruneOldDailyProgressRecords();
 
-    // DAILY_GRANTED_XP (the old daily cap) goes whatever its day: it is no longer read.
+    // DAILY_GRANTED_XP (the retired daily cap) goes whatever its day: nothing reads it.
     expect(Object.keys(store).sort()).toEqual([
       '@grammar_progress:lesson',
       '@grammar_progress_today:2026-03-10',

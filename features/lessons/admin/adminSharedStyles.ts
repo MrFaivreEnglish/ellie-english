@@ -1,8 +1,5 @@
 import { StyleSheet } from 'react-native';
 
-
-
-
 export const adminSharedStyles = StyleSheet.create({
   statusCard: {
     marginHorizontal: 16,

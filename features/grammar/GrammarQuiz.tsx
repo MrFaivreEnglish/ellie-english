@@ -34,6 +34,7 @@ import { awardActivityXPBatch, getXP, previewActivityXPBatch } from '../progress
 import { PERFECT_RUN_XP_MULTIPLIER } from '../progress/xpRewards';
 import { saveLastLesson } from '../progress/lastLessonStorage';
 import { isModeUnlocked, unlockMode } from '../progress/modeUnlockStorage';
+import ModeToggleChip, { MODE_TOGGLE_HEIGHT } from '../shared/ModeToggleChip';
 import PracticeSheet from '../shared/PracticeSheet';
 import useReducedMotion from '../shared/useReducedMotion';
 import { triggerSelectionHaptic } from '../shared/haptics';
@@ -363,7 +364,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   );
 
   // Once a lesson has been finished, Game Mode stays on offer on its end screen for good
-  // ("Try Game Mode!"), like Timer Mode in vocabulary — not only at the moment of unlocking.
+  // ("Try Game Mode!"), like Timer Mode in vocabulary, not only at the moment of unlocking.
   const [gameModeAvailable, setGameModeAvailable] = useState(false);
   useEffect(() => {
     let active = true;
@@ -389,7 +390,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     unlockMode('grammarGame', gameModeUnlockKey)
       .then((isNewUnlock) => {
         // Always honor a genuine new-unlock signal, even from a run a later effect
-        // invocation superseded (e.g. StrictMode's double-invoke) — otherwise the run that
+        // invocation superseded (e.g. StrictMode's double-invoke), otherwise the run that
         // actually saw isNewUnlock===true gets skipped by `active`, while the surviving run
         // sees isNewUnlock===false because the first run's storage write already landed.
         if (isNewUnlock && !wasPlayingGameMode) dispatchSession({ type: 'MARK_GAME_MODE_UNLOCKED' });
@@ -412,7 +413,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     : grammarSessionXp;
 
   // Which questions already paid full recently (and so pay the replay share) isn't knowable
-  // from the session alone — resolve it (read-only) before the completion screen promises a
+  // from the session alone, resolve it (read-only) before the completion screen promises a
   // figure. Falls back to the earned amount until the preview lands. The perfect-run bonus
   // goes on the whole session, exactly as claiming will bank it.
   const [resolvedGrammarSessionXp, setResolvedGrammarSessionXp] = useState<number | null>(null);
@@ -433,7 +434,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   const displayedGrammarSessionXp = resolvedGrammarSessionXp ?? earnedGrammarSessionXp;
   const grammarBonusXp = Math.max(0, displayedGrammarSessionXp - grammarSessionXp);
 
-  // XP is persisted to the account once, here, when the lesson is actually completed —
+  // XP is persisted to the account once, here, when the lesson is actually completed:
   // handleAnswer only accumulates grammarSessionXp locally so quitting mid-lesson doesn't
   // bank partial XP.
   const sessionXpAwardedRef = useRef(false);
@@ -441,7 +442,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     if (!isComplete) sessionXpAwardedRef.current = false;
   }, [isComplete]);
 
-  // Banked only when the student claims it on the end screen — leaving without
+  // Banked only when the student claims it on the end screen, leaving without
   // claiming forfeits the session's XP.
   const claimGrammarSessionXp = useCallback(async () => {
     if (sessionXpAwardedRef.current || pendingXp.length === 0) return 0;
@@ -646,7 +647,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
     </View>
   ) : null;
   // Desktop shows this in place of the "Correct N/Total" badge (same slot, same row) so
-  // toggling game mode doesn't grow the header by an extra row — only mobile still gets a
+  // toggling game mode doesn't grow the header by an extra row, only mobile still gets a
   // dedicated lives row (see statusBlock below).
   const livesNode = (
     <View style={[styles.livesContainer, { minHeight: desktopLivesPillMinHeight }]}>
@@ -707,7 +708,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   );
   const handleGoToAccount = useCallback((destination?: 'leaderboard') => {
     dispatchSession({ type: 'CLOSE_COMPLETION' });
-    // Close the practice sheet too — same reason as the vocabulary screen: returning from
+    // Close the practice sheet too, same reason as the vocabulary screen: returning from
     // Account with it still open shows the lesson scaled and dimmed behind the sheet, and
     // back then collapses the sheet instead of leaving the lesson.
     setPracticeSheetOpen(false);
@@ -748,13 +749,17 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
   // Game Mode for this visit, offered inside a lesson where it has been unlocked. The
   // Settings switch forces Game Mode everywhere and is independent of this, so the button
   // is hidden while that switch is on.
-  const canToggleGameMode = gameModeAvailable && !isGrammarGameMode && !isComplete;
+  const canToggleGameMode = gameModeAvailable && !isGrammarGameMode;
+  // The bar's Game button. Pressed with no exercise open, it opens the current one straight
+  // into Game Mode; pressed during one, it restarts that exercise in or out of Game Mode.
+  const gameModeOn = practiceSheetOpen && isGameMode;
   const toggleGameMode = () => {
-    if (isGameMode) {
+    if (gameModeOn) {
       triggerSelectionHaptic();
       switchExerciseMode(exerciseMode);
       return;
     }
+    if (!practiceSheetOpen) openPracticeMode(exerciseMode);
     startChallenge();
   };
   const activePracticeLabel = practiceSheetOpen
@@ -796,15 +801,6 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
           isDarkMode={isDarkMode}
           isDesktopWeb={isDesktopWebLayout}
           colors={colors}
-          headerAction={canToggleGameMode
-            ? {
-                label: 'Game Mode',
-                icon: 'sports-esports',
-                active: isGameMode,
-                onPress: toggleGameMode,
-                accessibilityLabel: isGameMode ? 'Leave Game Mode' : 'Start Game Mode',
-              }
-            : null}
           baseLayer={
             <>
             <LessonHeaderRow
@@ -992,15 +988,14 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
               maxWidth: desktopContentMaxWidth,
               width: '100%',
               paddingHorizontal: scaleValue(22, webLessonScale),
-              // Fill's answer card (and any other mode whose content is shorter than the
-              // available stage) used to stack at the top, leaving all the slack as a single
-              // dead zone below it. Centering the whole prompt+answer group distributes that
-              // slack evenly instead — a no-op for modes that already fill the space.
+              // Centres the prompt and answer group, so a mode whose content is shorter than
+              // the stage (Fill's answer card) has its slack above and below it and not as
+              // one dead zone underneath. A no-op for modes that already fill the space.
               justifyContent: 'center',
             },
             // Fill's desktop card sits on its own intrinsic height (no minHeight), so
             // centering left equal dead space above and below it. Pin the group to the
-            // bottom instead — the card ends up close to the mode row, and the (larger)
+            // bottom instead, the card ends up close to the mode row, and the (larger)
             // slack collects above the prompt where it reads as intentional breathing room.
             isDesktopWebLayout && exerciseMode === 'fill' && {
               justifyContent: 'flex-end',
@@ -1117,30 +1112,20 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                     <Text style={[styles.progressText, isDesktopWebLayout && styles.progressTextDesktop, { fontSize: desktopProgressTextFontSize, color: grammarGame.progressLabelText }]}>
                       {isDesktopWebLayout ? 'Question ' : ''}{currentQuestionIndex + 1}/{selectedQuestions.length}
                     </Text>
-                    {/* Phones get the labelled button in the sheet header; desktop web has no
-                        header to hold it, so it keeps this compact one. */}
-                    {canToggleGameMode && isDesktopWebLayout && (
-                      <TouchableOpacity
-                        onPress={toggleGameMode}
-                        activeOpacity={0.7}
-                        hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }}
-                        accessibilityRole="button"
-                        accessibilityLabel={isGameMode ? 'Leave Game Mode' : 'Start Game Mode'}
-                        accessibilityState={{ selected: isGameMode }}
-                        style={[
-                          styles.gameModeToggle,
-                          {
-                            backgroundColor: isGameMode ? colors.primary : 'transparent',
-                            borderColor: isGameMode ? colors.primary : grammarGame.progressLabelText,
-                          },
-                        ]}
-                      >
-                        <MaterialIcons
-                          name="sports-esports"
-                          size={15}
-                          color={isGameMode ? colors.buttonText : grammarGame.progressLabelText}
-                        />
-                      </TouchableOpacity>
+                    {canToggleGameMode && (
+                      <ModeToggleChip
+                        isDarkMode={isDarkMode}
+                        // On phones it rises into the empty right side of the sheet header
+                        // above, so the progress row keeps its height.
+                        style={isDesktopWebLayout ? undefined : { marginTop: -(MODE_TOGGLE_HEIGHT - 15) }}
+                        toggle={{
+                          label: 'Game Mode',
+                          icon: 'sports-esports',
+                          active: gameModeOn,
+                          onPress: toggleGameMode,
+                          accessibilityLabel: gameModeOn ? 'Leave Game Mode' : 'Start Game Mode',
+                        }}
+                      />
                     )}
                   </View>
                   {!isDesktopWebLayout && isGameMode && !isComplete && (
@@ -1320,7 +1305,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                             : [
                                 styles.questionMobile,
                                 (() => {
-                                  // Fill's prompt is a single sentence with no line clamp — a long one
+                                  // Fill's prompt is a single sentence with no line clamp, a long one
                                   // wraps to two lines and reads oversized next to the compact answer
                                   // card below it, so dial the size back a touch when that happens.
                                   const isFillPromptLong = exerciseMode === 'fill' && currentPrompt.length > 30;
@@ -1355,7 +1340,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                       // prompt, instead of centering in the full answer area and leaving a big gap.
                       (isDesktopWebLayout || isTabletLayout) && exerciseMode === 'fill' && styles.answerAreaFillDesktopCompact,
                       // Mobile Fill also stays attached to the prompt instead of centering in the
-                      // full answer area — centering was leaving a large unused gap on tall phones.
+                      // full answer area, centering was leaving a large unused gap on tall phones.
                       !isDesktopWebLayout && exerciseMode === 'fill' && styles.answerAreaFillMobileKeyboardTop,
                     ]}
                   >
@@ -1620,9 +1605,8 @@ const styles = StyleSheet.create({
     gap: 9,
     minHeight: 13,
   },
-  // The collapse button is contained by the sheet header now, so this row no longer has to
-  // reserve height or a left inset to dodge it — the dots get the full width and the row
-  // collapses to its natural size.
+  // The collapse button sits in the sheet header, so on mobile this row needs no reserved
+  // height or left inset: the dots get the full width.
   progressContainerWithCollapseMobile: {},
   progressContainerWithCollapseDesktop: {
     minHeight: 46,
@@ -1776,17 +1760,6 @@ const styles = StyleSheet.create({
   feedbackCard: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 10, borderWidth: 1.5, borderColor: 'rgba(223,255,238,0.5)', elevation: 7 },
   feedbackText: { color: '#fff', fontWeight: freshFontFamily.extrabold, textAlign: 'center' },
   gameModeButton: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
-  // Sits in the progress row. The negative margin keeps the row exactly as tall as its
-  // "3/10" label: the header's height is budgeted and must not grow.
-  gameModeToggle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: -6,
-  },
   gameModeButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
   gameOverImage: {
     marginBottom: 16,

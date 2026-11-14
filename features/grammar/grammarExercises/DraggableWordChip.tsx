@@ -11,12 +11,6 @@ import { triggerSelectionHaptic } from '../../shared/haptics';
 
 export type DragGestureState = { dx: number; dy: number };
 
-
-
-
-
-
-
 export const CHIP_DRAG_COMMIT_THRESHOLD_DY = 64;
 
 interface DraggableWordChipProps {
@@ -29,9 +23,6 @@ interface DraggableWordChipProps {
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }
-
-
-
 
 const DraggableWordChip: React.FC<DraggableWordChipProps> = ({
   position,
@@ -84,10 +75,6 @@ const DraggableWordChip: React.FC<DraggableWordChipProps> = ({
 
   const animatedStyle = useAnimatedStyle(() => {
 
-
-
-
-
     const dragOpacity = 1 - Math.min(1, Math.abs(translateY.value) / CHIP_DRAG_COMMIT_THRESHOLD_DY) * 0.65;
 
     return {
@@ -101,7 +88,7 @@ const DraggableWordChip: React.FC<DraggableWordChipProps> = ({
       elevation: isActive.value ? 14 : 0,
       boxShadow: isActive.value ? '0px 6px 10px rgba(0,0,0,0.28)' : 'none',
       // Android draws the elevation shadow against this view's own corners, not the rounded
-      // chip inside it — without a matching radius here, lifting the chip showed a square
+      // chip inside it, without a matching radius here, lifting the chip showed a square
       // shadow poking out from behind its rounded edges. Matches wordChip's own radius.
       borderRadius: 11,
     };

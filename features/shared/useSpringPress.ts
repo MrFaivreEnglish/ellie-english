@@ -1,7 +1,5 @@
 import { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
-
-
 const PRESS_SPRING = { damping: 22, stiffness: 260 };
 
 export function useSpringPress(scaleTo: number = 0.97) {

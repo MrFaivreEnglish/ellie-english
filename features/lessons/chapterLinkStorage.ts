@@ -4,9 +4,6 @@ import { getActivePackCode, getLiveContentSnapshot } from './liveContentStorage'
 
 const CUSTOM_CHAPTER_LINK_OVERRIDES_KEY = 'CUSTOM_CHAPTER_LINK_OVERRIDES_V1';
 
-
-
-
 const REMOTE_CHAPTER_LINK_CACHE_KEY = 'REMOTE_CHAPTER_LINK_CACHE_V1';
 const DELETED_CHAPTER_LINK_OVERRIDE_IDS_KEY = 'DELETED_CHAPTER_LINK_OVERRIDE_IDS_V1';
 
@@ -22,9 +19,6 @@ export type ChapterLinkOverride = {
   lessonTitle: string;
   displayTitle: string;
   url: string;
-
-
-
 
   appLink?: ChapterAppLinkTarget;
   createdAt: string;
@@ -169,11 +163,6 @@ const readRemoteCache = async (): Promise<ChapterLinkOverride[]> => {
     return [];
   }
 };
-
-
-
-
-
 
 export const getCustomChapterLinkOverrides = async (
   options: { forceRefresh?: boolean } = {}

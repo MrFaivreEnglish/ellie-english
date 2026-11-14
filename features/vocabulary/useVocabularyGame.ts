@@ -28,7 +28,7 @@ const buildMatchingPracticeActivityKey = (
 
 // Deliberately keyed on the category alone. Including the time meant every personal best
 // was a brand new key, so shaving a millisecond off paid the full bonus again, over and
-// over — this way beating your record is worth the full bonus once a day.
+// over, this way beating your record is worth the full bonus once a day.
 const buildMatchingTimerBestActivityKey = (categoryKey: string) =>
   `vocabulary:matching-timer-best:${categoryKey}`;
 
@@ -168,13 +168,13 @@ export const useVocabularyGame = (
   const completionLockedRef = useRef(false);
   // Which set index already got its completion sound. A plain "locked" flag could not do
   // this: the advance effect has to re-arm its timer whenever its deps change, and the
-  // cleanup that allowed for that also cleared the flag — so a dep change while a set sat
+  // cleanup that allowed for that also cleared the flag, so a dep change while a set sat
   // completed replayed the sound.
   const setCompleteSoundedSetRef = useRef<number | null>(null);
   const recordedMatchingActivityKeysRef = useRef<Set<string>>(new Set());
   const mistakenMatchingActivityKeysRef = useRef<Set<string>>(new Set());
   // Per-pair XP earned during play is only persisted once the whole session is confirmed
-  // complete (see commitPendingMatchingXp) — not per match, so quitting early doesn't bank it.
+  // complete (see commitPendingMatchingXp), not per match, so quitting early doesn't bank it.
   const pendingMatchXpRef = useRef<{ activityKey: string; amount: number }[]>([]);
   // What the "XP" metric above the board has shown so far. Kept as a ref as well as state
   // so the end-of-session figure can be compared with it to surface the perfect bonus.
@@ -220,7 +220,7 @@ export const useVocabularyGame = (
 
   const playSetCompleteSound = useCallback(() => {
     // Module-scoped rather than a ref, deliberately. A stack can hold more than one lesson
-    // screen at a time, and each mounted copy of this hook owns its own players — so a
+    // screen at a time, and each mounted copy of this hook owns its own players, so a
     // per-instance guard would still let two of them chime together. Finishing a set is
     // seconds apart from the next one, so nothing legitimate is ever suppressed here.
     const now = Date.now();
@@ -232,7 +232,7 @@ export const useVocabularyGame = (
     }
     // One voice, restarted from a stop. The pool exists for sounds that retrigger faster
     // than a clip lasts (a run of correct answers), which a set completing never does, and
-    // restartSoundEffect is the variant that cannot start the clip twice — see its comment.
+    // restartSoundEffect is the variant that cannot start the clip twice, see its comment.
     restartSoundEffect(setCompletePlayerRef.current);
   }, []);
 
@@ -283,8 +283,8 @@ export const useVocabularyGame = (
   // would also double-count this bonus (once in the stored total the end screen reads, once
   // again in the session total it adds on top).
   //
-  // The figure shown is priced the same way claiming will price it — the replay share if
-  // this pair already paid out recently — so the metric above the board agrees with the
+  // The figure shown is priced the same way claiming will price it, the replay share if
+  // this pair already paid out recently, so the metric above the board agrees with the
   // completion screen. The one thing still unknown mid-session is the perfect-run
   // multiplier, which can only go up and is surfaced separately as matchingBonusXp.
   const awardMatchingXP = useCallback((activityKey: string, amount: number) => {
@@ -320,7 +320,7 @@ export const useVocabularyGame = (
   // bonus if no mistakes were made anywhere this session.
   // Running totals during play are optimistic: each match adds its full value, because
   // whether a pair is discounted (already practised today) or boosted (perfect run) isn't
-  // known until the session ends. This resolves the real figure — with `persist` false it
+  // known until the session ends. This resolves the real figure, with `persist` false it
   // only reads, so the end screen can show the true number before anything is banked.
   const resolvePendingMatchingXp = useCallback(async (persist: boolean) => {
     const pending = pendingMatchXpRef.current;
@@ -328,7 +328,7 @@ export const useVocabularyGame = (
 
     const isPerfectRun = mistakenMatchingActivityKeysRef.current.size === 0;
     setWasMatchingPerfectRun(isPerfectRun);
-    // What the running metric showed during play — the difference is the perfect-run
+    // What the running metric showed during play, the difference is the perfect-run
     // bonus, which is the one part that can't be known until the session ends.
     const displayedDuringPlay = displayedMatchingXpRef.current;
 
@@ -338,7 +338,7 @@ export const useVocabularyGame = (
       : await previewActivityXPBatch(pending, { perfect: isPerfectRun });
 
     // Set absolutely rather than by delta, so previewing and then committing can't apply the
-    // same correction twice — both land on the same figure.
+    // same correction twice, both land on the same figure.
     displayedMatchingXpRef.current = totalAwarded;
     setMatchingSessionXp(totalAwarded);
     setMatchingBonusXp(Math.max(0, totalAwarded - displayedDuringPlay));
@@ -414,7 +414,7 @@ export const useVocabularyGame = (
     pendingMatchXpRef.current = [];
     displayedMatchingXpRef.current = 0;
     // Replaying in the same sitting means pairs just claimed are now discounted, and the
-    // day's cap has moved — re-read both so the next run prices itself correctly.
+    // day's cap has moved, re-read both so the next run prices itself correctly.
     refreshDailyXpSnapshot();
     setWasMatchingPerfectRun(false);
     setMatchingBonusXp(0);
@@ -614,16 +614,15 @@ export const useVocabularyGame = (
       if (recordedMatchingActivityKeysRef.current.has(activityKey)) return;
 
       // Routed through awardMatchingXP rather than tracked here: it is what keeps
-      // displayedMatchingXpRef in step with the metric above the board. Adding to the
-      // metric without it left that ref at zero all session, so the end screen read the
-      // whole total as perfect-run bonus and showed the badge after any number of
-      // mistakes. It also prices the pair the way claiming will (replay discount, daily
-      // taper), which this path used to skip.
+      // displayedMatchingXpRef in step with the metric above the board. With that ref left
+      // at zero, the end screen would read the whole total as perfect-run bonus and show
+      // the badge after any number of mistakes. It also prices the pair the way claiming
+      // will (replay share).
       const hadMistake = mistakenMatchingActivityKeysRef.current.has(activityKey);
       awardMatchingXP(activityKey, getMatchingPairXP(timerMode, hadMistake));
 
       // Practice counts toward the streak as soon as it happens, independently of the
-      // end-screen XP claim — the student did the work either way.
+      // end-screen XP claim, the student did the work either way.
       void recordPracticeToday();
     });
   }, [awardMatchingXP, gameState.matchedPairs, key, matchingCardsById, timerMode]);

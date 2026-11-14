@@ -9,37 +9,16 @@ import { useDesktopTypographyScale } from './DesktopTypography';
 
 interface BackButtonProps {
 
-
-
   label?: string;
-
-
 
   onPress?: () => void;
 
-
-
   style?: ViewStyle;
-
-
 
   textStyle?: TextStyle;
 
-
-
-
-
-
   hideLabel?: boolean;
 }
-
-
-
-
-
-
-
-
 
 const BackButton: React.FC<BackButtonProps> = ({
   label,

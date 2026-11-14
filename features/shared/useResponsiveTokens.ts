@@ -20,22 +20,6 @@ const scaleTypeStyle = (key: ResponsiveTypeKey, scale: number): ScaledTypeStyle 
   };
 };
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export const useResponsiveTokens = (scale: number) => {
   const ambientScale = useDesktopTypographyScale();
 

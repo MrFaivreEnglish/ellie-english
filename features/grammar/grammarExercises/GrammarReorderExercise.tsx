@@ -28,10 +28,6 @@ interface GrammarReorderExerciseProps {
   compact?: boolean;
   layoutHeight?: number;
 
-
-
-
-
   availableHeight?: number;
   userAnswer: string;
   incorrectAnswer: string;
@@ -62,18 +58,11 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
 }) => {
   const { width, height } = useWindowDimensions();
 
-
-
   const isDesktopWeb = isDesktopWebWidth(width, undefined, height);
   const rawWebLessonScale = getWebLessonScale(width, height);
   // Chips/check button read visually oversized at the shared desktop scale (shared with
   // Translate, which has the same word-bank shape).
   const webLessonScale = rawWebLessonScale > 1 ? rawWebLessonScale * CHIP_DESKTOP_SCALE_ADJUSTMENT : rawWebLessonScale;
-
-
-
-
-
 
   const isScaledLayout = isDesktopWeb || webLessonScale > 1;
   const availableStageHeight = availableHeight ?? layoutHeight ?? height;
@@ -164,14 +153,9 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
   const blankSlotCount = Math.max(0, totalSlots - selectedWordIds.length);
   const hasSelectedWords = selectedWordIds.length > 0;
 
-
-
-
   const [wordBankRowWidth, setWordBankRowWidth] = useState(0);
   const handleWordBankRowLayout = useCallback((event: LayoutChangeEvent) => {
     const nextWidth = event.nativeEvent.layout.width;
-
-
 
     setWordBankRowWidth(current => (Math.abs(current - nextWidth) > 1 ? nextWidth : current));
   }, []);
@@ -180,11 +164,6 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
   const contentGap = isCompact ? 8 : scaleValue(12, webLessonScale);
   const wordBankGap = isCompact ? 6 : scaleValue(10, webLessonScale);
   const selectedWordsGap = isCompact ? 6 : scaleValue(10, webLessonScale);
-
-
-
-
-
 
   const chipPreset = getChipPreset(REORDER_CHIP_METRICS, width, height, webLessonScale);
   const chipWords = useMemo(() => shuffledWordOptions.map(option => option.word), [shuffledWordOptions]);
@@ -267,9 +246,6 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
                   wordBankStyles.buildAreaEmptyTitle,
                   isDesktopWeb && wordBankStyles.buildAreaEmptyTitleDesktopWeb,
 
-
-
-
                   isScaledLayout && { fontSize: scaleValue(14, webLessonScale) },
                   { color: grammarGame.metaText, opacity: 0.65 },
                 ]}
@@ -314,10 +290,6 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
                   style={[
                     wordBankStyles.selectedWordDragWrap,
 
-
-
-
-
                     { marginRight: selectedWordsGap },
                     draggingPosition !== null && !isBeingDragged && wordBankStyles.siblingChipDuringDrag,
                   ]}
@@ -333,10 +305,6 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
                       isDesktopWeb && wordBankStyles.selectedWordChipDesktopWeb,
                       {
 
-
-
-
-
                         backgroundColor: incorrectAnswer === 'reorder'
                           ? grammarGame.incorrectSurface
                           : grammarGame.answerSelectedSurface,
@@ -346,9 +314,6 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
                         borderBottomColor: incorrectAnswer === 'reorder'
                           ? grammarGame.incorrectBorder
                           : grammarGame.answerSelectedBottom,
-
-
-
 
                         paddingVertical: chipPaddingVertical,
                         paddingHorizontal: chipPaddingHorizontal,
@@ -385,8 +350,6 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
                     minWidth: blankSlotWidth,
                     height: chipMinHeight,
                     borderColor: grammarGame.blankSlotColor,
-
-
 
                     marginRight: isDesktopWeb ? 0 : selectedWordsGap,
                   },
@@ -440,8 +403,6 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
                     onDragStart={() => {}}
                     onDragMove={() => {}}
                     onDragEnd={(_pos, didDrag, gestureState) => {
-
-
 
                       if (didDrag && gestureState.dy < -CHIP_DRAG_COMMIT_THRESHOLD_DY) {
                         handleWordPress(id);

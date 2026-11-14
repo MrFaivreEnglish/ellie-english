@@ -154,12 +154,6 @@ export const normalizeAnswer = (value: string) =>
     .replace(/\s+([.,!?;:])/g, '$1')
     .replace(/[.!?]+$/g, '');
 
-
-
-
-
-
-
 export const matchAnswerChips = (answer: string, bankWords: string[]): { count: number; matchedWords: string[] } => {
   const answerWords = answer.trim().split(/\s+/).filter(Boolean);
   if (answerWords.length === 0) return { count: 0, matchedWords: [] };

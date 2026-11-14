@@ -1,7 +1,7 @@
-// One answered item — a grammar question, a typed word, a matched pair — is worth roughly
+// One answered item, a grammar question, a typed word, a matched pair, is worth roughly
 // the same everywhere, so no single mode is the "efficient" one to farm. Bonuses modulate
-// that base; they must never dominate it (the typing stack used to be worth 2.4x its own
-// base, making typing pay ~3x what a grammar question did for comparable effort).
+// that base; they must never dominate it, or one mode pays several times what another
+// does for comparable effort.
 export const XP_REWARDS = {
   // Multiple choice is recognition; building a sentence from chips takes longer, and Fill
   // (typed by hand) longest of all, so the grammar modes pay in that order. The steps are
@@ -62,8 +62,8 @@ export type SessionXpItem = { amount: number; replay: boolean };
 /**
  * What a finished session is worth: full items plus the replay share of repeated ones,
  * then the perfect-run bonus on the whole, rounded once at the end. Rounding each item on
- * its own made the bonus disappear on replays (a 10 XP word at a quarter is 2 or 3 XP
- * whether or not the run was perfect), so the pill said "Perfect bonus" and added nothing.
+ * its own would lose the bonus on replays: a 10 XP word at a quarter is 2 or 3 XP whether
+ * or not the run was perfect.
  */
 export const priceSessionXp = (items: SessionXpItem[], perfect: boolean) => {
   let total = 0;

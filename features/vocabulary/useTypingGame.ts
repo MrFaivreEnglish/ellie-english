@@ -31,8 +31,8 @@ type TypingGameOptions = {
 const CLOSE_TRIES_BEFORE_REVEAL = 2;
 
 // The typed text lives outside React state on purpose: as state in this hook, every
-// keystroke re-rendered the whole typing screen, and the lesson screen that owns the hook
-// with it. Only the input and the few pieces that depend on the text subscribe to it.
+// keystroke would re-render the whole typing screen, and the lesson screen that owns the
+// hook with it. Only the input and the few pieces that depend on the text subscribe to it.
 export type TypedAnswerStore = {
   get: () => string;
   set: (value: string) => void;
@@ -132,8 +132,8 @@ const isCloseMatch = (user: string, correct: string) => {
   return distance <= allowedDistance;
 };
 
-// Lessons write a free choice between synonyms two ways — "A cab / A taxi" and
-// "Trendy, Stylish" — so both separators have to open up the options. Only the slash used
+// Lessons write a free choice between synonyms two ways, "A cab / A taxi" and
+// "Trendy, Stylish", so both separators have to open up the options. Only the slash used
 // to, which meant a comma prompt demanded every synonym at once ("trendy stylish").
 const LISTED_ALTERNATIVE_SEPARATOR = /\s*[\/,]\s*/;
 
@@ -172,7 +172,7 @@ const buildCorrectAnswers = (
   const withoutGloss = PARENTHETICAL.test(answer)
     ? answer.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim()
     : '';
-  // Typing the gloss without its brackets ("went gone aller") is right too — in strict mode
+  // Typing the gloss without its brackets ("went gone aller") is right too, in strict mode
   // as well, where brackets would otherwise be compared letter for letter.
   const withGlossInline = PARENTHETICAL.test(answer)
     ? answer.replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim()
@@ -474,7 +474,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
       }));
 
       // Practice counts toward the streak as soon as it happens, independently of the
-      // end-screen XP claim — the student did the work either way.
+      // end-screen XP claim, the student did the work either way.
       void recordPracticeToday();
       void recordReviewSuccess(currentWord);
 
@@ -483,7 +483,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
         const alreadyAwardedToday = await hasWordXpAwardedToday(currentWordKey);
 
         // XP is only persisted to the account once, at session completion (see the
-        // isSessionComplete effect below) — not per word, so quitting mid-session doesn't
+        // isSessionComplete effect below), not per word, so quitting mid-session doesn't
         // bank partial XP or consume the word's daily-award slot for nothing. A word already
         // paid in full recently (FULL_XP_SPACING_DAYS) earns the replay share, like every other mode; the claim
         // prices it the same way (resolvePendingTypingXp).
@@ -508,9 +508,8 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
 
     if (close) {
       const closeCount = (closeAttempts[currentWordKey] || 0) + 1;
-      // This used to need a running combo: without one, "So close" repeated for as long as
-      // the student kept misspelling, they never saw the answer, and the word never reached
-      // Words to review.
+      // Combo or not: otherwise "So close" repeats for as long as the student keeps
+      // misspelling, they never see the answer, and the word never reaches Words to review.
       const shouldRevealAnswer = closeCount >= CLOSE_TRIES_BEFORE_REVEAL;
 
       setCloseAttempts((prev) => ({ ...prev, [currentWordKey]: closeCount }));
@@ -550,9 +549,6 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
       setInlineMessage('');
       return;
     }
-
-
-
 
     answerLockedRef.current = true;
     setIsAdvancing(true);
@@ -605,7 +601,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
     }).catch(() => {});
   }, []);
 
-  // Persist the session's accumulated XP once the round is actually finished — see the
+  // Persist the session's accumulated XP once the round is actually finished, see the
   // pendingXpAwardsRef push above for why this isn't done per word.
   useEffect(() => {
     if (!isSessionComplete) {
@@ -624,9 +620,9 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
     void previewPendingTypingXpRef.current?.();
   }, [isSessionComplete, answeredWords, firstTryCount]);
 
-  // Banked when the student claims it on the end screen — leaving without claiming
+  // Banked when the student claims it on the end screen, leaving without claiming
   // forfeits the session's XP (and leaves the per-word "paid" marks unset).
-  // Resolves what this session is actually worth. The running sessionXp is optimistic — it
+  // Resolves what this session is actually worth. The running sessionXp is optimistic, it
   // ignores the perfect-run bonus and rounds each word where the claim rounds the whole,
   // so the two can disagree. With `persist` false this only reads, letting the end screen
   // show the true figure before anything is banked.

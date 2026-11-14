@@ -1,6 +1,5 @@
 // Repoints lesson sheet URLs at whatever host lesson-images/upload-plan.json
-// describes. Lesson sheets used to live on imgbb, which deleted nine of them
-// without notice; they now live in Supabase Storage under a random prefix so
+// describes. Lesson sheets live in Supabase Storage under a random prefix so
 // the library cannot be enumerated by anyone who happens to see one URL.
 //
 // The URLs are plain strings in the content files rather than calls into a

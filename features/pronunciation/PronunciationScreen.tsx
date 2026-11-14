@@ -25,10 +25,6 @@ export default function PronunciationScreen() {
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
   const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'scroll', windowHeight);
 
-
-
-
-
   const desktopScale = getDesktopTypographyScale(windowWidth, windowHeight, 'scroll');
   const [searchText, setSearchText] = useState('');
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);

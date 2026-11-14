@@ -16,10 +16,6 @@ const IMAGE_STAGE_INSETS = {
   mobile: { horizontal: 14, top: 22, bottom: 30 },
 } as const;
 
-
-
-
-
 export function useVocabularyLessonContent(
   lesson: any,
   lessonIdentity: string,
@@ -99,8 +95,6 @@ export function useVocabularyLessonContent(
   }, [lesson?.isVocabularyMix, lesson?.sourceLessonImageCards, lesson?.sourceLessonImages]);
   const shouldShowMixedImageCarousel = !selectedCategoryImage && mixedLessonImageCards.length > 1;
 
-
-
   useEffect(() => {
     if (!shouldShowMixedImageCarousel) return;
 
@@ -169,9 +163,6 @@ export function useVocabularyLessonContent(
 
     return getLessonImage(lesson.title);
   }, [lesson?.imageUrl, lesson?.image, lesson?.title, localImageSource, selectedCategoryImage]);
-
-
-
 
   const [stageSize, setStageSize] = useState({ width: 0, height: 0 });
   const [imageAspectRatio, setImageAspectRatio] = useState<number | null>(null);

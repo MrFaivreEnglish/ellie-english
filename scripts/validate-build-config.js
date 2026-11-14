@@ -93,7 +93,7 @@ if (updates?.enabled !== true) {
 }
 
 // Follows `npm run <script>` indirection so the check is on what predeploy effectively
-// runs, not on the literal string — predeploy delegates to build:web, and the guarantee
+// runs, not on the literal string, predeploy delegates to build:web, and the guarantee
 // that matters is that the fix script runs somewhere in that chain.
 const expandNpmScript = (name, scripts, seen = new Set()) => {
   if (!scripts?.[name] || seen.has(name)) return '';

@@ -28,8 +28,6 @@ export type PracticeDockProps<K extends string> = {
 
   onLayout?: (height: number) => void;
 
-
-
   tabHeight?: number;
   tabLabelFontSize?: number;
 };
@@ -60,8 +58,6 @@ function PracticeDockInner<K extends string>({
 }: PracticeDockProps<K>) {
   const { width, height } = useWindowDimensions();
 
-
-
   const desktopScale = getWebLessonScale(width, height);
   if (hidden) return null;
 
@@ -76,7 +72,7 @@ function PracticeDockInner<K extends string>({
         {
           backgroundColor: colors.background,
           // Hairline rule separating the mode buttons from the exercise above them.
-          // Mobile only — desktop has room to separate them by spacing alone.
+          // Mobile only, desktop has room to separate them by spacing alone.
           borderTopWidth: isDesktopWeb ? 0 : StyleSheet.hairlineWidth,
           borderTopColor: colors.border,
         },

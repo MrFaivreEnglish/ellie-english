@@ -25,7 +25,7 @@ const withBasePath = (absolutePath) => (
 );
 
 // iOS Safari's "Add to Home Screen" ignores favicon.ico and needs apple-touch-icon
-// specifically — without it, iOS screenshots the page itself as the icon. Expo's Metro web
+// specifically, without it, iOS screenshots the page itself as the icon. Expo's Metro web
 // export has no built-in step for this (unlike the favicon, which it does generate), so it's
 // injected here alongside the same base-path rewriting the rest of this script already does.
 // theme-color is already injected by Expo itself from app.json's web.themeColor.

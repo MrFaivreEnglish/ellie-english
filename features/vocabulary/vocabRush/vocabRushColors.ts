@@ -18,8 +18,6 @@ export const vocabRushColors = {
   cardText: '#1e1a10',
   cardSelectedBg: '#7692FF',
 
-
-
   cardSelectedText: '#101B5C',
   matchedBorder: '#b8d8bd',
   matchedBg: '#e9f6eb',
@@ -31,9 +29,6 @@ export const vocabRushColors = {
 } as const;
 
 export type VocabRushPalette = Record<keyof typeof vocabRushColors, string>;
-
-
-
 
 export const vocabRushColorsForTheme = (isDarkMode: boolean, themeColors: ThemeColors): VocabRushPalette => {
   if (!isDarkMode) {

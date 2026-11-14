@@ -37,10 +37,6 @@ export default function AccountScreen() {
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
   const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'fit', windowHeight);
 
-
-
-
-
   const desktopScale = getDesktopTypographyScale(windowWidth, windowHeight, 'fit');
   const [resetMessage, setResetMessage] = React.useState('');
   const [isAdvancedOpen, setIsAdvancedOpen] = React.useState(false);

@@ -18,8 +18,8 @@ export interface ShowGrammarFeedbackOptions {
 
 export type ShowGrammarFeedback = (options: ShowGrammarFeedbackOptions) => Promise<void>;
 
-// "Well done!" timing, in one place so it's easy to tune. Longer legs than a snappy pop —
-// the motion should read as gliding rather than punchy — but still well short of the
+// "Well done!" timing, in one place so it's easy to tune. Longer legs than a snappy pop:
+// the motion should read as gliding rather than punchy, but still well short of the
 // original 420/1400/420 (~2.3s), and without its 30ms lead-in stall.
 const FEEDBACK_IN_MS = 340;
 const FEEDBACK_HOLD_MS = 1200;

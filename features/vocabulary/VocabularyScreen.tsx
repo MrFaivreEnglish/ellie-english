@@ -82,7 +82,7 @@ const CATEGORY_EMOJI_MAP: Record<string, string> = {
   Custom: '\u{1F4DA}',
 };
 
-// The 1-3 star rating behind the difficulty filter — kept in this file so
+// The 1-3 star rating behind the difficulty filter, kept in this file so
 // scripts/validate-content.js's AST scan (which looks for `difficultyMap` here) still finds it.
 export const difficultyMap: Record<string, number> = {
   Activities: 1,
@@ -261,27 +261,15 @@ export default function VocabularyScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
-
-
-
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
   const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'scroll', windowHeight);
-
-
-
-
-
-
-
-
-
 
   const desktopScale = getDesktopTypographyScale(windowWidth, windowHeight, 'scroll');
   // Tablet keeps the mobile structural layout (isDesktopWeb stays false)
   // but still gets a real desktopScale > 1 from getDesktopTypographyScale's
-  // own tablet branch — numeric-only scale call sites gate on this instead
-  // of isDesktopWeb alone, which used to leave tablet at the flat phone
-  // size even though its own scale was already correct.
+  // own tablet branch, numeric-only scale call sites gate on this instead
+  // of isDesktopWeb alone, which would leave tablet at the flat phone
+  // size even though its own scale is already correct.
   const isScaledLayout = isDesktopWeb || desktopScale > 1;
   // Growing 1:1 with desktopScale makes the "Select lessons" button dominate the header on
   // wide screens, so its whole box (and the text inside it) scales at a gentler rate instead.
@@ -342,9 +330,6 @@ export default function VocabularyScreen() {
     });
 
     if (!mergedCustomLessons.length) return bundledCategories;
-
-
-
 
     // A lesson published live with the id of a promoted one takes its place (a correction made in Studio).
     const customIds = new Set(mergedCustomLessons.map((lesson: any) => String(lesson.id ?? '')));
@@ -756,8 +741,6 @@ export default function VocabularyScreen() {
               backgroundColor: searchSurfaceColor,
               borderRadius: uiRadii.control,
             },
-
-
 
             { borderRadius: Math.round(uiRadii.control * desktopScale) },
             searchFocusAnim.animatedStyle,
@@ -1243,9 +1226,6 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
 
-
-
-
   headerTitleCompact: {
     fontSize: 26,
   },
@@ -1451,7 +1431,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'transparent',
     bottom: 0,
     // Keep elevation (it's what puts the tray above the tab bar on Android), but this
-    // wrapper is explicitly transparent — the shadow it casts is a rectangular grey halo
+    // wrapper is explicitly transparent, the shadow it casts is a rectangular grey halo
     // around the rounded tray inside it, drawn from this view's own outline.
     elevation: 20,
     shadowColor: 'transparent',

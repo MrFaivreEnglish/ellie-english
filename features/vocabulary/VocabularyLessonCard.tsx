@@ -200,8 +200,6 @@ const VocabularyLessonCard = React.memo(({
             style={styles.lessonImage}
             contentFit="cover"
 
-
-
             recyclingKey={lessonImageKey}
             transition={Platform.OS === 'android' ? 0 : 200}
             cachePolicy="memory-disk"

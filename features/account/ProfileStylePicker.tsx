@@ -19,10 +19,10 @@ const ALL_AVATAR_PRESETS = [...IMAGE_ACCOUNT_AVATAR_PRESETS]
   .sort((a, b) => (a.unlockLevel ?? 0) - (b.unlockLevel ?? 0));
 
 // The tile's border and background already show the new pick, so the check only needs
-// to appear — a spring zoom on every tap read as too busy.
+// to appear, a spring zoom on every tap read as too busy.
 const SELECTION_CHECK_ENTERING = FadeIn.duration(120);
 
-// A new student used to face a wall of ~80 faded tiles. The presets are sorted by level,
+// All ~80 locked tiles at once is a wall of faded pictures. The presets are sorted by level,
 // so these are the next few they'll earn; the rest wait behind "See all".
 const LOCKED_AVATAR_PREVIEW_COUNT = 4;
 
@@ -107,8 +107,8 @@ export default function ProfileStylePicker({
 
   const isUnlocked = (unlockLevel?: number) => !unlockLevel || level >= unlockLevel;
 
-  // Locked tiles used to be disabled, so a tap did nothing and students couldn't tell
-  // whether the app had frozen. Now the tap explains how far away the reward is, in a
+  // Locked tiles stay tappable: a disabled tile does nothing, and students can't tell
+  // whether the app has frozen. The tap explains how far away the reward is, in a
   // toast so it shows wherever the student has scrolled to in a long grid. Keep
   // `disabled` out of their accessibilityState too: TouchableOpacity treats it as the
   // disabled prop and swallows the tap. Their label already says they're locked.

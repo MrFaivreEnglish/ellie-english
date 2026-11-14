@@ -16,12 +16,6 @@ import type { VocabularyMode } from './useLessonSheetLayout';
 const vocabularyWordKey = (word: Word) => `${word.english.trim().toLowerCase()}|${word.french.trim().toLowerCase()}`;
 const getInitialReverseDirection = (lesson: any) => !!lesson?.initialReverseDirection;
 
-
-
-
-
-
-
 export function useVocabularyFlashcards(
   filteredWords: Word[],
   lesson: any,
@@ -72,10 +66,6 @@ export function useVocabularyFlashcards(
       active = false;
     };
   }, [flashcardProgressLessonKey]);
-
-
-
-
 
   useEffect(() => {
     if (filteredWords.length > 0) {
@@ -218,7 +208,7 @@ export function useVocabularyFlashcards(
 
     if (nextLearned) {
       void markPracticeActivityToday(`vocabulary:flashcard-learnt:${lesson.title}:${key}`);
-      // The saving used to be invisible, so students had no idea the ✓ built a library.
+      // Says so each time: otherwise students have no idea the ✓ builds a library.
       const savedInLesson = learnedFlashcardKeys.size + 1;
       toast('Saved to My words ✓', {
         id: 'flashcard-saved-word',

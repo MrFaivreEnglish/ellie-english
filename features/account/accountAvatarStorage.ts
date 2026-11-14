@@ -146,7 +146,7 @@ export type AccountAvatarColorPreset = {
   borderWidth?: number;
 };
 
-// Ten borders, one per hue family, so no two ever read as "the same colour again" — an
+// Ten borders, one per hue family, so no two ever read as "the same colour again", an
 // earlier pass at 28 produced near-duplicates nobody could tell apart. Pictures carry the
 // bulk of the ladder instead. Unlock levels aren't written here: buildRewardSchedule deals
 // them out so exactly one reward lands on each level. Order is the order they're handed
@@ -154,7 +154,7 @@ export type AccountAvatarColorPreset = {
 //
 //   ocean blue (free) · forest green · lime yellow-green · mint teal · sunset orange
 //   rose red · berry magenta · violet purple · sand tan · graphite grey · cosmic indigo
-//   legend gold (prestige, pinned high — see PRESTIGE_BORDER_LEVEL)
+//   legend gold (prestige, pinned high, see PRESTIGE_BORDER_LEVEL)
 const BASE_ACCOUNT_AVATAR_COLOR_PRESETS: AccountAvatarColorPreset[] = [
   { id: 'ocean', label: 'Ocean', backgroundColor: '#EAF5FF', accentColor: '#1671B6' },
   { id: 'forest', label: 'Forest', backgroundColor: '#E9F8EF', accentColor: '#2C8F54' },
@@ -276,8 +276,7 @@ export const THUMBNAIL_ACCOUNT_AVATAR_PRESETS: ThumbnailAccountAvatarPreset[] = 
   { type: 'thumbnail', id: 'thumb-halloween', label: 'Halloween', image: require('../../assets/thumbnails/halloween-thumbnail.png'), backgroundColor: '#FFF0E2', accentColor: '#D4681D' },
   { type: 'thumbnail', id: 'thumb-school-subjects', label: 'Subjects', image: require('../../assets/thumbnails/subjects-thumbnail.png'), backgroundColor: '#EAF5FF', accentColor: '#1671B6' },
   { type: 'thumbnail', id: 'thumb-school-supplies', label: 'Supplies', image: require('../../assets/thumbnails/supplies-thumbnail.png'), backgroundColor: '#ECF8F3', accentColor: '#258B62' },
-  // Thumbnails that already shipped as lesson art but were never offered as profile
-  // pictures. They carry the levels that 18 near-identical borders used to waste.
+  // Lesson thumbnails offered as profile pictures too, so every level has its own reward.
 ];
 
 const defaultImageAccountAvatarIds: AccountAvatarId[] = [
@@ -309,16 +308,15 @@ const isFinalImageAccountAvatarPreset = (preset: ThumbnailAccountAvatarPreset) =
 /**
  * Deals out levels so that exactly one reward lands on each, colours included.
  *
- * Colours used to carry hardcoded unlock levels that happened to sit on top of avatar
- * levels: 11 levels handed out two rewards while 27 handed out none. Here colours are
- * spread evenly through the run and take their level outright, and avatars fill every
- * level left over, in order.
+ * Colours are spread evenly through the run and take their level outright, and avatars
+ * fill every level left over, in order. A hardcoded level per colour would let two
+ * rewards land on one level and none on another.
  */
 const buildRewardSchedule = (colorCount: number, avatarCount: number) => {
   const slotCount = colorCount + avatarCount;
   const colorSlots = new Set<number>();
 
-  // Offset by one band so the very first reward is a picture rather than a border — a new
+  // Offset by one band so the very first reward is a picture rather than a border, a new
   // avatar reads as the bigger prize, and level 2 is the one a student sees soonest.
   for (let index = 0; index < colorCount; index += 1) {
     colorSlots.add(Math.floor(((index + 1) * slotCount) / (colorCount + 1)));
@@ -328,7 +326,7 @@ const buildRewardSchedule = (colorCount: number, avatarCount: number) => {
   const availableLevels = PRESTIGE_BORDER_LEVEL - FIRST_REWARD_LEVEL;
 
   // Once there are more rewards than levels below the finale, the surplus carries on past
-  // level 100 rather than landing on top of the pinned ones — the master range has nothing
+  // level 100 rather than landing on top of the pinned ones, the master range has nothing
   // in it, so that's where the overflow belongs.
   const reservedLevels = new Set([PRESTIGE_BORDER_LEVEL, ...FINAL_IMAGE_UNLOCK_LEVELS]);
   const packedLevels: number[] = [];
@@ -337,7 +335,7 @@ const buildRewardSchedule = (colorCount: number, avatarCount: number) => {
   }
 
   // With fewer rewards than levels, share the shortfall out evenly instead of packing from
-  // level 2 and leaving one dead stretch just before the finale — a gap every few levels is
+  // level 2 and leaving one dead stretch just before the finale, a gap every few levels is
   // barely noticeable, thirteen in a row is. Once the art catches up this packs densely again.
   const slotToLevel = (slot: number) => (
     slotCount >= availableLevels || slotCount <= 1
@@ -368,7 +366,7 @@ const buildRewardSchedule = (colorCount: number, avatarCount: number) => {
 
 // The legendary ones. They live in the asset list next to the everyday avatars, but handing
 // them out in list order put them around level 55 and left the last forty levels paying out
-// lesson thumbnails — the ladder got less exciting the higher you climbed. Pulling them to
+// lesson thumbnails, the ladder got less exciting the higher you climbed. Pulling them to
 // the end makes the run escalate: objects and animals, then lesson art, then these.
 const prestigeImageAccountAvatarIds: AccountAvatarId[] = [
   'avatar-dragon',

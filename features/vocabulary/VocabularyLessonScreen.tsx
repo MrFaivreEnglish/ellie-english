@@ -64,8 +64,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     : resolveVocabularyMode(route.params.initialMode);
   const [sheetMode, setSheetMode] = useState<VocabularyMode | null>(null);
 
-
-
   // Keyboard modes wait for this before focusing their input.
   const [sheetEntered, setSheetEntered] = useState(false);
   const mode = sheetMode ?? 'flashcards';
@@ -95,15 +93,9 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
   } = useLessonSheetLayout(isAndroidStatusBarEnabled);
   const webLessonScale = getWebLessonScale(screenWidth, screenHeight);
 
-
-
-
-
-
-
   // gameViewportOuter already reserves the side rail's own footprint via paddingRight
   // when the rail is shown, so this only needs a small general margin, not a second
-  // rail-sized subtraction — the parent's own (rail-aware) width is the real limit.
+  // rail-sized subtraction, the parent's own (rail-aware) width is the real limit.
   const desktopGameViewportMaxWidth = Math.min(
     Math.max(720, screenWidth - 80),
     1800
@@ -222,15 +214,13 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
   const [timerMode, setTimerMode] = useState(isVocabTimerMode);
   const [isFirstCompletion, setIsFirstCompletion] = useState(false);
 
-
-
   const [timerModeJustUnlocked, setTimerModeJustUnlocked] = useState(false);
   const [timerModeAvailable, setTimerModeAvailable] = useState(false);
   const [isPersonalBest, setIsPersonalBest] = useState(false);
   const [completionVisible, setCompletionVisible] = useState(false);
   const [completionModalReady, setCompletionModalReady] = useState(false);
   // The auto-show effect below re-opens completionVisible whenever the set is complete and
-  // it's currently false — which fights a manual dismissal (e.g. "Go to Account") unless we
+  // it's currently false, which fights a manual dismissal (e.g. "Go to Account") unless we
   // separately remember the user already acknowledged this completion.
   const completionAcknowledgedRef = useRef(false);
   const [startedTimerMode, setStartedTimerMode] = useState(isVocabTimerMode);
@@ -266,15 +256,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     isDesktopWebLesson,
     useCallback(() => setCategoryPickerOpen(false), [])
   );
-
-
-
-
-
-
-
-
-
 
   // Native runs full-screen with no browser chrome eating into the viewport, so even a
   // phone-sized APK has more usable space than the same phone's mobile web browser.
@@ -383,9 +364,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     onReviewAllLearned
   );
 
-
-
-
   useEffect(() => {
     if (filteredWords.length > 0) {
       const preserve = !!timerMode && !forceTimerResetOnNextInitRef.current;
@@ -415,7 +393,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     let active = true;
 
     // XP is banked when the student claims it on the end screen (onClaimXP below),
-    // not here — closing the screen without claiming forfeits the session's XP. This only
+    // not here, closing the screen without claiming forfeits the session's XP. This only
     // resolves what that claim will be worth, so "You've earned N XP" shows the real figure
     // instead of the optimistic running total (which ignores the already-practised-today
     // discount, and so overstated it until the moment you claimed).
@@ -428,15 +406,13 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
       setIsFirstCompletion(false);
     }
 
-
-
     const wasPlayingAgainstTheClock = timerMode || startedTimerMode;
     const xpPreview = previewPendingMatchingXp();
     const modeUnlock = unlockMode('vocabTimer', lessonIdentity)
       .then((isNewUnlock) => {
         if (active) setTimerModeAvailable(true);
         // Always honor a genuine new-unlock signal, even from a run a later effect
-        // invocation superseded (e.g. StrictMode's double-invoke) — otherwise the run that
+        // invocation superseded (e.g. StrictMode's double-invoke), otherwise the run that
         // actually saw isNewUnlock===true gets skipped by `active`, while the surviving run
         // sees isNewUnlock===false because the first run's storage write already landed.
         if (isNewUnlock && !wasPlayingAgainstTheClock) setTimerModeJustUnlocked(true);
@@ -498,8 +474,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     timerModeJustUnlocked,
   ]);
 
-
-
   useFocusEffect(
     React.useCallback(() => {
       if (mode === 'matching' && filteredWords.length > 0) {
@@ -546,9 +520,9 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
 
     if (wasTimerMode === isVocabTimerMode) return;
 
-    // Either direction is a new run. Switching the clock on used to keep the board as it
-    // stood, so a set already solved in practice could be walked straight into a timed run
-    // for a free personal best — reshuffle and drop the matched pairs and their pending XP.
+    // Either direction is a new run: reshuffle and drop the matched pairs and their pending
+    // XP. Keeping the board would let a set already solved in practice be walked straight
+    // into a timed run for a free personal best.
     stopTimer();
     completionAcknowledgedRef.current = false;
     setCompletionVisible(false);
@@ -595,8 +569,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     }
   }, [mode, typingShuffleSeed]);
 
-
-
   useEffect(() => {
     const lessonKey = `${lessonIdentity}::${initialRouteMode ?? 'overview'}`;
     if (initializedLessonKeyRef.current === lessonKey) return;
@@ -615,18 +587,12 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     setSheetMode((current) => {
       triggerSelectionHaptic();
 
-
-
-
       // Mode switches keep the mounted sheet; only a fresh entrance resets readiness.
       if (current === null) setSheetEntered(false);
       return nextMode === current ? null : nextMode;
     });
     Keyboard.dismiss();
   }, []);
-
-
-
 
   const closeActiveMode = useCallback(() => {
     triggerSelectionHaptic();
@@ -674,11 +640,13 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
 
   // Timer Mode for this visit, on a lesson where it has been unlocked. The Settings switch
   // forces it everywhere and is independent of this, so the button hides while it is on.
-  const canToggleTimerMode =
-    sheetMode === 'matching' && timerModeAvailable && !isVocabTimerMode && !allSetsCompleted;
+  const canToggleTimerMode = timerModeAvailable && !isVocabTimerMode;
+  // The bar's Timer button. Pressed outside Match, it opens Match with the clock running;
+  // pressed during Match, it restarts the round with the clock on or off.
+  const timerModeOn = sheetMode === 'matching' && timerMode;
   const toggleTimerMode = () => {
-    if (timerMode) setStartedTimerMode(false);
-    handleReplay(!timerMode);
+    if (timerModeOn) setStartedTimerMode(false);
+    handleReplay(!timerModeOn);
   };
 
   const toggleCategory = (cat: string) => {
@@ -705,12 +673,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     setGameState((prev) => ({ ...prev, timer: 0 }));
   };
 
-
-
-
   const showControlsSideRail = isDesktopWebLesson;
-
-
 
   const handleToggleFlashcardDirection = () => {
     triggerSelectionHaptic();
@@ -758,18 +721,10 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     />
   );
 
-
-
   const [exerciseStageHeight, setExerciseStageHeight] = useState(0);
   const [categoryControlsHeight, setCategoryControlsHeight] = useState(0);
   const EXERCISE_CONTENT_BOTTOM_GAP = 14;
   const practiceViewportHeight = Math.max(160, exerciseStageHeight - categoryControlsHeight - EXERCISE_CONTENT_BOTTOM_GAP);
-
-
-
-
-
-
 
   const reservesKeyboardSpace = reservesSoftKeyboardSpace(screenWidth);
 
@@ -789,7 +744,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
           style={[
             styles.gameViewportOuter,
             showControlsSideRail && styles.gameViewportOuterWithRail,
-            // Reserve the rail's own footprint so centering the card accounts for it —
+            // Reserve the rail's own footprint so centering the card accounts for it:
             // otherwise the card centers on the full width and the rail's visual weight
             // on the right leaves the whole composition looking lopsided.
             showControlsSideRail && { paddingRight: Math.round(204 * webLessonScale) },
@@ -805,16 +760,8 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
               paddingBottom: scaleValue(14, webLessonScale),
             },
 
-
-
-
             sheetMode === 'typing' && styles.gameViewportTypingCenter,
             sheetMode === 'flashcards' && styles.gameViewportFlashcardsCenter,
-
-
-
-
-
 
           ]}
         >
@@ -873,10 +820,15 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                 isDarkMode={isDarkMode}
                 words={filteredWords}
                 timerMode={timerMode}
-                // Timer Mode for this visit, on a lesson where it has been unlocked. The
-                // Settings switch forces it everywhere and is independent of this.
-                // Phones get the labelled button in the sheet header instead.
-                onToggleTimerMode={canToggleTimerMode && isDesktopWebLesson ? toggleTimerMode : undefined}
+                modeToggle={canToggleTimerMode && !allSetsCompleted
+                  ? {
+                      label: 'Timer Mode',
+                      icon: 'timer',
+                      active: timerModeOn,
+                      onPress: toggleTimerMode,
+                      accessibilityLabel: timerModeOn ? 'Leave Timer Mode' : 'Start Timer Mode',
+                    }
+                  : null}
                 bestTimeForActiveCategory={bestTimeForActiveCategory}
                 matchingSessionXp={matchingSessionXp}
                 lastMatchingXpGain={lastMatchingXpGain}
@@ -898,8 +850,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                   isDarkMode={isDarkMode}
                   onReplay={handleReplay}
                   isFirstCompletion={isFirstCompletion}
-
-
 
                   timerModeUnlocked={
                     timerModeJustUnlocked
@@ -967,9 +917,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
             style={[
               styles.controlsSideRail,
 
-
-
-
               {
                 right: Math.round(40 * webLessonScale),
                 width: Math.round(164 * webLessonScale),
@@ -1001,10 +948,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
         isDarkMode={isDarkMode}
         colors={colors}
 
-
-
-
-
         // Matches Grammar's dock (which uses the default full width and a 460 cap) so the
         // mode buttons are the same size in both, spanning the phone's width.
         desktopMaxWidth={460}
@@ -1024,15 +967,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
         isDarkMode={isDarkMode}
         isDesktopWeb={isDesktopWebLesson}
         colors={colors}
-        headerAction={canToggleTimerMode
-          ? {
-              label: 'Timer Mode',
-              icon: 'timer',
-              active: timerMode,
-              onPress: toggleTimerMode,
-              accessibilityLabel: timerMode ? 'Leave Timer Mode' : 'Start Timer Mode',
-            }
-          : null}
         baseLayer={
           <>
           <LessonHeaderRow
@@ -1125,10 +1059,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                 borderColor: colors.border,
                 top: categoryPickerAnchor.y + categoryPickerAnchor.height + 8,
 
-
-
-
-
                 left: Math.min(Math.max(16, categoryPickerAnchor.x), screenWidth - 240 - 16),
               },
             ]}
@@ -1197,8 +1127,6 @@ const styles = StyleSheet.create({
     minHeight: 0,
     position: 'relative',
 
-
-
     overflow: 'hidden',
   },
   contentArea: {
@@ -1234,12 +1162,6 @@ const styles = StyleSheet.create({
     maxWidth: 720,
   },
 
-
-
-
-
-
-
   gameViewportOuter: {
     flex: 1,
     minHeight: 0,
@@ -1255,12 +1177,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
 
-
-
   controlsSideRail: {
     position: 'absolute',
-    // Centered alongside the card instead of pinned near the top — it used to float in
-    // isolation above/beside the (vertically centered) card, unbalancing the whole layout.
+    // Centred alongside the (vertically centred) card: pinned near the top it floats in
+    // isolation and unbalances the layout.
     top: '50%',
     right: 40,
     width: 164,
@@ -1310,8 +1230,6 @@ const styles = StyleSheet.create({
     // belonged to the parent, where taps hit nothing.
     flex: 1,
   },
-
-
 
   typingGameSectionMobile: {
     marginTop: 0,

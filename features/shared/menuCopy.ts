@@ -218,7 +218,7 @@ const englishCopy: MenuCopy = {
     vocabularyTitle: 'Vocabulary',
     vocabularyDescription: 'Build your word bank',
     lessonsTitle: 'Chapters & Links',
-    // Narrow layouts use the short form — the full name wraps to two lines on a phone,
+    // Narrow layouts use the short form, the full name wraps to two lines on a phone,
     // which knocks the card's icon off-centre.
     lessonsTitleCompact: 'Chapters',
     lessonsDescription: 'Everything from class',

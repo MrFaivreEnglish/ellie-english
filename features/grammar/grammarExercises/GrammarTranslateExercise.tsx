@@ -33,10 +33,6 @@ interface GrammarTranslateExerciseProps {
   isDarkMode: boolean;
   layoutHeight?: number;
 
-
-
-
-
   availableHeight?: number;
   userAnswer: string;
   incorrectAnswer: string;
@@ -48,8 +44,6 @@ interface GrammarTranslateExerciseProps {
   onCorrect: (answer: string) => Promise<void>;
   onIncorrect: (marker: string) => void;
 }
-
-
 
 const TrayChipEntrance: React.FC<{ children: React.ReactNode; style?: any }> = ({ children, style }) => {
   const progress = useRef(new Animated.Value(0)).current;
@@ -69,9 +63,6 @@ const TrayChipEntrance: React.FC<{ children: React.ReactNode; style?: any }> = (
         style,
         {
 
-
-
-
           transform: [{ scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }],
         },
       ]}
@@ -80,8 +71,6 @@ const TrayChipEntrance: React.FC<{ children: React.ReactNode; style?: any }> = (
     </Animated.View>
   );
 };
-
-
 
 const WordBankChipFade: React.FC<{ used: boolean; children: React.ReactNode; style?: any }> = ({ used, children, style }) => {
   const opacity = useRef(new Animated.Value(used ? 0.3 : 1)).current;
@@ -121,17 +110,11 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
 }) => {
   const { width, height } = useWindowDimensions();
 
-
-
   const isDesktopWeb = isDesktopWebWidth(width, undefined, height);
   const rawWebLessonScale = getWebLessonScale(width, height);
   // Chips/check button read visually oversized at the shared desktop scale (shared with
   // Reorder, which has the same word-bank shape).
   const webLessonScale = rawWebLessonScale > 1 ? rawWebLessonScale * CHIP_DESKTOP_SCALE_ADJUSTMENT : rawWebLessonScale;
-
-
-
-
 
   const isScaledLayout = isDesktopWeb || webLessonScale > 1;
 
@@ -161,22 +144,12 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
     : selectedWordIndexes.length;
   const blankSlotCount = Math.max(0, totalSlots - selectedWordIndexes.length);
 
-
-
-
   const [wordBankRowWidth, setWordBankRowWidth] = useState(0);
   const handleWordBankRowLayout = useCallback((event: LayoutChangeEvent) => {
     const nextWidth = event.nativeEvent.layout.width;
 
-
-
     setWordBankRowWidth(current => (Math.abs(current - nextWidth) > 1 ? nextWidth : current));
   }, []);
-
-
-
-
-
 
   const chipPreset = getChipPreset(TRANSLATE_CHIP_METRICS, width, height, webLessonScale);
   const chipWords = useMemo(() => wordBank.map(option => option.word), [wordBank]);
@@ -298,9 +271,6 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
                   wordBankStyles.buildAreaEmptyTitle,
                   isDesktopWeb && wordBankStyles.buildAreaEmptyTitleDesktopWeb,
 
-
-
-
                   isScaledLayout && { fontSize: scaleValue(14, webLessonScale) },
                   { color: grammarGame.metaText, opacity: 0.65 },
                 ]}
@@ -344,10 +314,6 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
                   style={[
                     wordBankStyles.selectedWordDragWrap,
 
-
-
-
-
                     { marginRight: selectedWordsGap },
                     draggingPosition !== null && !isBeingDragged && wordBankStyles.siblingChipDuringDrag,
                   ]}
@@ -373,9 +339,6 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
                         borderBottomColor: incorrectAnswer === 'translate'
                           ? grammarGame.incorrectBorder
                           : grammarGame.answerSelectedBottom,
-
-
-
 
                         paddingVertical: chipPaddingVertical,
                         paddingHorizontal: chipPaddingHorizontal,
@@ -411,8 +374,6 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
                     minWidth: blankSlotWidth,
                     height: chipMinHeight,
                     borderColor: grammarGame.blankSlotColor,
-
-
 
                     marginRight: isDesktopWeb ? 0 : selectedWordsGap,
                   },
@@ -463,8 +424,6 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
                     onDragStart={() => {}}
                     onDragMove={() => {}}
                     onDragEnd={(_pos, didDrag, gestureState) => {
-
-
 
                       if (didDrag && gestureState.dy < -CHIP_DRAG_COMMIT_THRESHOLD_DY) {
                         handleWordPress(index);
@@ -523,9 +482,6 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
               wordBankStyles.checkAnswerButton,
               isDesktopWeb && wordBankStyles.checkAnswerButtonDesktopWeb,
 
-
-
-
               { height: checkHeight, minHeight: checkHeight, flexShrink: 0 },
               {
                 backgroundColor: grammarGame.checkButtonBg,
@@ -562,11 +518,6 @@ const styles = StyleSheet.create({
     minHeight: 0,
     paddingTop: 5,
 
-
-
-
-
-
     paddingBottom: 0,
     width: '100%',
     alignItems: 'center',
@@ -577,8 +528,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 760,
     paddingHorizontal: 20,
-
-
 
     paddingBottom: 0,
   },

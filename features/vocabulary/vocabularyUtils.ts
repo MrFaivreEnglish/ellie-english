@@ -39,10 +39,6 @@ const countAlignedMatchingPairs = <T,>(
   0
 );
 
-
-
-
-
 export const shuffleMatchingPairColumns = <T,>(
   leftCards: T[],
   rightCards: T[],
@@ -71,9 +67,6 @@ export const shuffleMatchingPairColumns = <T,>(
     return { left, right: bestRight };
   }
 
-
-
-
   // Deterministic rotation enforces the adjacency cap if random retries fail.
   const rightByPairId = new Map(rightCards.map((card) => [getPairId(card), card]));
   const rightInLeftOrder = left.map((card) => rightByPairId.get(getPairId(card)));
@@ -89,18 +82,12 @@ export const shuffleMatchingPairColumns = <T,>(
   return { left, right: bestRight };
 };
 
-// Every lesson now carries its own imageUrl (see scripts/remap-lesson-images.js), so this
-// is only reached by a lesson without one. It used to look the title up in a map of old
-// imgbb links; imgbb had already deleted some of them, and renaming a lesson broke the
-// match anyway. __tests__/lessonSheetImages.test.ts checks no bundled lesson lands here.
+// Every lesson carries its own imageUrl (see scripts/remap-lesson-images.js), so this
+// is only reached by a lesson without one. __tests__/lessonSheetImages.test.ts checks no bundled lesson lands here.
 export const getLessonImage = (_title: string): string => DEFAULT_LESSON_IMAGE_URL;
 
 export const PAIRS_PER_SET = 5;
 export const DESKTOP_PAIRS_PER_SET = 6;
-
-
-
-
 
 export const getPairsPerSetForLayout = (isDesktopWeb: boolean) =>
   isDesktopWeb ? DESKTOP_PAIRS_PER_SET : PAIRS_PER_SET;
@@ -168,12 +155,6 @@ export const getLessonThumbnailSource = (
 
   return getLocalLessonImage(lesson.title);
 };
-
-
-
-
-
-
 
 export const getSerializableVocabularyLesson = <T extends { thumbnail?: any }>(lesson: T): T => {
   const thumbnail = lesson?.thumbnail;

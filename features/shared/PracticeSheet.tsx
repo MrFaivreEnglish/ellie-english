@@ -14,11 +14,9 @@ import type { ThemeColors } from '../settings/ThemeContext';
 import { getWebLessonScale, scaleValue } from './responsiveLayout';
 import { withColorAlpha } from './uiPrimitives';
 import PracticeCollapseButton from './PracticeCollapseButton';
-import Text from './ThemedText';
-import MaterialIcons from './ThemedMaterialIcon';
 
 // Matches the reference mock's own transition: opacity fades faster than the slide settles.
-// Kept short so the whole thing reads as quick — the sheet's own opacity additionally
+// Kept short so the whole thing reads as quick, the sheet's own opacity additionally
 // saturates early (see sheetAnimatedStyle), so this mostly paces the scrim and base layer.
 const OPACITY_DURATION_MS = 200;
 const TRANSFORM_DURATION_MS = 280;
@@ -30,7 +28,7 @@ const CLOSED_TRANSLATE_Y = 280;
 const DISMISS_THRESHOLD = 90;
 
 // How far the base layer recedes while the sheet covers it: ~4.5%. Dragging the sheet away
-// eases that back toward full size rather than receding further — scaling down about the
+// eases that back toward full size rather than receding further, scaling down about the
 // centre lifts everything below the midpoint, so receding read as the lesson lurching upward
 // (worst on the APK, where the full-screen stage puts the image well below centre). Easing
 // back lets the drag preview the state a release settles into, which is where tap-to-close
@@ -47,27 +45,10 @@ export type PracticeSheetProps = {
   isDarkMode?: boolean;
   isDesktopWeb?: boolean;
   colors: ThemeColors;
-  // The lesson content this sheet rises to cover — rendered as the receding base layer.
+  // The lesson content this sheet rises to cover, rendered as the receding base layer.
   baseLayer: React.ReactNode;
   children: React.ReactNode;
-  // A mode the student can switch on for this visit (Game Mode, Timer Mode), shown as a
-  // labelled button in the header's free right-hand side: the same place in every lesson
-  // type, and inside height the header already has. Not drawn on desktop web, where the
-  // header is only a thin strip.
-  headerAction?: PracticeSheetHeaderAction | null;
 };
-
-export type PracticeSheetHeaderAction = {
-  label: string;
-  icon: React.ComponentProps<typeof MaterialIcons>['name'];
-  active: boolean;
-  onPress: () => void;
-  accessibilityLabel: string;
-};
-
-// Kept clear of the drag zone, like the collapse button on the other side: a plain
-// pressable can lose the gesture race against the sheet's drag-to-dismiss.
-const HEADER_ACTION_RESERVED_WIDTH = 160;
 
 const PracticeSheet: React.FC<PracticeSheetProps> = ({
   open,
@@ -78,9 +59,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
   colors,
   baseLayer,
   children,
-  headerAction = null,
 }) => {
-  const shownHeaderAction = isDesktopWeb ? null : headerAction;
   const palette = {
     scrim: withColorAlpha(isDarkMode ? '#000000' : '#2B2620', isDarkMode ? 0.56 : SCRIM_MAX_OPACITY),
     background: colors.background,
@@ -97,7 +76,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
   const isMobileWeb = Platform.OS === 'web' && !isDesktopWeb;
   const collapseButtonSize = scaleValue(34, webLessonScale);
   // A little breathing room above the button so it doesn't sit flush against the sheet's
-  // top edge — small enough that the header stays much tighter than the native one.
+  // top edge, small enough that the header stays much tighter than the native one.
   const collapseButtonTop = scaleValue(isMobileWeb ? 3 : 4, webLessonScale);
 
   const openProgress = useSharedValue(open ? 1 : 0);
@@ -171,7 +150,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
     // Saturates at 35% of the progress rather than tracking it linearly: a half-transparent
     // full-screen sheet with the lesson showing through it is what reads as a flash, so the
     // sheet goes opaque almost immediately and the slide carries the rest of the motion.
-    // Closing is the mirror — it stays solid on the way down and only fades at the very end.
+    // Closing is the mirror, it stays solid on the way down and only fades at the very end.
     // The scrim and the receding base layer still use the full, smooth ramp below.
     opacity: interpolate(openProgress.value, [0, 0.35, 1], [0, 1, 1], Extrapolation.CLAMP),
     transform: [{ translateY: translateY.value + dragY.value }],
@@ -228,7 +207,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
             {
               backgroundColor: palette.background,
               // The boxShadow/border edge effect below renders as an odd transparent-grey
-              // halo on native — keep it web-only and let the sheet's own background carry
+              // halo on native, keep it web-only and let the sheet's own background carry
               // the separation on native instead.
               borderTopWidth: Platform.OS === 'web' ? 1.5 : 0,
               borderTopColor: palette.edge,
@@ -242,7 +221,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
               styles.sheetHeader,
               {
                 // Both mobile branches stay tall enough to fully contain the collapse button,
-                // so it never overflows into the content below — that's what lets the screens
+                // so it never overflows into the content below, that's what lets the screens
                 // underneath drop the minHeight/paddingLeft they reserved to dodge it.
                 height: isDesktopWeb
                   ? Math.min(scaleValue(12, webLessonScale), 14)
@@ -254,7 +233,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
               },
             ]}
           >
-            {/* The pill is purely visual — always centered on the full header — while the
+            {/* The pill is purely visual, always centered on the full header, while the
                 draggable zone below is inset from the left so it never competes with the
                 back button's own touch target for the same gesture arena. */}
             <View pointerEvents="none" style={styles.dragZone}>
@@ -271,13 +250,13 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
               />
             </View>
             <GestureDetector gesture={dragGesture}>
-              <View style={[styles.dragTouchZone, shownHeaderAction && { right: HEADER_ACTION_RESERVED_WIDTH }]} />
+              <View style={styles.dragTouchZone} />
             </GestureDetector>
           </View>
           <View style={styles.content}>
             {children}
           </View>
-          {/* Rendered above the (short) header and the content below it — the button is
+          {/* Rendered above the (short) header and the content below it, the button is
               taller than the compact header, so it would otherwise get visually and
               functionally covered by the content that starts right where the header ends. */}
           <View
@@ -294,46 +273,6 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
               onPress={onClose}
             />
           </View>
-          {shownHeaderAction && (
-            <View
-              style={[
-                styles.collapseButtonSlot,
-                { top: collapseButtonTop, right: scaleValue(12, webLessonScale) },
-              ]}
-            >
-              <Pressable
-                onPress={shownHeaderAction.onPress}
-                hitSlop={{ top: 6, bottom: 8, left: 8, right: 8 }}
-                accessibilityRole="button"
-                accessibilityLabel={shownHeaderAction.accessibilityLabel}
-                accessibilityState={{ selected: shownHeaderAction.active }}
-                style={({ pressed }) => [
-                  styles.headerAction,
-                  {
-                    height: collapseButtonSize,
-                    backgroundColor: shownHeaderAction.active ? colors.primary : colors.card,
-                    borderColor: shownHeaderAction.active ? colors.primary : colors.border,
-                    opacity: pressed ? 0.75 : 1,
-                  },
-                ]}
-              >
-                <MaterialIcons
-                  name={shownHeaderAction.icon}
-                  size={17}
-                  color={shownHeaderAction.active ? colors.buttonText : colors.text}
-                />
-                <Text
-                  numberOfLines={1}
-                  style={[
-                    styles.headerActionText,
-                    { color: shownHeaderAction.active ? colors.buttonText : colors.text },
-                  ]}
-                >
-                  {shownHeaderAction.label}
-                </Text>
-              </Pressable>
-            </View>
-          )}
         </View>
       </Animated.View>
     </View>
@@ -341,7 +280,7 @@ const PracticeSheet: React.FC<PracticeSheetProps> = ({
 };
 
 // A shadow needs to paint outside the sheet's own rounded-corner clip, so it lives on this
-// wrapper instead of the (overflow:hidden) sheet view itself. Web-only — on native this
+// wrapper instead of the (overflow:hidden) sheet view itself. Web-only, on native this
 // boxShadow rendered as an odd transparent-grey border/halo instead of a soft shadow.
 const getSheetShadow = (isDarkMode: boolean) => (
   Platform.OS === 'web'
@@ -352,7 +291,7 @@ const getSheetShadow = (isDarkMode: boolean) => (
       }
     // The wrapper keeps its elevation on Android because that's what drives native
     // stacking (dropping it put the sheet behind the lesson), but the shadow it casts
-    // reads as a grey border along the sheet's edge — so paint that shadow transparent.
+    // reads as a grey border along the sheet's edge, so paint that shadow transparent.
     : { shadowColor: 'transparent' }
 );
 
@@ -391,7 +330,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     zIndex: 10,
-    // Keep elevation: on Android it drives sibling stacking, not just the shadow —
+    // Keep elevation: on Android it drives sibling stacking, not just the shadow:
     // dropping it put the whole sheet behind the base layer.
     elevation: 10,
   },
@@ -421,7 +360,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   // Starts to the right of the back button's own touch target so the two never compete for
-  // the same gesture arena — a plain TouchableOpacity can otherwise lose that race.
+  // the same gesture arena, a plain TouchableOpacity can otherwise lose that race.
   dragTouchZone: {
     position: 'absolute',
     top: 0,
@@ -430,22 +369,10 @@ const styles = StyleSheet.create({
     right: 0,
   },
   dragHandle: {},
-  headerAction: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 13,
-    borderRadius: 999,
-    borderWidth: 1.5,
-  },
-  headerActionText: {
-    fontSize: 14,
-    fontWeight: '800',
-  },
   collapseButtonSlot: {
     position: 'absolute',
     zIndex: 5,
-    // Keep elevation (Android stacking), but this wrapper has no background of its own —
+    // Keep elevation (Android stacking), but this wrapper has no background of its own:
     // the shadow it casts is a square grey halo drawn around the round button inside it,
     // since Android casts from this view's own (unrounded) outline, not its child's.
     elevation: 5,

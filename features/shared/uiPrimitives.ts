@@ -2,8 +2,6 @@ import type { ViewStyle } from 'react-native';
 import type { ThemeColors } from '../settings/ThemeContext';
 import { FRESH_COLORS, FRESH_COLORS_DARK } from './freshDirection';
 
-
-
 export const withColorAlpha = (color: string, alpha: number): string => {
   const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
   if (!match) return color;
@@ -13,10 +11,6 @@ export const withColorAlpha = (color: string, alpha: number): string => {
 
   return `rgba(${(value >> 16) & 255}, ${(value >> 8) & 255}, ${value & 255}, ${clampedAlpha})`;
 };
-
-
-
-
 
 export const uiRadii = {
   card: 15,
@@ -37,10 +31,6 @@ export const uiRadii = {
 type ShadowLevel = 'soft' | 'raised' | 'strong';
 type ButtonTone = 'primary' | 'secondary' | 'danger' | 'warning' | 'special';
 
-
-
-
-
 export const DESIGN_ACCENTS = {
   blue: { solid: FRESH_COLORS.primaryBlue, shadow: FRESH_COLORS.primaryBlueShadow, soft: '#DBEAFE', softDark: '#173259' },
   teal: { solid: '#17B8A6', shadow: '#0F8A7D', soft: '#CCFBF1', softDark: '#0F332F' },
@@ -50,12 +40,6 @@ export const DESIGN_ACCENTS = {
   green: { solid: '#22B573', shadow: '#178256', soft: '#DCFCE7', softDark: '#123625' },
   grey: { solid: '#94A3B8', shadow: '#64748B', soft: '#F1F5F9', softDark: '#28303D' },
 } as const;
-
-
-
-
-
-
 
 export const LESSON_CHROME_COLORS = {
   pageBackground: FRESH_COLORS.pageBackground,
@@ -121,20 +105,12 @@ export const selectionTrayTokens = {
   },
 } as const;
 
-
-
-
-
-
 export const grammarGameTokens = {
   light: {
     panelSurface: '#FFFDF9',
     panelBorder: '#FFFDF9',
     panelBottom: '#FFFDF9',
     panelShadow: '#000000',
-
-
-
 
     promptSurface: '#7692FF',
     promptBorder: '#7692FF',
@@ -170,8 +146,6 @@ export const grammarGameTokens = {
     wordChipBorder: FRESH_COLORS.hairline,
     wordChipBottom: FRESH_COLORS.hairline,
     wordChipText: FRESH_COLORS.inkPrimary,
-
-
 
     selectedWordSurface: '#7692FF',
     selectedWordBorder: '#7692FF',
@@ -316,11 +290,6 @@ export const getGrammarGameColors = (colors: ThemeColors, isDarkMode: boolean) =
       wordChipText: colors.text,
     }),
 
-
-
-
-
-
   correctSurface: '#22C55E',
   correctBorder: '#16A34A',
   correctBottom: '#15803D',
@@ -329,19 +298,11 @@ export const getGrammarGameColors = (colors: ThemeColors, isDarkMode: boolean) =
   feedbackBorder: '#16A34A',
   feedbackText: '#FFFFFF',
 
-
-
   selectedWordText: '#FFFFFF',
   checkButtonBg: colors.primary,
   buttonBackground: colors.buttonBackground ?? colors.primary,
   buttonText: colors.buttonText,
 });
-
-
-
-
-
-
 
 export const getSoftShadow = (
   isDarkMode: boolean,
@@ -370,8 +331,6 @@ export const getSoftShadow = (
     boxShadow: `${hard} ${offsetColor}, 0px ${Math.round(blur / 3)}px ${blur}px rgba(0,0,0,${ambientAlpha})`,
   } as ViewStyle;
 };
-
-
 
 const LINEN_CARD_RADIUS = 14;
 

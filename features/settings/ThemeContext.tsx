@@ -38,11 +38,6 @@ const TEXT_SIZE_LEVEL_KEY = '@text_size_level';
 
 export type TextSizeLevel = 'normal' | 'large' | 'xlarge';
 
-
-
-
-
-
 export const TEXT_SCALE_BY_LEVEL: Record<TextSizeLevel, number> = {
   normal: 1,
   large: 1.15,
@@ -277,8 +272,6 @@ export const ThemeProvider = ({ children }: { children: React.ReactNode }) => {
   const systemColorScheme = useColorScheme();
   const [isDarkMode, setIsDarkMode] = useState(() => Appearance.getColorScheme() === 'dark');
 
-
-
   const [hasExplicitThemeChoice, setHasExplicitThemeChoice] = useState(false);
   const [isThemeLoaded, setIsThemeLoaded] = useState(false);
   const [textSizeLevel, setTextSizeLevel] = useState<TextSizeLevel>('normal');
@@ -462,9 +455,6 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
 
     loadPreferences();
   }, []);
-
-
-
 
   useEffect(() => {
     if (hasExplicitThemeChoice) return;
@@ -825,8 +815,8 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
   usePageBackgroundColor(colors.background);
 
 
-  // One object per actual change: built fresh on every render, it re-rendered every
-  // screen and component that reads the theme (about fifty) each time the provider rendered.
+  // Memoised so the screens and components that read the theme (about fifty) re-render
+  // only when one of these values changes.
   const contextValue = useMemo(() => ({
     isDarkMode,
     colors,
@@ -860,8 +850,8 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
     isSoundEffectsEnabled,
     toggleSoundEffects,
     updateSoundEffects,
-    // The "Fewer animations" setting was removed; the phone's own reduce-motion setting still
-    // applies. A value saved by an earlier version is ignored.
+    // There is no in-app "Fewer animations" setting: the phone's own reduce-motion setting
+    // applies, and any stored value is ignored.
     isReduceAnimationsEnabled: false,
     toggleReduceAnimations,
     isTodayCardEnabled,

@@ -13,8 +13,6 @@ type PillToggleProps = {
   trackOffColor?: string;
   accessibilityLabel?: string;
 
-
-
   scale?: number;
 };
 
@@ -32,8 +30,8 @@ export default function PillToggle({
     Animated.timing(knobPosition, {
       toValue: value ? 1 : 0,
       duration: 160,
-      // translateX (below) is native-drivable, unlike the `left` this used to animate —
-      // the knob now slides on the UI thread instead of per-frame JS layout work.
+      // translateX (below) can run on the native driver, unlike `left`: the knob slides on
+      // the UI thread without per-frame JS layout work.
       useNativeDriver: true,
     }).start();
   }, [value, knobPosition]);

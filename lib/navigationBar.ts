@@ -9,13 +9,6 @@ try {
   NavigationBar = null;
 }
 
-
-
-
-
-
-
-
 export async function setNavigationBar({
   color = 'transparent',
   buttonStyle = 'light',
@@ -39,9 +32,6 @@ export async function setNavigationBar({
   }
 }
 
-
-
-
 export async function hideNavigationBar() {
   await setNavigationBar({
     visibility: 'hidden',
@@ -50,9 +40,6 @@ export async function hideNavigationBar() {
     buttonStyle: 'light',
   });
 }
-
-
-
 
 export async function showNavigationBar(
   color = '#000000',

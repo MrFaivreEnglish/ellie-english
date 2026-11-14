@@ -5,9 +5,6 @@ type SoundWaveIconProps = {
   color?: string;
 };
 
-
-
-
 export default function SoundWaveIcon({ size = 20, color = '#4BBAF4' }: SoundWaveIconProps) {
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">

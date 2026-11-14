@@ -15,7 +15,7 @@ describe('level rewards', () => {
   });
 
   // There are currently fewer rewards than levels, so some levels are bare. What matters is
-  // that the shortfall is shared out — never two bare levels in a row, and no dead stretch
+  // that the shortfall is shared out, never two bare levels in a row, and no dead stretch
   // before the finale. Add enough art and the schedule packs densely again on its own.
   it('never leaves two levels in a row without a reward', () => {
     const levels = new Set(rewardLevels());

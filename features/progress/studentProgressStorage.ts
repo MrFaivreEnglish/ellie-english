@@ -120,9 +120,9 @@ export const restoreLocalStudentProgressSnapshot = async (snapshot: LocalStudent
   try {
     await AsyncStorage.multiSet(snapshot.entries);
   } catch {}
-  // The unlocks were just put back in storage behind the cache's back: without this the
-  // restored Game Mode and Timer Mode unlocks stayed invisible until the app restarted, and
-  // the next unlock overwrote them.
+  // The unlocks were just put back in storage behind the cache's back. Without this the
+  // restored Game Mode and Timer Mode unlocks stay invisible until the app restarts, and
+  // the next unlock overwrites them.
   forgetModeUnlockCache();
 };
 

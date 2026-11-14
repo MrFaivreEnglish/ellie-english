@@ -11,10 +11,6 @@ export function DesktopTypographyProvider({
   children,
   mode = 'fit',
 
-
-
-
-
   maxScale,
 }: {
   children: React.ReactNode;

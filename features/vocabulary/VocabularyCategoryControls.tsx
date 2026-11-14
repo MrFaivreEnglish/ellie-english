@@ -23,9 +23,6 @@ type ThemeColors = {
 type VocabularyCategoryControlsProps = {
   railMode?: boolean;
 
-
-
-
   railScale?: number;
   mode: VocabularyMode;
   sheetMode: VocabularyMode | null;
@@ -112,8 +109,6 @@ export default function VocabularyCategoryControls({
           styles.categoryPickerButton,
           isAndroidLesson && styles.categoryPickerButtonAndroid,
 
-
-
           railMode && styles.categoryPickerButtonRail,
           railMode
             ? {
@@ -150,7 +145,7 @@ export default function VocabularyCategoryControls({
           adjustsFontSizeToFit
           minimumFontScale={0.82}
         >
-          {/* Nothing selected reads as just "Category" — the ": All" suffix added length
+          {/* Nothing selected reads as just "Category", the ": All" suffix added length
               without meaning, and the button is what you tap to pick one anyway. */}
           {selectedCategories.length ? activeCategoryLabel : categoryPickerLabel}
         </Text>
@@ -193,7 +188,7 @@ export default function VocabularyCategoryControls({
                 paddingHorizontal: Math.round(10 * railScale),
                 gap: Math.round(4 * railScale),
               },
-          // A bit smaller than the first native bump — 40px read as too large next to the
+          // A bit smaller than the first native bump, 40px read as too large next to the
           // shuffle/direction row below it.
           isAndroidLesson && !railMode && {
             height: 36,
@@ -247,9 +242,6 @@ export default function VocabularyCategoryControls({
       </TouchableOpacity>
     );
   };
-
-
-
 
   const renderShuffleFlashcardsButton = () => {
     if (!railMode || mode !== 'flashcards') return null;
@@ -371,7 +363,7 @@ export default function VocabularyCategoryControls({
                 gap: Math.round(7 * railScale),
                 paddingHorizontal: Math.round(12 * railScale),
               },
-          // A bit smaller than "Save words" was first bumped to on native — 40px read as
+          // A bit smaller than "Save words" was first bumped to on native, 40px read as
           // too large next to the shuffle/direction row below it.
           isAndroidLesson && !railMode && {
             height: 36,
@@ -438,7 +430,7 @@ export default function VocabularyCategoryControls({
   const hasControls = Boolean(categoryButton || progressButton || shuffleButton || directionButton || audioToggle);
 
   // With nothing to show, the row's own minHeight/margins still reserved a gap above the
-  // exercise below it — collapse to nothing instead of an empty spacer.
+  // exercise below it, collapse to nothing instead of an empty spacer.
   if (!hasControls) return null;
 
   return (
@@ -456,7 +448,7 @@ export default function VocabularyCategoryControls({
 
         // Desktop still insets this row on the left to clear the overlaid collapse button.
         // With no category picker the row is short, so that one-sided padding reads as
-        // off-centre — match it on the right. (Mobile no longer insets at all.)
+        // off-centre, match it on the right. (Mobile has no inset.)
         !categoryButton && isDesktopWebLesson && !railMode && { paddingRight: 70 },
 
         railMode && styles.categoryControlsRail,
@@ -485,7 +477,7 @@ const styles = StyleSheet.create({
   categoryControlsRow: {
     position: 'relative',
     zIndex: 5,
-    // Keep elevation (Android stacking), but this row has no background of its own — the
+    // Keep elevation (Android stacking), but this row has no background of its own, the
     // shadow it casts is a full-width grey band behind the rounded pills sitting in it,
     // since Android casts from this view's own (unrounded, invisible) outline.
     elevation: 5,
@@ -509,8 +501,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     marginTop: 0,
   },
-  // The collapse button is contained by the sheet header now, so this row no longer has to
-  // reserve height or a left inset to dodge it.
+  // The collapse button sits in the sheet header, so on mobile this row needs no reserved
+  // height or left inset.
   categoryControlsRowWithCollapseMobile: {},
   categoryControlsRowWithCollapseDesktop: {
     minHeight: 52,
@@ -533,7 +525,7 @@ const styles = StyleSheet.create({
   categoryPickerButton: {
     position: 'relative',
     zIndex: 6,
-    // Elevation is only for stacking (the dropdown anchors to this button) — the shadow it
+    // Elevation is only for stacking (the dropdown anchors to this button), the shadow it
     // cast made this pill look raised next to Audio Mode / Save Words, which have none.
     elevation: 6,
     shadowColor: 'transparent',
@@ -560,8 +552,6 @@ const styles = StyleSheet.create({
     borderRadius: 999,
     paddingHorizontal: 12,
   },
-
-
 
   audioMatchToggleRail: {
     height: 44,
@@ -638,11 +628,6 @@ const styles = StyleSheet.create({
     gap: 7,
   },
 
-
-
-
-
-
   progressModeButtonAndroid: {
     flexShrink: 1,
     minWidth: 0,
@@ -669,8 +654,6 @@ const styles = StyleSheet.create({
     height: 20,
     borderRadius: 6,
   },
-
-
 
   categoryControlsRail: {
     position: 'relative',

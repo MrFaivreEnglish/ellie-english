@@ -6,8 +6,6 @@ import { getActivePackCode, getLiveContentSnapshot } from './liveContentStorage'
 
 const CUSTOM_VOCABULARY_LESSONS_KEY = 'CUSTOM_VOCABULARY_LESSONS_V1';
 
-
-
 const REMOTE_VOCABULARY_LESSONS_CACHE_KEY = 'REMOTE_VOCABULARY_LESSONS_CACHE_V1';
 const DELETED_VOCABULARY_LESSON_IDS_KEY = 'DELETED_VOCABULARY_LESSON_IDS_V1';
 const RETIRED_CUSTOM_VOCABULARY_LESSON_IDS = new Set([
@@ -147,11 +145,6 @@ const readDeletedLessonIds = async () => {
 const writeDeletedLessonIds = async (ids: Set<string>) => {
   await AsyncStorage.setItem(DELETED_VOCABULARY_LESSON_IDS_KEY, JSON.stringify([...ids]));
 };
-
-
-
-
-
 
 // grouped (the default): a lesson whose words have group names comes back with its words in titled groups,
 // the shape the built-in lessons use, so every screen shows the groups. The old admin tool asks for the flat list.

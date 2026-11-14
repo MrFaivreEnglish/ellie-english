@@ -80,9 +80,8 @@ interface CompletionModalProps {
 const normalizeXP = (value: number) => (Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
 
 // The "120 / 200 XP, 80 to Level 3" line, counting up with the bar. It holds the per-frame
-// progress as its own state, so each frame re-renders this one line of text — not the whole
-// screen, which used to happen about a hundred times per claim, exactly while the XP was
-// being banked. The number is derived from the animation value, so it is right even when the
+// progress as its own state, so each frame re-renders this one line of text and not the whole
+// screen while the XP is being banked. The number is derived from the animation value, so it is right even when the
 // bar jumps straight to the end (reduced motion) or switches level.
 function XpBarCaption({
   anim,
@@ -192,7 +191,7 @@ export default function VocabularyCompletionModal({
 
   const timerModeAvailable = timerModeAvailableProp ?? timerModeUnlocked;
   const earnedThisSessionXP = normalizeXP(matchingSessionXp);
-  // XP is banked on claim, so the stored total read on open is the pre-session one —
+  // XP is banked on claim, so the stored total read on open is the pre-session one:
   // the post-session total is that plus what's about to be claimed.
   const previousXPBeforeSession = currentXP;
   const totalAfterSessionXP = currentXP + earnedThisSessionXP;
@@ -505,7 +504,7 @@ export default function VocabularyCompletionModal({
     setClaimingXP(true);
     replaySoundEffect(claimPlayer);
 
-    // This is the moment the session's XP is actually banked — the bar animation below
+    // This is the moment the session's XP is actually banked, the bar animation below
     // is just the visual for it, so kick off the write here rather than waiting on it.
     void Promise.resolve(onClaimXP?.()).catch(() => {});
 
@@ -564,11 +563,11 @@ export default function VocabularyCompletionModal({
     defaultContinueAction();
   };
 
-  // Enter activates the same primary action the "Claim XP"/"Continue" button does —
+  // Enter activates the same primary action the "Claim XP"/"Continue" button does:
   // without this, a browser's default Enter behavior on a still-focused exercise
   // input (e.g. Fill/Write's) could fire instead and exit the screen entirely. The
   // exercise's hidden input can still be focused underneath this overlay, so blur it
-  // first — otherwise its own onSubmitEditing could react to the same keypress before
+  // first, otherwise its own onSubmitEditing could react to the same keypress before
   // this listener gets a chance to.
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined' || typeof document === 'undefined') return undefined;
@@ -1018,7 +1017,7 @@ const styles = StyleSheet.create({
     borderWidth: 3,
     paddingVertical: 16,
     paddingHorizontal: 18,
-    // boxShadow only — a native elevation shadow composites separately from this card's
+    // boxShadow only, a native elevation shadow composites separately from this card's
     // reveal fade, showing through the half-transparent card as a grey plate with a hard edge.
     boxShadow: '0px 6px 16px rgba(151,105,15,0.16)',
   },

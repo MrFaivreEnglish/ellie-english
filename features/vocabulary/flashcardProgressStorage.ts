@@ -123,12 +123,6 @@ export const getLearnedFlashcardKeysByLesson = async (): Promise<Map<string, Set
   return cloneLearnedByLesson(await learnedByLessonCache);
 };
 
-
-
-
-
-
-
 const parseRecencyMap = (raw: string | null) => {
   const recency = new Map<string, string>();
 

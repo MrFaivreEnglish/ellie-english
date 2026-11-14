@@ -14,25 +14,10 @@ interface GrammarFillExerciseProps {
   colors: ThemeColors;
   isDarkMode: boolean;
 
-
-
-
-
   practiceSheetReady?: boolean;
-
-
-
-
-
 
   keyboardDismissed?: boolean;
   onKeyboardRestore?: () => void;
-
-
-
-
-
-
 
   reservesKeyboardSpace?: boolean;
   layoutHeight?: number;
@@ -70,10 +55,6 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
   const isDesktopWeb = isDesktopWebWidth(width);
   const webLessonScale = getWebLessonScale(width, height);
 
-
-
-
-
   const isScaledLayout = isDesktopWeb || webLessonScale > 1;
   const inputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
   const [fillAnswer, setFillAnswer] = useState('');
@@ -93,9 +74,6 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
     androidFocusRetries: Platform.OS === 'android',
   });
 
-
-
-
   const isSubmitRefocusPendingRef = useRef(false);
 
   const handleFillAnswerChange = useCallback((value: string) => {
@@ -107,24 +85,9 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
     setFillAnswer('');
   }, [exercise?.question, exercise?.answer]);
 
-
-
-
-
-
-
-
-
-
-
-
-
   // Waiting for sheet readiness avoids an Android keyboard-resize race during entrance.
   useEffect(() => {
     if (!practiceSheetReady || !exercise) return;
-
-
-
 
     if (isDesktopWeb) {
       inputRef.current?.focus();
@@ -144,9 +107,6 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
     try {
       if (isCorrect) {
         await onCorrect(exercise.answer);
-
-
-
 
         // Feedback transitions can consume the first Android focus request.
         focusInputSequence([0, 180, 1900]);
@@ -177,8 +137,6 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
     if (keyboardDismissed || isSubmitRefocusPendingRef.current) return;
     focusInput(120);
   }, [focusInput, keyboardDismissed]);
-
-
 
   useEffect(() => {
     if (!keyboardDismissed) return;
@@ -257,9 +215,6 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
         ref={optionsContainerRef}
         onLayout={(e) => onOptionsLayout(e.nativeEvent.layout.y)}
 
-
-
-
         style={[styles.fillContainer, { maxWidth: desktopCardMaxWidth }]}
       >
         <View
@@ -310,9 +265,6 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
                 styles.fillInput,
                 styles.fillInputDesktopWeb,
 
-
-
-
                 { paddingLeft: scaleValue(44, webLessonScale), paddingRight: scaleValue(44, webLessonScale) },
                 { fontSize: controlFontSize },
                 { color: grammarGame.answerText },
@@ -362,8 +314,6 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
                   { color: grammarGame.buttonText },
                   styles.checkAnswerButtonTextDesktop,
 
-
-
                   { fontSize: scaleValue(isRoomyDesktop ? 19 : 18, webLessonScale) },
                 ]}
               >
@@ -377,16 +327,9 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
     );
   }
 
-
-
-
-
-
-
-
-  // Screens with real vertical headroom — a tall phone, or native running full-screen with
-  // no browser chrome eating into the viewport — get a noticeably bigger card instead of the
-  // same fixed size everywhere; the card used to leave a large unused gap under the prompt.
+  // Screens with real vertical headroom, a tall phone, or native running full-screen with
+  // no browser chrome eating into the viewport, get a noticeably bigger card instead of the
+  // same fixed size everywhere, which leaves a large unused gap under the prompt.
   const availableStageHeight = layoutHeight ?? height;
   const roomFactor = clampNumber((availableStageHeight - 560) / 220, 0, 1);
   const inputHeight = scaleValue(reservesKeyboardSpace ? 60 + 12 * roomFactor : 72 + 18 * roomFactor, webLessonScale);
@@ -495,11 +438,6 @@ export default React.memo(GrammarFillExercise);
 
 const styles = StyleSheet.create({
 
-
-
-
-
-
   fillContainer: {
     width: '90%',
     alignSelf: 'center',
@@ -553,9 +491,6 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     borderWidth: 0,
 
-
-
-
     paddingLeft: 44,
     paddingRight: 44,
   },
@@ -590,8 +525,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-
-
 
   checkAnswerButton: {
     height: 52,

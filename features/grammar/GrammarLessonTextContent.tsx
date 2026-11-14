@@ -28,9 +28,6 @@ interface GrammarLessonTextContentProps {
   scale?: number;
 }
 
-
-
-
 const renderInlineMarkup = (value: string, boldColor?: string) => {
   const parts = value.split(/(\*\*[^*]+\*\*)/g).filter(Boolean);
   return parts.map((part, index) => {

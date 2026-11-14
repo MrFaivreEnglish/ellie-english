@@ -13,7 +13,7 @@ const XP_KEY = 'TOTAL_XP';
 const DAILY_WORD_XP_PREFIX = 'TYPING_WORD_XP_AWARDED';
 const DAILY_ACTIVITY_XP_PREFIX = 'PRACTICE_XP_AWARDED';
 const DAILY_PRACTICE_PREFIX = 'DAILY_PRACTICE_ACTIVITY';
-// Written by older versions for the daily cap, which is gone; cleaned up with the rest.
+// Keys of the retired daily cap that may still be on a device; deleted with the rest.
 const RETIRED_DAILY_PREFIXES = ['DAILY_GRANTED_XP'];
 const stringSetWriteQueues = new Map<string, Promise<void>>();
 const pendingStringSetAdds = new Map<string, Set<string>>();
@@ -208,7 +208,7 @@ export const clearLocalXPProgress = async () => {
 
 /**
  * Adds XP verbatim. Earning paths go through the batch functions below, which price
- * replays — this stays for corrections and restores, where a figure is already final.
+ * replays, this stays for corrections and restores, where a figure is already final.
  * Every gain is also written to the day's log (with `source`, for the leaderboard chip) and
  * copied to the weekly leaderboard.
  */
@@ -486,7 +486,7 @@ export const awardActivityXPBatch = async (
   { perfect = false, source = 'other' }: SessionXpOptions & { source?: XpSourceId } = {}
 ): Promise<number> => {
   try {
-    // One write per record, not one per item: a 20-question lesson used to queue 40 writes.
+    // One write per record, not one per item.
     await addStringSetValues(
       todayKey(DAILY_PRACTICE_PREFIX),
       items.map((item) => item.activityKey.trim()).filter(Boolean)

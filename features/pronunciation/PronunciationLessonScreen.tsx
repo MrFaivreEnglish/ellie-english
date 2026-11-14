@@ -45,10 +45,6 @@ export default function PronunciationLessonScreen({
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
   const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'scroll', windowHeight);
 
-
-
-
-
   const desktopScale = getDesktopTypographyScale(windowWidth, windowHeight, 'scroll');
   const { colors, isDarkMode, isAndroidStatusBarEnabled } = useTheme();
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);

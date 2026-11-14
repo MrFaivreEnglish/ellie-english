@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Pressable, StyleSheet, useWindowDimensions, Platform, LayoutAnimation, UIManager, Animated, Easing } from 'react-native';
 import Text from '../shared/ThemedText';
-import MaterialIcons from '../shared/ThemedMaterialIcon';
+import ModeToggleChip, { MODE_TOGGLE_HEIGHT, type ModeToggle } from '../shared/ModeToggleChip';
 import { GameCard, MatchingGamePairs, GameState } from '../../types/VocabularyTypes';
 import type { Word } from '../../types/VocabularyTypes';
 import {
@@ -42,8 +42,8 @@ interface MatchingProps {
   isDarkMode: boolean;
   words: Word[];
   timerMode: boolean;
-  // Given when Timer Mode is unlocked for this lesson: shows a button to start or leave it.
-  onToggleTimerMode?: () => void;
+  // Timer Mode button, on a lesson where it has been unlocked (see ModeToggleChip).
+  modeToggle?: ModeToggle | null;
   bestTimeForActiveCategory?: number | null;
   matchingSessionXp?: number;
   lastMatchingXpGain?: number;
@@ -65,7 +65,7 @@ export default function VocabularyMatching({
   isDarkMode,
   words,
   timerMode,
-  onToggleTimerMode,
+  modeToggle = null,
   bestTimeForActiveCategory,
   matchingSessionXp = 0,
   refillOnMatch = false,
@@ -95,8 +95,6 @@ export default function VocabularyMatching({
   const selectedText = isDarkMode ? '#9AD4F5' : '#00416f';
   const tileBorderNeutral = isDarkMode ? '#3A3E48' : colors.border;
 
-
-
   const matchCardShadowColor = isDarkMode ? FRESH_COLORS_DARK.whiteCardShadow : colors.shadow;
   const nowValueColor = isDarkMode ? '#6FC4EE' : '#007cb7';
   const metricNeutralValueColor = isDarkMode ? '#E4E1D8' : '#3e3a2f';
@@ -112,21 +110,12 @@ export default function VocabularyMatching({
   const leftColumnCards = reverseColumns ? matchingGamePairs.french : matchingGamePairs.english;
   const rightColumnCards = reverseColumns ? matchingGamePairs.english : matchingGamePairs.french;
 
-
-
-
   // Mobile web intentionally shares the native two-column sizing path.
   const androidLikeLayout = isAndroid || (Platform.OS === 'web' && !forceAndroidLayout && !isDesktop);
   const layoutHeight = Math.max(availableHeight ?? height, 320);
   const webScale = getWebLessonScale(width, layoutHeight);
 
-
-
-
   const typingCardWebScale = getMatchWriteCardScale(width, isDesktop);
-
-
-
 
   const matchTaskLabelFontSize = isDesktop ? Math.round(10 * typingCardWebScale) : 11;
   const matchMetricLabelFontSize = isDesktop ? Math.round(9 * typingCardWebScale) : 9.5;
@@ -138,16 +127,6 @@ export default function VocabularyMatching({
   const isVeryCompact = !isDesktop && width < VERY_COMPACT_WIDTH;
   const isLarge = (!isDesktop && layoutHeight > LARGE_PHONE_HEIGHT && width >= LARGE_PHONE_WIDTH) || (isDesktop && webScale > 1.04);
 
-
-
-
-
-
-
-
-
-
-
   const desktopBoardScale = isDesktop
     ? clampNumber(Math.min(layoutWidth / 1040, layoutHeight / (560 / 1.1)), 0.94, 2.1)
     : 1;
@@ -157,9 +136,6 @@ export default function VocabularyMatching({
   const footerHeight = isDesktop ? Math.round(footerBaseHeight * desktopBoardScale) : footerBaseHeight;
   const boardTopSpacing = androidLikeLayout ? 6 : isCompact ? 10 : isDesktop ? Math.round(12 * desktopBoardScale) : 12;
   const fullSetSize = matchingGamePairs?.english?.length || 0;
-
-
-
 
   const cardGap = androidLikeLayout
     ? (isAndroid ? (isVeryCompact ? 10 : 12) : (isVeryCompact ? 8 : 10))
@@ -171,13 +147,8 @@ export default function VocabularyMatching({
       : mobileFooterTopGap
     : Math.max(6, Math.round(cardGap * 0.9));
 
-
-
   const footerTopGap = Math.max(isDesktop ? 10 : 8, footerTopGapBase - (isDesktop ? 20 : 10));
   const rowCount = Math.max(1, fullSetSize || pairsPerSet);
-
-
-
 
   const totalSets = getMatchingSetCount(words.length, pairsPerSet);
   const showSetProgress = !refillOnMatch && totalSets > 1;
@@ -192,9 +163,6 @@ export default function VocabularyMatching({
   const MATCH_METRICS_ROW_HEIGHT = timerMode ? 34 : 26;
   const LINEAR_PROGRESS_HEIGHT = isDesktop ? Math.max(3, Math.round(3.5 * typingCardWebScale)) : 4;
 
-
-
-
   const topPaddingDesktop = isDesktop ? 28 : 0;
   const topMetaHeight =
     (showSetProgress ? SEGMENT_ROW_HEIGHT + SEGMENT_ROW_MARGIN_BOTTOM : 0) +
@@ -205,16 +173,10 @@ export default function VocabularyMatching({
     shellHeight - titleHeight - boardTopSpacing - footerTopGap - topMetaHeight - topPaddingDesktop
   );
 
-
-
-
   const rawCardHeight = Math.max(
     1,
     Math.floor((availableBoardHeight - cardGap * (rowCount - 1)) / rowCount)
   );
-
-
-
 
   const desiredDesktopCardHeight = Math.round(
     clampNumber(rawCardHeight * 0.98, 66 * desktopBoardScale, 240 * desktopBoardScale)
@@ -246,8 +208,6 @@ export default function VocabularyMatching({
       : Math.round(clampNumber(100 * desktopBoardScale, 80, Math.max(80, layoutWidth * 0.14)))
     : Math.round(clampNumber(width * 0.002, 0, 5 * desktopBoardScale));
   const desktopFittingColumnWidth = Math.max(180, Math.floor((layoutWidth - desktopColumnGap) / 2));
-
-
 
   const desktopColumnWidth = isHorizontalDesktop
     ? Math.max(210, Math.min(Math.round(400 * desktopBoardScale), desktopFittingColumnWidth))
@@ -541,9 +501,6 @@ export default function VocabularyMatching({
             height: cardHeight,
             maxWidth: '100%',
 
-
-
-
             boxShadow: cardDepthShadow,
             width: '100%',
           },
@@ -590,11 +547,20 @@ export default function VocabularyMatching({
     >
       {belowTitleContent}
 
+      {/* The Timer Mode button sits at the right end of the progress bar, as Game Mode does
+          in grammar. Without it this wrapper changes nothing: the bars keep their own width. */}
+      <View
+        style={[
+          { width: '100%', alignSelf: 'center' },
+          modeToggle && { flexDirection: 'row', alignItems: 'flex-start', maxWidth: progressRowMaxWidth },
+        ]}
+      >
       {showSetProgress && (
         <View
           style={[
             styles.matchSetProgressRow,
-            { height: SEGMENT_ROW_HEIGHT, marginBottom: SEGMENT_ROW_MARGIN_BOTTOM, width: '100%', maxWidth: progressRowMaxWidth, alignSelf: 'center' },
+            { height: SEGMENT_ROW_HEIGHT, marginBottom: SEGMENT_ROW_MARGIN_BOTTOM },
+            modeToggle ? { flex: 1 } : { width: '100%', maxWidth: progressRowMaxWidth, alignSelf: 'center' },
           ]}
         >
           {Array.from({ length: totalSets }).map((_, index) => {
@@ -606,9 +572,6 @@ export default function VocabularyMatching({
                 style={[
                   styles.matchSetSegment,
                   {
-
-
-
 
                     backgroundColor: isCompleteSet
                       ? accentColor
@@ -628,15 +591,14 @@ export default function VocabularyMatching({
           style={[
             styles.progressContainer,
             isCompact && styles.progressContainerCompact,
-            { marginTop: 0, marginBottom: SUMMARY_ROW_MARGIN_BOTTOM, width: '100%', maxWidth: progressRowMaxWidth, alignSelf: 'center' },
+            { marginTop: 0, marginBottom: SUMMARY_ROW_MARGIN_BOTTOM },
+            modeToggle ? { flex: 1 } : { width: '100%', maxWidth: progressRowMaxWidth, alignSelf: 'center' },
           ]}
         >
           <View
             style={[
               styles.progressBar,
               isCompact && styles.progressBarCompact,
-
-
 
               isDesktop && { height: LINEAR_PROGRESS_HEIGHT, borderRadius: 999 },
               { backgroundColor: colors.progressTrack },
@@ -646,35 +608,25 @@ export default function VocabularyMatching({
           </View>
         </View>
       )}
+      {modeToggle && (
+        <ModeToggleChip
+          toggle={modeToggle}
+          isDarkMode={isDarkMode}
+          // On phones it rises into the empty right side of the sheet header above, so the
+          // thin bar keeps its height and nothing below moves.
+          style={{
+            marginLeft: 10,
+            marginRight: 8,
+            marginTop: isDesktop ? 0 : -(MODE_TOGGLE_HEIGHT - (showSetProgress ? SEGMENT_ROW_HEIGHT : 4)),
+          }}
+        />
+      )}
+      </View>
 
       <View style={[styles.matchMetricsRow, { marginBottom: statsToBoardGap, width: '100%', maxWidth: progressRowMaxWidth, alignSelf: 'center' }]}>
-        <View style={styles.matchTaskGroup}>
-          {/* With the clock running the row also holds Now and Best, so the button stands in
-              for the label instead of squeezing it. */}
-          {!(timerMode && onToggleTimerMode) && (
-            <Text style={[styles.matchTaskLabel, { fontSize: matchTaskLabelFontSize }, { color: nowValueColor }]} numberOfLines={1}>
-              Match the pairs
-            </Text>
-          )}
-          {onToggleTimerMode && (
-            <Pressable
-              onPress={onToggleTimerMode}
-              hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }}
-              accessibilityRole="button"
-              accessibilityLabel={timerMode ? 'Leave Timer Mode' : 'Start Timer Mode'}
-              accessibilityState={{ selected: timerMode }}
-              style={[
-                styles.timerModeToggle,
-                {
-                  backgroundColor: timerMode ? colors.primary : 'transparent',
-                  borderColor: timerMode ? colors.primary : metricLabelColor,
-                },
-              ]}
-            >
-              <MaterialIcons name="timer" size={14} color={timerMode ? colors.buttonText : metricLabelColor} />
-            </Pressable>
-          )}
-        </View>
+        <Text style={[styles.matchTaskLabel, { fontSize: matchTaskLabelFontSize }, { color: nowValueColor }]} numberOfLines={1}>
+          Match the pairs
+        </Text>
 
         <View style={styles.matchMetricsGroup}>
           {timerMode && (
@@ -737,9 +689,6 @@ const styles = StyleSheet.create({
     position: 'relative',
     justifyContent: 'flex-start',
   },
-
-
-
 
   matchingBoardWrapMobile: {
     flex: 1,
@@ -819,22 +768,6 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.7,
     flexShrink: 1,
-  },
-  matchTaskGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexShrink: 1,
-    minWidth: 0,
-  },
-  // 24 px: no taller than the row's own metrics, so the header height does not change.
-  timerModeToggle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   matchMetricsGroup: {
     flexDirection: 'row',

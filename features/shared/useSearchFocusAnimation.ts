@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
-
-
 export function useSearchFocusAnimation(hasText: boolean, inactiveColor: string, activeColor: string) {
   const [isFocused, setIsFocused] = useState(false);
   const isActive = isFocused || hasText;

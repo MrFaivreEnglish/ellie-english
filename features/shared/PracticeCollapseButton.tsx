@@ -9,7 +9,7 @@ export type PracticeCollapseButtonProps = {
   colors: ThemeColors;
   isDarkMode: boolean;
   isDesktopWeb: boolean;
-  // Optional — defaults to computing its own from the window if the caller
+  // Optional, defaults to computing its own from the window if the caller
   // hasn't already worked one out (PracticeSheet passes its own to avoid a
   // second useWindowDimensions read).
   scale?: number;

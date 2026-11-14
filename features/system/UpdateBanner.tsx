@@ -11,7 +11,7 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 // network), which means a downloaded update would otherwise sit unused until
 // the next cold start. This offers it as soon as it has landed instead.
 //
-// It only ever offers — never reloads on its own. A silent restart mid-quiz
+// It only ever offers, never reloads on its own. A silent restart mid-quiz
 // would throw away whatever the student was in the middle of.
 export default function UpdateBanner() {
   const { colors, isDarkMode } = useTheme();

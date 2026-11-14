@@ -5,13 +5,6 @@ import { isDesktopWebWidth } from '../shared/responsiveLayout';
 
 export type VocabularyMode = 'flashcards' | 'matching' | 'typing';
 
-
-
-
-
-
-
-
 export function useLessonSheetLayout(isAndroidStatusBarEnabled: boolean) {
   const insets = useSafeAreaInsets();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
@@ -19,9 +12,6 @@ export function useLessonSheetLayout(isAndroidStatusBarEnabled: boolean) {
 
   const isAndroidLesson = Platform.OS === 'android' || useApkPreviewLayout;
   const isWebLessonLayout = Platform.OS === 'web' && !useApkPreviewLayout;
-
-
-
 
   const isDesktopWebLesson = isWebLessonLayout && isDesktopWebWidth(screenWidth, undefined, screenHeight);
 

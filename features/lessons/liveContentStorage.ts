@@ -217,4 +217,3 @@ export const setLiveContentSnapshotCache = async (snapshot: LiveContentSnapshot)
     payload: normalizePayload(snapshot.payload ?? emptyPayload()),
   }, null);
 };
-

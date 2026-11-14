@@ -3,14 +3,6 @@ import { Platform } from 'react-native';
 export const clampNumber = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
-
-
-
-
-
-
-
-
 export const NARROW_TRAY_WIDTH = 430;
 
 export const NARROW_CARD_WIDTH = 480;
@@ -26,16 +18,7 @@ export const LARGE_PHONE_HEIGHT = 900;
 
 export const DESKTOP_WEB_MIN_WIDTH = 768;
 
-
-
-
-
-
 export const TABLET_MAX_WIDTH = 1366;
-
-
-
-
 
 const TABLET_LANDSCAPE_MAX_ASPECT_RATIO = 1.5;
 
@@ -54,29 +37,11 @@ export const isTabletWebViewport = (width: number, height: number) => {
 
 export const COMPACT_VIEWPORT_HEIGHT = 760;
 
-
-
 export const COMPACT_STAGE_HEIGHT = 700;
-
-
-
-
-
-
-
-
-
-
-
 
 // Pass height when tablet web must remain on the mobile layout path.
 export const isDesktopWebWidth = (width: number, threshold = DESKTOP_WEB_MIN_WIDTH, height?: number) =>
   Platform.OS === 'web' && width >= threshold && !(height != null && isTabletWebViewport(width, height));
-
-
-
-
-
 
 export const isCompactViewport = (
   width: number,
@@ -96,46 +61,23 @@ export const getWebAppContentMaxWidth = (windowWidth: number) => {
 
 export type DesktopTypographyMode = 'fit' | 'scroll';
 
-
-
-
-
-
-
 const SCALE_REFERENCE_WIDTH = 1280 / 1.1;
 const SCALE_REFERENCE_HEIGHT = 720 / 1.1;
 
-
-
-
 const DESKTOP_SCALE_MAX = 1.9;
-
-
 
 const MOBILE_SCALE_FLOOR = 0.94;
 
-// Fairphone 4's ~412px CSS viewport — the single reference phone/tablet scaling is anchored
+// Fairphone 4's ~412px CSS viewport, the single reference phone/tablet scaling is anchored
 // to (scale === 1 there). Tablets are not a separate design; they're this same curve
 // continuing upward as the device gets bigger than the reference phone.
 const PHONE_SCALE_REFERENCE_WIDTH = 412;
 const MOBILE_TABLET_SCALE_MAX = 1.35;
 
 // The APK has no browser chrome eating into the viewport and no mobile-web reader expecting
-// "phone-sized" text, so it can afford to sit a bit larger than the shared phone/web curve —
+// "phone-sized" text, so it can afford to sit a bit larger than the shared phone/web curve:
 // mirrors the desktop-only boost pattern below (MATCH_WRITE_DESKTOP_BOOST).
 const NATIVE_SCALE_BOOST = 1.08;
-
-
-
-
-
-
-
-
-
-
-
-
 
 export const getViewportScale = (
   windowWidth: number,
@@ -153,12 +95,6 @@ export const getViewportScale = (
     return Math.round(clampNumber(Math.min(widthScale, heightScale), 1, DESKTOP_SCALE_MAX) * 1000) / 1000;
   }
 
-
-
-
-
-
-
   if (options?.allowMobileDownscale === false) return 1;
 
   // One continuous curve for phone through tablet, anchored at the reference phone's
@@ -172,33 +108,16 @@ export const getViewportScale = (
   return Math.round(clampNumber(boostedScale, MOBILE_SCALE_FLOOR, MOBILE_TABLET_SCALE_MAX) * 1000) / 1000;
 };
 
-
-
-
-
 export const getDesktopTypographyScale = (
   windowWidth: number,
   windowHeight: number,
   mode: DesktopTypographyMode = 'fit'
 ) => getViewportScale(windowWidth, windowHeight, mode);
 
-
-
 export const getWebLessonScale = (windowWidth: number, windowHeight: number) =>
   getViewportScale(windowWidth, windowHeight, 'fit', { enableThreshold: LARGE_WIDTH });
 
-
-
-
-
-
-
-
-
-
 const MATCH_WRITE_SCALE_REFERENCE_WIDTH = 1180 / 1.1;
-
-
 
 const MATCH_WRITE_SCALE_MAX = 1.5;
 const MATCH_WRITE_DESKTOP_BOOST = 1.06;
@@ -214,13 +133,6 @@ export const getMatchWriteCardScale = (width: number, isDesktopWeb: boolean) => 
 
 export const scaleValue = (value: number, scale: number) =>
   Math.round(value * scale);
-
-
-
-
-
-
-
 
 export const fitSlots = (
   availableSpace: number,
@@ -242,23 +154,9 @@ export const getDesktopContentMaxWidth = (
 
   const widthRatio = mode === 'scroll' ? 0.82 : 0.88;
 
-
-
-
-
-
   const cap = mode === 'scroll' ? 1700 : 1900;
   return Math.round(Math.min(cap, Math.max(720, windowWidth * widthRatio)));
 };
-
-
-
-
-
-
-
-
-
 
 // Rounding and tolerance prevent onLayout-to-state feedback from sub-pixel jitter.
 export const commitMeasuredSize = (next: number, tolerance = 1) => (current: number) => {
@@ -266,15 +164,6 @@ export const commitMeasuredSize = (next: number, tolerance = 1) => (current: num
   if (rounded <= 0) return current;
   return Math.abs(current - rounded) > tolerance ? rounded : current;
 };
-
-
-
-
-
-
-
-
-
 
 const SHEET_COMPACT_WIDTH = 480;
 const SHEET_SHORT_HEIGHT = 800;
@@ -302,12 +191,6 @@ export const getSheetDensity = (
   return { effectiveWidth, effectiveHeight, compact, dense, veryShort };
 };
 
-
-
-
-
-
-
 export const getTopSafeAreaInset = (
   platformOS: typeof Platform.OS,
   insetsTop: number,
@@ -318,12 +201,6 @@ export const getTopSafeAreaInset = (
   if (platformOS === 'android' && isAndroidStatusBarEnabled) return insetsTop;
   return 0;
 };
-
-
-
-
-
-
 
 export const BOTTOM_SAFE_AREA_FALLBACK = 16;
 

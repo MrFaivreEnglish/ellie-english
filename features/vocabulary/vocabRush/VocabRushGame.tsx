@@ -56,11 +56,6 @@ const CARD_EXIT_MS = 130;
 
 type ModeKey = 'easy' | 'normal' | 'hard' | 'impossible';
 
-
-
-
-
-
 const MODES: { key: ModeKey; label: string; secondsPerWord: number; xpPerPair: number; emoji: string; tagline: string; accent: string }[] = [
   { key: 'easy', label: 'Easy', secondsPerWord: 3, xpPerPair: 1, emoji: '🐢', tagline: 'Chill vibes only', accent: '#3FA867' },
   { key: 'normal', label: 'Normal', secondsPerWord: 2, xpPerPair: 2, emoji: '🙂', tagline: 'Nice and steady', accent: vocabRushColors.comboValue },
@@ -72,7 +67,7 @@ const MODES: { key: ModeKey; label: string; secondsPerWord: number; xpPerPair: n
 export const MAX_XP_PER_PAIR = Math.max(...MODES.map((m) => m.xpPerPair));
 
 // Rush always draws from the same pool (the student's known words), so there are no
-// per-item keys to dedupe against — a cleared run is one activity, keyed by difficulty.
+// per-item keys to dedupe against, a cleared run is one activity, keyed by difficulty.
 // The first clear on each mode pays in full; clearing it again within the spacing window
 // pays the replay share, the same rule every other mode uses. Without this, Rush was the
 // one earning path with no ceiling at all: clear, replay, repeat, at roughly a level every
@@ -83,13 +78,8 @@ const MIN_MODE_SECONDS = 8;
 const getModeSeconds = (secondsPerWord: number, totalWords: number) =>
   Math.max(MIN_MODE_SECONDS, Math.round(secondsPerWord * Math.max(1, totalWords)));
 
-
-
-
 const CHROME_REFERENCE_HEIGHT = 860;
 const MIN_CHROME_SCALE = 0.62;
-
-
 
 const MAX_CHROME_SCALE = 1.9;
 
@@ -166,7 +156,7 @@ export default function VocabRushGame({
   // Counts matches made while the bonus was active, so endGame can add the extra XP for them.
   const bonusMatchesRef = useRef(0);
   // "Go to account" dismisses the completion card/modal without resetting the round, so
-  // gameOver stays true underneath — track the dismissal separately so it doesn't pop back
+  // gameOver stays true underneath, track the dismissal separately so it doesn't pop back
   // up when the user returns from Account to this still-open screen.
   const [completionAcknowledged, setCompletionAcknowledged] = useState(false);
   const [mode, setMode] = useState<ModeKey | null>(null);
@@ -178,14 +168,9 @@ export default function VocabRushGame({
   const pendingXpRef = useRef(0);
   const pendingActivityKeyRef = useRef('');
 
-
-
-
   const pendingRefillSlotsRef = useRef<{ enIndex: number; frIndex: number }[]>([]);
   const timerPulseAnim = useRef(new Animated.Value(1)).current;
   const timerPulseLoopRef = useRef<Animated.CompositeAnimation | null>(null);
-
-
 
   type CardAnim = { opacity: Animated.Value; scale: Animated.Value; translateY: Animated.Value };
   const cardAnimsRef = useRef<Map<string, CardAnim>>(new Map());
@@ -327,9 +312,6 @@ export default function VocabRushGame({
     setPickerVisible(false);
   };
 
-
-
-
   const endGame = async (finalMatchedCount: number, modeKey: ModeKey, awardXp: boolean) => {
     if (gameEndedRef.current) return;
     gameEndedRef.current = true;
@@ -344,7 +326,7 @@ export default function VocabRushGame({
       // Matches made while the combo bonus was active earn the extra 0.5x on top of the base rate.
       const bonusXp = Math.round(bonusMatchesRef.current * activeMode.xpPerPair * (COMBO_BONUS_MULTIPLIER - 1));
       const finalXp = baseXp + bonusXp;
-      // Banked when the student claims it on the game-over card — see claimSessionXp.
+      // Banked when the student claims it on the game-over card, see claimSessionXp.
       pendingXpRef.current = finalXp;
       pendingActivityKeyRef.current = buildRunActivityKey(modeKey);
       // Clearing the same board again today is worth a fraction, so the card has to show
@@ -365,11 +347,6 @@ export default function VocabRushGame({
     setSessionXp(granted);
     return granted;
   }, []);
-
-
-
-
-
 
   const isFocused = useIsFocused();
   const wasFocusedRef = useRef(isFocused);
@@ -524,9 +501,6 @@ export default function VocabRushGame({
     if (paused || inputLocked) return;
     if (!board[column][index]) return;
 
-
-
-
     const otherColumn = column === 'en' ? 'fr' : 'en';
     if (selected[otherColumn] === null) {
       triggerSelectionHaptic();
@@ -599,9 +573,6 @@ export default function VocabRushGame({
   const statsRowHeight = Math.max(timerFontSize, statLabelFontSize + statValueFontSize + 2);
   const instructionLineHeight = instructionFontSize + 6;
 
-
-
-
   const chromeHeight =
     containerPaddingV +
     backButtonSize +
@@ -609,14 +580,8 @@ export default function VocabRushGame({
     instructionMarginTop + instructionLineHeight +
     gridMarginTop;
 
-
-
   const chromeSafetyMargin = 20;
   const gridHeight = Math.max(boardSize * 30, availableHeight - chromeHeight - chromeSafetyMargin);
-
-
-
-
 
   const cardWidth = Math.round(columnWidth * (windowWidth < 480 ? 0.86 : 0.9));
   const cardHeightFromBudget = (gridHeight - (boardSize - 1) * rowGap) / boardSize;
@@ -1002,10 +967,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   cardDefault: {
-
-
-
-
 
     ...Platform.select({
       web: { boxShadow: '0 4px 10px rgba(0,0,0,0.05)' } as any,

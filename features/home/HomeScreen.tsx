@@ -74,12 +74,6 @@ const TILE_ICONS: Record<string, number> = {
   Settings: SETTINGS_ICON_SOURCE,
 };
 
-
-
-
-
-
-
 const cleanDisplayName = (value: string) => value.trim().replace(/\s+/g, ' ');
 
 const getFirstName = (value: string) => {
@@ -133,18 +127,10 @@ export default function HomeScreen() {
   const { colors, isDarkMode, isAndroidStatusBarEnabled, isShinyElliePresentationMode } = useTheme();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
 
-
-
-
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
-
-
-
 
   const isTabletDevice = !isDesktopWeb && Math.min(windowWidth, windowHeight) >= 600;
   const isScaledWeb = isDesktopWeb || isTabletDevice;
-
-
 
   const {
     isLoading: isAccountLoading,

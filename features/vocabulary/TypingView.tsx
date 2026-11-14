@@ -182,11 +182,6 @@ const buildTheme = (colors?: ThemeColors) => {
   };
 };
 
-
-
-
-
-
 const FEEDBACK_ALMOST_AVATAR_BG = '#F7E3B0';
 const FEEDBACK_ALMOST_BUBBLE_BG = '#F9EED1';
 const FEEDBACK_ALMOST_TEXT = '#765900';
@@ -218,28 +213,13 @@ export default function TypingView({
   const responsiveHeight = layoutHeight ?? height;
   const isDesktopWeb = isDesktopWebProp ?? (!forceAndroidLayout && isDesktopWebWidth(width));
 
-
-
-
-
   // Design scaling must not react to the keyboard-shrunk viewport.
   const stableViewportHeight = useStableViewportHeight();
   const webScale = getWebLessonScale(width, stableViewportHeight);
 
-
-
-
   const typingWebScale = isDesktopWeb ? Math.min(webScale * 1.06, 1.7) : webScale;
 
-
-
-
   const cardWidthWebScale = getMatchWriteCardScale(width, isDesktopWeb);
-
-
-
-
-
 
   const keyboardMode = keyboardVisible && !isDesktopWeb;
   const inputRef = useRef<React.ElementRef<typeof TextInput> | null>(null);
@@ -321,7 +301,7 @@ export default function TypingView({
   const prevStreakRef = useRef(streak);
 
   // "Go to account" dismisses the completion modal without resetting the session, so
-  // isSessionComplete stays true underneath — track that dismissal separately so the
+  // isSessionComplete stays true underneath, track that dismissal separately so the
   // modal doesn't pop back up when the user returns from Account to this still-open screen.
   const [completionDismissedForAccount, setCompletionDismissedForAccount] = useState(false);
   useEffect(() => {
@@ -395,10 +375,6 @@ export default function TypingView({
     typeof currentWord?.sourceLesson?.title === 'string'
       ? currentWord.sourceLesson.title.trim()
       : '';
-
-
-
-
 
   const shouldReserveKeyboardSpace = reservesSoftKeyboardSpace(width);
 
@@ -542,24 +518,14 @@ export default function TypingView({
   } = usePersistentExerciseKeyboard({
     inputRef,
     // Tapping empty space dismisses the keyboard (same as Fill). That has to switch this
-    // hook off, not just call Keyboard.dismiss() — its Android focus retries would
+    // hook off, not just call Keyboard.dismiss(), its Android focus retries would
     // otherwise refocus the input a few hundred ms later and reopen the keyboard.
     enabled: !isFinished && !keyboardDismissed,
     androidFocusRetries: Platform.OS === 'android' || forceAndroidLayout,
   });
   const shouldAutoFocusInput = isScreenFocused;
 
-
-
-
-
   const isSubmitRefocusPendingRef = useRef(false);
-
-
-
-
-
-
 
   const handleInputFocus = useCallback(() => {
     // Tapping back into the field opts back into the keyboard staying open.
@@ -645,8 +611,6 @@ export default function TypingView({
       return;
     }
 
-
-
     focusOnExerciseChange();
   }, [focusOnExerciseChange, practiceSheetReady, shouldKeepKeyboardOpen, typingIndex]);
 
@@ -658,18 +622,13 @@ export default function TypingView({
 
   // Mirrors Fill: disabling the hook should already stop it refocusing, but Fill also kills
   // any in-flight focus timer and blurs the field outright, and that's the version that
-  // actually holds on Android — a retry queued a moment before the tap would otherwise
+  // actually holds on Android, a retry queued a moment before the tap would otherwise
   // still land and pull the keyboard straight back up.
   useEffect(() => {
     if (!keyboardDismissed) return;
     clearFocusTimeouts();
     inputRef.current?.blur();
   }, [clearFocusTimeouts, keyboardDismissed]);
-
-
-
-
-
 
   useEffect(() => {
     if (!shouldKeepKeyboardOpen || !practiceSheetReady) {
@@ -738,7 +697,7 @@ export default function TypingView({
     if (typingIndex === 0) {
       progressBarAnim.setValue(target);
     } else {
-      // Native-drivable because the fill scales rather than animating its width — a width
+      // Native-drivable because the fill scales rather than animating its width, a width
       // percentage would force a JS-thread layout pass on every frame.
       Animated.timing(progressBarAnim, { toValue: target, duration: 300, useNativeDriver: true }).start();
     }
@@ -769,13 +728,10 @@ export default function TypingView({
 
   const translateTargetLabel = promptLabel === 'English' ? 'French' : 'English';
 
-
-
-
   const renderMobileContent = () => {
     // responsiveHeight is the real *measured* stage height (via layoutHeight), so it already
     // reflects however much browser chrome or a category button actually ate into the
-    // viewport on this device — mobile web doesn't need a lower ceiling than native here, and
+    // viewport on this device, mobile web doesn't need a lower ceiling than native here, and
     // capping it low was leaving real headroom (e.g. on a phone browser with a shrunk-but-tall
     // viewport) unused. The floor must also stay low enough to shrink when a category button
     // eats space above, or the card renders at the floor regardless of how much room is left.
@@ -791,7 +747,7 @@ export default function TypingView({
       keyboardMode ? 172 : 150
     ));
     // Native and mobile-web differ only by how much room is actually measured
-    // (responsiveHeight/keyboardMode), not by a separate per-OS number — the phone-size
+    // (responsiveHeight/keyboardMode), not by a separate per-OS number, the phone-size
     // curve (webScale) covers "this device has more room" instead of an isAndroid fork.
     const promptFontSize = scaleValue(keyboardMode ? 28 : 38, webScale);
     const promptLineHeight = scaleValue(keyboardMode ? 34 : 46, webScale);
@@ -811,7 +767,7 @@ export default function TypingView({
       <Pressable
         onPress={() => {
           // Same as Fill: flip the flag first so the persistent-keyboard hook's Android
-          // focus retries are cleared, then dismiss on the next tick — a same-tick dismiss
+          // focus retries are cleared, then dismiss on the next tick, a same-tick dismiss
           // races those timers and gets silently reopened.
           setKeyboardDismissed(true);
           inputRef.current?.blur();
@@ -820,7 +776,7 @@ export default function TypingView({
         style={[
           styles.contentContainer,
           {
-            // Matches the practice sheet's own surface (theme.background) — this is a
+            // Matches the practice sheet's own surface (theme.background), this is a
             // passive wrapper, not a card, so it should blend into the sheet rather than
             // stand out as a distinctly-colored block. The actual interactive pieces inside
             // (input, buttons) keep theme.card so they still read as tappable surfaces.
@@ -864,8 +820,6 @@ export default function TypingView({
               style={[
                 styles.writeProgressTrack,
 
-
-
                 { height: Math.round(6 * typingWebScale) },
                 { backgroundColor: theme.progressBg },
               ]}
@@ -876,7 +830,7 @@ export default function TypingView({
                   {
                     backgroundColor: theme.primary,
                     // Full width scaled from the left edge, rather than an animated width
-                    // percentage — this form can run on the native driver.
+                    // percentage, this form can run on the native driver.
                     width: '100%',
                     transformOrigin: 'left',
                     transform: [{
@@ -1271,9 +1225,6 @@ export default function TypingView({
     );
   };
 
-
-
-
   const renderDesktopContent = () => {
     const interactiveCardMinHeight = Math.round(clampNumber(
       responsiveHeight * 0.80,
@@ -1292,7 +1243,7 @@ export default function TypingView({
         style={[
           styles.contentContainer,
           {
-            // Matches the practice sheet's own surface (theme.background) — see the same
+            // Matches the practice sheet's own surface (theme.background), see the same
             // fix in renderMobileContent; this passive wrapper should blend into the sheet.
             backgroundColor: theme.background,
             paddingTop: 0,
@@ -1331,7 +1282,7 @@ export default function TypingView({
                   {
                     backgroundColor: theme.primary,
                     // Full width scaled from the left edge, rather than an animated width
-                    // percentage — this form can run on the native driver.
+                    // percentage, this form can run on the native driver.
                     width: '100%',
                     transformOrigin: 'left',
                     transform: [{
@@ -1504,7 +1455,7 @@ export default function TypingView({
                   !strictMode && styles.inputWithHint,
                   {
                     color: theme.text,
-                    // Matches the surrounding card (theme.card), same as the mobile input —
+                    // Matches the surrounding card (theme.card), same as the mobile input:
                     // theme.inputBackground (colors.surfaceAlt) painted a mismatched tint here.
                     backgroundColor: theme.card,
                     paddingVertical: inputVerticalPadding,
@@ -1738,7 +1689,7 @@ export default function TypingView({
     );
   };
 
-  // Prefer the figure resolved at session end — it applies the bonus and the replay
+  // Prefer the figure resolved at session end, it applies the bonus and the replay
   // discount exactly as the claim will, where this fallback only approximates the bonus by
   // rounding the sum rather than each word.
   const displayedTypingSessionXp = resolvedSessionXp
@@ -2125,7 +2076,7 @@ const styles = StyleSheet.create({
     height: '100%',
   },
   feedbackOverlay: {
-    // Fills whatever it's nested in exactly — the answer-panel wrapper, not the prompt —
+    // Fills whatever it's nested in exactly, the answer-panel wrapper, not the prompt:
     // so feedback covers the input/Check button while the prompt stays visible above it.
     // The card itself stretches to fill this (flex: 1 below) rather than sitting centered
     // at its own intrinsic size, so it actually covers the panel instead of leaving gaps
@@ -2216,8 +2167,6 @@ const styles = StyleSheet.create({
     marginBottom: 0,
   },
 
-
-
   writeMetaBlockDesktopTopGap: {
     paddingTop: 36,
   },
@@ -2242,8 +2191,6 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 14,
   },
-
-
 
   writeMetricsRowMobile: {
     justifyContent: 'flex-end',
@@ -2490,18 +2437,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
 
-
-
-
-
   promptAnswerGroup: {
     flex: 1,
     minHeight: 0,
     width: '100%',
-
-
-
-
 
     justifyContent: 'flex-start',
   },
@@ -2513,8 +2452,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 460,
     position: 'relative',
-
-
 
   },
   promptPanel: {
