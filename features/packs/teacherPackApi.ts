@@ -213,21 +213,9 @@ const postAdmin = async (body: Record<string, unknown>) => {
   return readJson(await fetch(ENDPOINT(), { method: 'POST', headers: headers(token), body: JSON.stringify(body) }));
 };
 
-export const fetchNameRules = async (): Promise<NameRule[]> => {
-  const payload = await postAdmin({ action: 'admin-name-rules' });
-  return Array.isArray(payload.rules)
-    ? payload.rules.filter((rule: any): rule is NameRule =>
-        typeof rule?.word === 'string' && (rule.kind === 'part' || rule.kind === 'exact' || rule.kind === 'allow'))
-    : [];
-};
-
 export const addNameRule = async (word: string, kind: NameRuleKind): Promise<NameRule> => {
   const payload = await postAdmin({ action: 'admin-name-rule-add', word, kind });
   return { word: String(payload.word ?? word), kind };
-};
-
-export const removeNameRule = async (word: string): Promise<void> => {
-  await postAdmin({ action: 'admin-name-rule-remove', word });
 };
 
 // The rule word the name breaks, or null when the name is allowed.

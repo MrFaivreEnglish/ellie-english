@@ -1,20 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Text from './StudioFontText';
 import { useTheme } from './studioTokens';
-import { fetchAdminLeaderboard, renameStudent, resetStudentXp, type AdminStudentRow } from './teacherPackApi';
-import { confirmDestructive } from '../lessons/admin/adminDialogs';
+import { fetchAdminLeaderboard, type AdminStudentRow } from './teacherPackApi';
 import { useStudioText } from './studioText';
 import { Banner } from './StudioParts';
-import { Button, Card, PageHeader, Pill, Segmented } from './StudioUI';
-import { NameFilterCard } from './StudioNameFilter';
-import { styles as studio } from './studioStyles';
+import { Card, PageHeader, Pill, Segmented } from './StudioUI';
 import { getXPLevel } from '../progress/xpLevels';
 
 type Scope = 'week' | 'year' | 'all';
 
 // The owner's view of the leaderboard: every student with an account (the students' own board shows only the top 20, and
-// leaves out those who hid themselves or have no XP yet), for this week or the school year.
+// leaves out those who hid themselves, are banned or have no XP yet), for this week, the school year or all time.
+// Names are looked after on the Students page.
 export function LeaderboardPage() {
   const { colors } = useTheme();
   const { t } = useStudioText();
@@ -22,8 +20,6 @@ export function LeaderboardPage() {
   const [students, setStudents] = useState<AdminStudentRow[] | null>(null);
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
-  const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
 
   const load = useCallback(async (next: Scope) => {
     setIsLoading(true);
@@ -44,36 +40,6 @@ export function LeaderboardPage() {
 
   const hiddenCount = students?.filter((student) => student.hidden).length ?? 0;
   const blockedCount = students?.filter((student) => student.blockedName).length ?? 0;
-
-  const resetXp = (student: AdminStudentRow) =>
-    confirmDestructive(t('lbResetXp'), t('lbConfirmResetXp', { name: student.name, xp: student.totalXp ?? student.xp }), async () => {
-      setIsSaving(true);
-      setError('');
-      try {
-        await resetStudentXp(student.id);
-        await load(scope);
-      } catch (caught) {
-        setError(caught instanceof Error ? caught.message : t('somethingWrong'));
-      } finally {
-        setIsSaving(false);
-      }
-    });
-
-  const saveRename = async () => {
-    if (!renaming) return;
-    setIsSaving(true);
-    setError('');
-    try {
-      const name = await renameStudent(renaming.id, renaming.name);
-      setStudents((current) => current?.map((student) => (student.id === renaming.id ? { ...student, name, blockedName: false } : student)) ?? null);
-      setRenaming(null);
-      void load(scope);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : t('somethingWrong'));
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   return (
     <View style={s.page}>
@@ -118,9 +84,9 @@ export function LeaderboardPage() {
                 </Text>
               </View>
               {students.map((student, index) => (
-                <View key={`${student.place}-${student.username}`} style={index > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }}>
                 <View
-                  style={s.row}
+                  key={`${student.place}-${student.username}`}
+                  style={[s.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
                   accessible
                   accessibilityLabel={`${student.place}. ${student.name}, ${student.totalXp != null ? `Level ${getXPLevel(student.totalXp)}, ` : ''}${student.xp} XP${student.hidden ? `, ${t('lbHidden')}` : ''}${student.blockedName ? `, ${t('lbBlockedName')}` : ''}`}
                 >
@@ -140,56 +106,12 @@ export function LeaderboardPage() {
                   </View>
                   <Text style={[s.xp, { color: student.xp > 0 ? colors.text : colors.secondaryText }]}>{student.xp} XP</Text>
                 </View>
-                {renaming?.id === student.id ? (
-                  <View style={s.renameRow}>
-                    <TextInput
-                      value={renaming.name}
-                      onChangeText={(name) => setRenaming({ id: student.id, name })}
-                      onSubmitEditing={() => void saveRename()}
-                      maxLength={40}
-                      autoFocus
-                      autoCorrect={false}
-                      editable={!isSaving}
-                      accessibilityLabel={t('lbRenameLabel', { name: student.name })}
-                      style={[studio.input, s.renameInput, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.surface }]}
-                    />
-                    <Button label={t('save')} onPress={() => void saveRename()} small disabled={isSaving || !renaming.name.trim()} />
-                    <Button label={t('cancel')} onPress={() => setRenaming(null)} variant="ghost" small disabled={isSaving} />
-                  </View>
-                ) : (
-                  !!student.id && (
-                    <View style={s.actions}>
-                      <Pressable
-                        onPress={() => setRenaming({ id: student.id, name: student.name })}
-                        accessibilityRole="button"
-                        accessibilityLabel={t('lbRenameLabel', { name: student.name })}
-                        style={s.renameLink}
-                      >
-                        <Text style={[s.renameText, { color: colors.link }]}>{t('lbRename')}</Text>
-                      </Pressable>
-                      {(student.totalXp ?? student.xp) > 0 && (
-                        <Pressable
-                          onPress={() => resetXp(student)}
-                          disabled={isSaving}
-                          accessibilityRole="button"
-                          accessibilityLabel={t('lbResetXpLabel', { name: student.name })}
-                          style={s.renameLink}
-                        >
-                          <Text style={[s.renameText, { color: colors.secondaryText }]}>{t('lbResetXp')}</Text>
-                        </Pressable>
-                      )}
-                    </View>
-                  )
-                )}
-                </View>
               ))}
             </>
           )}
           <Text style={[s.note, { color: colors.secondaryText }]}>{t('lbNote')}</Text>
         </Card>
       )}
-
-      <NameFilterCard onChanged={() => void load(scope)} />
     </View>
   );
 }
@@ -210,9 +132,4 @@ const s = StyleSheet.create({
   username: { fontSize: 12, fontWeight: '600' },
   xp: { fontSize: 15, fontWeight: '800' },
   note: { fontSize: 13, lineHeight: 18, marginTop: 14 },
-  renameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap', paddingBottom: 10 },
-  renameInput: { flexGrow: 1, flexBasis: 200 },
-  actions: { flexDirection: 'row', gap: 18, marginTop: -8 },
-  renameLink: { minHeight: 44, justifyContent: 'center' },
-  renameText: { fontSize: 13, fontWeight: '700', textDecorationLine: 'underline' },
 });
