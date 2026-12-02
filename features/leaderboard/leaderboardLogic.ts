@@ -3,10 +3,11 @@
 // (supabase/migrations/20261029100000_leaderboard.sql); this file only reads its answer.
 
 import { EMAIL_LIKE_SOURCE, looksLikeEmail } from '../shared/looksLikeEmail';
+import { getXPLevel } from '../progress/xpLevels';
 
 export { EMAIL_LIKE_SOURCE };
 
-export type LeaderboardScope = 'week' | 'year';
+export type LeaderboardScope = 'week' | 'year' | 'all';
 
 export type LeaderboardRow = {
   place: number;
@@ -18,6 +19,8 @@ export type LeaderboardRow = {
   // The picture and border colour the student chose. Null until their choice has reached the server.
   avatarId: string | null;
   colorId: string | null;
+  // Everything the student has earned, which gives their level. Missing from older servers.
+  totalXp?: number | null;
 };
 
 export type LeaderboardData = {
@@ -87,12 +90,13 @@ export const parseLeaderboard = (raw: unknown): LeaderboardData | null => {
           key: typeof row.key === 'string' ? row.key : String(place),
           avatarId: typeof row.avatarId === 'string' && row.avatarId ? row.avatarId : null,
           colorId: typeof row.colorId === 'string' && row.colorId ? row.colorId : null,
+          totalXp: row.totalXp == null ? null : toInt(row.totalXp),
         }];
       })
     : [];
 
   return {
-    scope: record.scope === 'year' ? 'year' : 'week',
+    scope: record.scope === 'year' || record.scope === 'all' ? record.scope : 'week',
     weekStart: typeof record.weekStart === 'string' ? record.weekStart : '',
     total: toInt(record.total),
     hidden: record.hidden === true,
@@ -169,8 +173,13 @@ export const initialOf = (name: string) => {
   return first ? first.toUpperCase() : '?';
 };
 
-export const rowLabel = (row: LeaderboardRow, xpWord = 'XP') =>
-  `${ordinal(row.place)} place, ${row.me ? 'You' : row.name}, ${row.xp} ${xpWord}`;
+// The student's level, from their total XP; null when the server did not send it.
+export const rowLevel = (row: LeaderboardRow) => (row.totalXp == null ? null : getXPLevel(row.totalXp));
+
+export const rowLabel = (row: LeaderboardRow, xpWord = 'XP') => {
+  const level = rowLevel(row);
+  return `${ordinal(row.place)} place, ${row.me ? 'You' : row.name}, ${level ? `Level ${level}, ` : ''}${row.xp} ${xpWord}`;
+};
 
 // ---------------------------------------------------------------------------------------------
 // What changed since the student last looked (weekly board only)

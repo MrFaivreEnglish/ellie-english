@@ -18,9 +18,8 @@ import { createMixedGrammarLesson } from '../../content/lessons/grammarRegistry'
 import { getDesktopContentMaxWidth, getDesktopTypographyScale, getTopSafeAreaInset, isDesktopWebWidth, NARROW_CARD_WIDTH, NARROW_TRAY_WIDTH } from '../shared/responsiveLayout';
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import type { ResolvedChapterAppLink } from '../../content/lessons/lessonTypes';
-import { getLessonImage, getLessonSheetImageUris, getSerializableVocabularyLesson } from '../vocabulary/vocabularyUtils';
+import { getLessonImage, getSerializableVocabularyLesson } from '../vocabulary/vocabularyUtils';
 import { getLessonWords } from '../vocabulary/knownWords';
-import { Image as ExpoImage } from 'expo-image';
 import { getMenuCopy } from '../shared/menuCopy';
 import LessonHighlightBadge from '../shared/LessonHighlightBadge';
 import { getLessonHighlightKind, useSeenLessonHighlights, type LessonHighlightKind } from '../shared/lessonHighlights';
@@ -211,39 +210,6 @@ export default function LessonsScreen() {
 
     return map;
   }, [bundledChapterLinkOverrides, localChapterLinkOverrides]);
-
-  // Download the sheets for the years a student keeps open, so they're already on the
-  // phone when class Wi-Fi isn't. Sheets already in expo-image's disk cache are skipped,
-  // so each one only costs data once.
-  useEffect(() => {
-    if (openChapterLevels.size === 0) return;
-
-    const options = linkOptions;
-    const uris = new Set<string>();
-    const addSheets = (link: ResolvedChapterAppLink | null) => {
-      if (link?.target === 'vocabulary') getLessonSheetImageUris(link.lesson).forEach((uri) => uris.add(uri));
-    };
-
-    effectiveChapterCategories
-      .filter((category) => openChapterLevels.has(category.title))
-      .forEach((category) => {
-        category.lessons.forEach((lesson) => {
-          const override = chapterLinkOverrideMap.get(makeChapterLinkOverrideId(category.title, lesson.title));
-          if (override?.appLink) {
-            addSheets(resolveChapterAppLink({
-              label: lesson.title,
-              target: override.appLink.target,
-              lessonTitle: override.appLink.lessonTitle,
-              ...(override.appLink.lessonId ? { lessonId: override.appLink.lessonId } : {}),
-            }, options));
-          }
-          if (lesson.liveAppLink) addSheets(resolveChapterAppLink(lesson.liveAppLink, options));
-          (lesson.appLinks ?? []).forEach((link) => addSheets(resolveChapterAppLink(link, options)));
-        });
-      });
-
-    if (uris.size > 0) ExpoImage.prefetch([...uris], 'disk').catch(() => {});
-  }, [chapterLinkOverrideMap, effectiveChapterCategories, liveVocabularyLessons, openChapterLevels]);
 
   const refreshLiveContent = React.useCallback(async () => {
     const [overrides, chapters, vocabularyLessons] = await Promise.all([

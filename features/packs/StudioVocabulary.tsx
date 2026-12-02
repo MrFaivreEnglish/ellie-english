@@ -25,7 +25,8 @@ import {
 } from './teacherPackLogic';
 import { matchesQuery } from './searchLogic';
 import { moveVisible, splitVocabulary, vocabularyIsEdited, withoutAppCopies } from './promotedLogic';
-import { builtInWordsOf, setHiddenFor, setOwnerOnlyFor, withoutEmpty } from './builtInEditHelpers';
+import { builtInWordsOf, layoutOf, setHiddenFor, setOwnerOnlyFor, setPositions, withoutEmpty } from './builtInEditHelpers';
+import { arrangeVocabularyCategories, categoryOrderKey, orderVocabularyCategories, sortByPosition } from '../lessons/builtInEdits';
 import { ownerOnlyLessonIds } from './packLibrary';
 import { tableToWordText } from './wordTable';
 import { useEditorRegistration, type RegisterEditor } from './studioEditor';
@@ -132,21 +133,90 @@ export function VocabularyPage({
     return next.length === draft.lessons.length ? {} : { lessons: next };
   };
 
+  // The category each lesson is built in, and the categories as students see them after the owner's moves.
+  const originalCategory = useMemo(() => {
+    const byId = new Map<string, string>();
+    vocabularyCategories.forEach((category) => category.lessons.forEach((lesson: any) => byId.set(String(lesson.id), category.title)));
+    return byId;
+  }, []);
+  const arranged = useMemo(() => arrangeVocabularyCategories(vocabularyCategories, edits.vocabulary), [edits.vocabulary]);
+  const moveTargets = useMemo(() => {
+    // The categories of the app, then the ones made by your own Studio lessons.
+    const titles = [
+      ...arranged.map((category) => category.title),
+      ...vocabularyCategories.map((category) => category.title),
+      ...draft.lessons.map((lesson) => String(lesson.category ?? '').trim()).filter(Boolean),
+    ];
+    const seen = new Set<string>();
+    return titles
+      .filter((title) => {
+        const key = title.toLowerCase();
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
+      .map((title) => ({ key: title, label: title }));
+  }, [arranged, draft.lessons]);
+  const moveLesson = (id: string, target: { key: string } | { newName: string }) => {
+    const name = 'key' in target ? target.key : target.newName;
+    const back = name.trim().toLowerCase() === (originalCategory.get(id) ?? '').toLowerCase();
+    // A new category starts the lesson without a place: it shows at the top until the category is ordered.
+    onChange({ builtInEdits: { ...edits, vocabulary: withoutEmpty(edits.vocabulary, id, { ...(edits.vocabulary[id] ?? {}), category: back ? undefined : name.trim(), position: undefined }) } });
+  };
+
+  // Every category students see, in their order: the ones made only by your own lessons come first, as in the app.
+  const categoryOrder = useMemo(() => {
+    const known = new Set(arranged.map((category) => category.title.toLowerCase()));
+    const own: string[] = [];
+    draft.lessons.forEach((lesson) => {
+      const title = String(lesson.category ?? '').trim() || 'Custom';
+      if (known.has(title.toLowerCase())) return;
+      known.add(title.toLowerCase());
+      own.push(title);
+    });
+    const titles = orderVocabularyCategories([...own.map((title) => ({ title })), ...arranged], edits.vocabulary).map((category) => category.title);
+    return {
+      items: titles.map((title) => ({ key: title, label: title })),
+      onReorder: (keys: string[]) => onChange({ builtInEdits: { ...edits, vocabulary: setPositions(edits.vocabulary, keys.map(categoryOrderKey)) } }),
+    };
+    // onChange and edits change together with edits.vocabulary.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arranged, draft.lessons, edits.vocabulary]);
+
+  // Your own lessons by category, as the app lists them: at the top of their category, the last written first.
+  const ownByCategory = useMemo(() => {
+    const byCategory = new Map<string, TeacherLesson[]>();
+    [...yours].reverse().forEach((lesson) => {
+      const key = (String(lesson.category ?? '').trim() || 'Custom').toLowerCase();
+      byCategory.set(key, [...(byCategory.get(key) ?? []), lesson]);
+    });
+    return byCategory;
+  }, [yours]);
+
   const groups = useMemo<BuiltInGroup[]>(
-    () =>
-      vocabularyCategories
-        .map((category) => ({
-          key: category.title,
-          title: category.title,
-          items: category.lessons
+    () => {
+      const known = new Set(arranged.map((category) => category.title.toLowerCase()));
+      const ownOnly = yours
+        .map((lesson) => String(lesson.category ?? '').trim() || 'Custom')
+        .filter((title) => {
+          if (known.has(title.toLowerCase())) return false;
+          known.add(title.toLowerCase());
+          return true;
+        })
+        .map((title) => ({ title, lessons: [] as any[] }));
+      return orderVocabularyCategories([...ownOnly, ...arranged], edits.vocabulary)
+        .map((category) => {
+          const items = category.lessons
             .map((lesson: any) => {
               const id = String(lesson.id);
               const edit = edits.vocabulary[id];
               const words = countLessonWords(lesson);
+              const from = edit?.category ? originalCategory.get(id) : undefined;
+              const meta = [words > 0 ? t('builtInMetaWords', { count: words }) : '', from ? t('movedFrom', { name: from }) : ''].filter(Boolean).join(' · ');
               return {
                 id,
                 title: edit?.title ?? String(lesson.title),
-                meta: words > 0 ? t('builtInMetaWords', { count: words }) : undefined,
+                meta: meta || undefined,
                 hidden: !!edit?.hidden,
                 edited: vocabularyIsEdited(edit, lesson),
                 ownerOnly: !!edit?.ownerOnly || promotedIds.has(id),
@@ -154,10 +224,22 @@ export function VocabularyPage({
                 thumb: edit?.thumbnailUrl ? { uri: edit.thumbnailUrl } : getLessonThumbnailSource(lesson),
                 icon: 'style',
               };
-            }),
-        }))
-        .filter((group) => group.items.length > 0),
-    [edits.vocabulary, promotedIds, t]
+            });
+          const own = (ownByCategory.get(category.title.toLowerCase()) ?? []).map((lesson) => ({
+            id: lesson.id,
+            title: lesson.title,
+            hidden: false,
+            edited: false,
+            own: true,
+            thumb: lessonImageSource(lesson.thumbnailUrl),
+            icon: 'style',
+          }));
+          const orderItems = own.length ? sortByPosition([...own, ...items], (item) => edits.vocabulary[item.id]?.position) : undefined;
+          return { key: category.title, title: category.title, items, orderItems };
+        })
+        .filter((group) => group.items.length > 0 || (group.orderItems?.length ?? 0) > 0);
+    },
+    [arranged, yours, ownByCategory, edits.vocabulary, originalCategory, promotedIds, t]
   );
 
   if (view.kind === 'own') {
@@ -239,7 +321,7 @@ export function VocabularyPage({
                     <IconButton icon="arrow-downward" label={`${t('moveDown')}: ${lesson.title}`} disabled={index === yours.length - 1} onPress={() => onChange({ lessons: moveVisible(draft.lessons, lesson.id, 1, (item) => yoursIds.has(item.id)) })} />
                     <Button label={t('edit')} variant="outline" small onPress={() => setView({ kind: 'own', lessonId: lesson.id })} accessibilityLabel={`${t('edit')}: ${lesson.title}`} />
                     <IconButton icon="content-copy" label={`${t('duplicate')}: ${lesson.title}`} onPress={() => onChange({ lessons: duplicateLesson(draft.lessons, lesson.id, t('copySuffix')) })} />
-                    <IconButton icon="delete-outline" label={`${t('remove')}: ${lesson.title}`} onPress={() => onChange({ lessons: draft.lessons.filter((item) => item.id !== lesson.id) })} />
+                    <IconButton icon="delete-outline" label={`${t('remove')}: ${lesson.title}`} onPress={() => onChange({ lessons: draft.lessons.filter((item) => item.id !== lesson.id), ...(edits.vocabulary[lesson.id] ? { builtInEdits: { ...edits, vocabulary: withoutEmpty(edits.vocabulary, lesson.id, null) } } : {}) })} />
                   </View>
                 </View>
               )
@@ -261,7 +343,10 @@ export function VocabularyPage({
           onAdjust={(id) => setView({ kind: 'adjust', id })}
           onSetHidden={(ids, hidden) => onChange({ builtInEdits: { ...edits, vocabulary: setHiddenFor(edits.vocabulary, ids, hidden) }, ...withoutCopies(ids) })}
           onSetOwnerOnly={(ids, ownerOnly) => onChange({ builtInEdits: { ...edits, vocabulary: setOwnerOnlyFor(edits.vocabulary, ids, ownerOnly) } })}
-          onRestore={(id) => onChange({ builtInEdits: { ...edits, vocabulary: withoutEmpty(edits.vocabulary, id, null) } })}
+          onRestore={(id) => onChange({ builtInEdits: { ...edits, vocabulary: withoutEmpty(edits.vocabulary, id, layoutOf(edits.vocabulary[id])) } })}
+          move={{ targets: moveTargets, newLabel: t('newCategoryName'), onMove: moveLesson }}
+          onReorder={(_key, ids) => onChange({ builtInEdits: { ...edits, vocabulary: setPositions(edits.vocabulary, ids) } })}
+          groupOrder={categoryOrder}
         />
       )}
     </View>
@@ -646,7 +731,8 @@ function VocabularyAdjustEditor({
 
   const save = (): Partial<Draft> | null => {
     if (!canSave) return null;
-    const next: VocabularyEdit = {};
+    // Where the lesson is listed and its place there stay as they are.
+    const next: VocabularyEdit = { ...layoutOf(edit) };
     if (edit?.hidden) next.hidden = true;
     if (edit?.ownerOnly) next.ownerOnly = true;
     if (title.trim() !== lesson.title) next.title = title.trim();

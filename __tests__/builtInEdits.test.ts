@@ -88,6 +88,22 @@ describe('built-in chapters', () => {
     expect((edited.appLinks ?? []).every((link) => link.target === 'pronunciation')).toBe(true);
     expect(result[0].lessons[1]).toBe(custom);
   });
+
+  it('puts the chapters of a level in the order the owner chose, around the chapters added in Studio', () => {
+    const [a, b, c] = level.lessons.filter((lesson) => !lesson.isCustom);
+    const custom = { id: 'chapter-1', title: 'Added', url: 'https://x', isCustom: true as const };
+    const idOf = (lesson: { title: string }) => makeChapterEditId(level.title, lesson.title);
+    const result = applyChapterEdits([{ ...level, lessons: [a, custom, b, c] }], {
+      [idOf(c)]: { position: 1 },
+      [idOf(a)]: { position: 2, title: 'Renamed' },
+      [idOf(b)]: { position: 3 },
+    });
+    expect(result[0].lessons.map((lesson) => lesson.title)).toEqual([c.title, 'Added', 'Renamed', b.title]);
+  });
+
+  it('reads and keeps a chapter position', () => {
+    expect(parseChapterEdits({ a: { position: 3 }, b: { position: 0 }, c: { position: 'x' } })).toEqual({ a: { position: 3 } });
+  });
 });
 
 describe('built-in vocabulary lessons', () => {

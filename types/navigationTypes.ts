@@ -1,6 +1,7 @@
 import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { ImageSourcePropType } from 'react-native';
 import type { GrammarLesson, VocabularyLesson } from './lessonTypes';
+import type { WeekResults } from '../features/leaderboard/weekResultsLogic';
 
 
 
@@ -9,7 +10,10 @@ export type RootStackParamList = {
   Home: undefined;
   Account: { openAvatarPicker?: boolean } | undefined;
   MyWords: undefined;
-  Leaderboard: undefined;
+  // focusTitle: moves screen-reader focus to the title, when arriving from Week results.
+  Leaderboard: { focusTitle?: boolean } | undefined;
+  // replay: the final state straight away, no animation ("See results" on the leaderboard).
+  WeekResults: { results: WeekResults; replay?: boolean; from?: 'home' | 'leaderboard' };
   Search: undefined;
   FullImageModal: { source?: ImageSourcePropType; uri?: string; creditLabel?: string; showCredit?: boolean };
   MainTabs: NavigatorScreenParams<TabParamList> | undefined;

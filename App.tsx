@@ -27,6 +27,7 @@ import SettingsScreen from "./features/settings/SettingsScreen";
 import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
 import LeaderboardScreen from "./features/leaderboard/LeaderboardScreen";
+import WeekResultsScreen from "./features/leaderboard/WeekResultsScreen";
 import SearchScreen from "./features/home/SearchScreen";
 import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
 import { applyEntryTeacherCode, isTeacherLinkBlocked } from "./features/packs/packStorage";
@@ -474,6 +475,11 @@ function RootStack() {
         name="Leaderboard"
         component={LeaderboardScreen}
         options={{ headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="WeekResults"
+        component={WeekResultsScreen}
+        options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade', gestureEnabled: false }}
       />
       <RootStackNav.Screen
         name="Search"

@@ -68,6 +68,11 @@ describe('the server and the app read the owner’s edits the same way', () => {
       vocabulary: { '40': { ownerOnly: true }, '41': { ownerOnly: 'yes' }, '42': { ownerOnly: true, hidden: true, title: 'X' }, '43': { ownerOnly: false } },
       grammar: { '1': { ownerOnly: true }, '2': { ownerOnly: 1 } },
     },
+    // Moved and ordered lessons: a level needs its topic, a place is a whole number from 1 to 999.
+    {
+      vocabulary: { '50': { category: ' Food ', position: 2 }, '51': { position: 0 }, '52': { position: 1.5, category: '' }, '53': { position: '3' } },
+      grammar: { '1': { level: 'L', topic: 'T', position: 1 }, '2': { topic: 'T only' }, '3': { position: 1000 } },
+    },
     { vocabulary: 'nope', grammar: [] },
     null,
   ];

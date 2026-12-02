@@ -10,6 +10,7 @@ const mockReducedMotion = { current: true };
 const mockNavigate = jest.fn();
 const mockFetchLeaderboard = jest.fn();
 const mockSetHidden = jest.fn((_hidden: boolean) => Promise.resolve());
+const mockFetchWeekResults = jest.fn((): Promise<unknown> => Promise.resolve(null));
 
 jest.mock('../features/account/AccountContext', () => ({
   useAccount: () => ({
@@ -24,6 +25,8 @@ jest.mock('../features/account/AccountContext', () => ({
 jest.mock('../features/account/accountStorage', () => ({
   fetchLeaderboard: (scope: string) => mockFetchLeaderboard(scope),
   setLeaderboardHidden: (hidden: boolean) => mockSetHidden(hidden),
+  fetchWeekResults: () => mockFetchWeekResults(),
+  flushQueuedCloudUploads: jest.fn(() => Promise.resolve()),
   isLeaderboardUnavailable: (error: any) => error?.code === 'leaderboard-unavailable',
 }));
 
@@ -41,6 +44,8 @@ jest.mock('../features/shared/useReducedMotion', () => ({
 
 jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+  useRoute: () => ({ params: undefined }),
+  useFocusEffect: (effect: () => void) => require('react').useEffect(effect, []),
 }));
 
 // The real avatar draws pictures from the app's assets; a stand-in that names the picture is enough here.
@@ -53,6 +58,7 @@ jest.mock('../features/account/AccountAvatar', () => {
 });
 
 import LeaderboardScreen from '../features/leaderboard/LeaderboardScreen';
+import { forgetWeekResultsCache } from '../features/leaderboard/weekResultsStorage';
 
 const row = (place: number, name: string, xp: number, me = false, avatarId: string | null = null, colorId: string | null = null) => ({
   place,
@@ -94,6 +100,9 @@ beforeEach(() => {
   mockUpdateName.mockClear();
   mockFetchLeaderboard.mockReset();
   mockFetchLeaderboard.mockResolvedValue(sixth);
+  mockFetchWeekResults.mockReset();
+  mockFetchWeekResults.mockResolvedValue(null);
+  forgetWeekResultsCache();
   jest.mocked(AsyncStorage.getItem).mockResolvedValue(null);
 });
 
@@ -304,6 +313,31 @@ describe('LeaderboardScreen', () => {
     expect(getByText('XP this school year')).toBeTruthy();
   });
 
+  it('asks for the all time board when the student switches', async () => {
+    const { findByText, getByText, getByLabelText } = render(<LeaderboardScreen />);
+    await findByText('Alice');
+
+    await act(async () => {
+      fireEvent.press(getByLabelText('All time'));
+    });
+    await flush();
+
+    expect(mockFetchLeaderboard).toHaveBeenLastCalledWith('all');
+    expect(getByText('XP all time')).toBeTruthy();
+  });
+
+  it('shows the level of each student from their total XP', async () => {
+    // 392 XP is exactly level 5.
+    mockFetchLeaderboard.mockResolvedValue({
+      ...sixth,
+      rows: sixth.rows.map((r) => (r.name === 'Alice' ? { ...r, totalXp: 392 } : r)),
+    });
+    const { findByText, getByLabelText, getAllByText } = render(<LeaderboardScreen />);
+    await findByText('Alice');
+    expect(getAllByText('Lv 5')).toHaveLength(1);
+    expect(getByLabelText('1st place, Alice, Level 5, 500 XP')).toBeTruthy();
+  });
+
   it('lets a student hide themselves', async () => {
     const { findByLabelText } = render(<LeaderboardScreen />);
     const hide = await findByLabelText('Hide me from the leaderboard');
@@ -397,5 +431,31 @@ describe('LeaderboardScreen', () => {
     // The chip is hidden from screen readers on purpose (the announcement says the same thing).
     expect(getByText('+40 XP · Grammar', { includeHiddenElements: true })).toBeTruthy();
     unmount();
+  });
+});
+
+describe('Last week row', () => {
+  const lastWeek = {
+    weekStart: '2026-11-09', hidden: false, place: 1204, xp: 1200, total: 2480, previousPlace: 1300, top: [],
+  };
+
+  it('reopens the week results in their final state', async () => {
+    mockFetchWeekResults.mockResolvedValue(lastWeek);
+    const { findByText, getByLabelText } = render(<LeaderboardScreen />);
+
+    expect(await findByText('Last week: 1,204th')).toBeTruthy();
+    fireEvent.press(getByLabelText('Last week: 1,204th. See results'));
+    expect(mockNavigate).toHaveBeenCalledWith('WeekResults', {
+      results: expect.objectContaining({ place: 1204 }),
+      replay: true,
+      from: 'leaderboard',
+    });
+  });
+
+  it('is not there without a place last week', async () => {
+    mockFetchWeekResults.mockResolvedValue({ ...lastWeek, place: null, xp: 0 });
+    const { findByText, queryByText } = render(<LeaderboardScreen />);
+    await findByText('Alice');
+    expect(queryByText(/Last week/)).toBeNull();
   });
 });

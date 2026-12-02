@@ -1,6 +1,6 @@
 import { grammarCategories as bundledGrammarCategories } from '../../content/lessons/grammarRegistry';
 import { promotedGrammarLessons } from '../../content/lessons/promotedGrammar';
-import { applyGrammarEdits } from '../lessons/builtInEdits';
+import { applyGrammarEdits, orderGrammarTopics } from '../lessons/builtInEdits';
 import { emptyBuiltInEdits, type BuiltInEdits } from '../lessons/builtInEditsSchema';
 import { getBuiltInEdits } from '../lessons/builtInEditsStorage';
 import { getActivePackCode, getLiveContentSnapshot } from '../lessons/liveContentStorage';
@@ -34,11 +34,11 @@ const promotedGrammar = promotedGrammarLessons
 // promoted. A Studio lesson with the id of a promoted one takes its place.
 // `includePromoted: false` is a teacher's class: the lessons promoted from Studio are the owner's own and stay out.
 export const buildGrammarCatalog = (customLessons: any[], edits: BuiltInEdits, options: { includePromoted?: boolean } = {}) => {
-  const categories = mergeCustomGrammar(
+  const categories = orderGrammarTopics(mergeCustomGrammar(
     applyGrammarEdits(mergeCustomGrammar(bundledGrammarCategories, options.includePromoted === false ? [] : promotedGrammar), edits.grammar),
     // A Studio lesson with the id of a lesson the owner hid stays hidden: it would otherwise come back as a new lesson.
     customLessons.filter((lesson) => !edits.grammar[String(lesson?.id ?? '')]?.hidden)
-  );
+  ), edits.grammar);
   return { categories, lessons: flattenGrammarLessons(categories) };
 };
 

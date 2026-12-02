@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Text from './StudioFontText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
@@ -109,6 +109,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
   const [suspended, setSuspended] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [acceptedRules, setAcceptedRules] = useState(false);
+  const [signupCode, setSignupCode] = useState('');
   const [workspace, setWorkspace] = useState<Workspace>('teacher');
   // A teacher's own Ellie
   const [pack, setPack] = useState<TeacherPack | null>(null);
@@ -282,7 +283,7 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
     setIsBusy(true);
     setNotice('');
     try {
-      await registerAsTeacher();
+      await registerAsTeacher(signupCode);
       await load();
     } catch (error) {
       setNotice(`${t('couldNotStart')}: ${error instanceof Error ? error.message : t('somethingWrong')}`);
@@ -525,10 +526,23 @@ export default function TeacherSpaceScreen({ username, onSignOut }: { username?:
               <MaterialIcons name={acceptedRules ? 'check-box' : 'check-box-outline-blank'} size={26} color={acceptedRules ? accent : colors.secondaryText} />
               <Text style={[styles.lessonTitle, { color: colors.text, flex: 1 }]}>{t('acceptRules')}</Text>
             </Pressable>
+            <Text style={[styles.label, { color: colors.text, marginTop: 6 }]}>{t('signupCode')}</Text>
+            <Text style={[styles.body, { color: colors.secondaryText }]}>{t('signupCodeHelp')}</Text>
+            <TextInput
+              value={signupCode}
+              onChangeText={setSignupCode}
+              placeholder={t('signupCode')}
+              placeholderTextColor={colors.secondaryText}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={64}
+              style={[styles.input, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.surface }]}
+              accessibilityLabel={t('signupCode')}
+            />
             <Pressable
               onPress={handleRegister}
-              disabled={isBusy || !acceptedRules}
-              style={[styles.button, { backgroundColor: accent }, (isBusy || !acceptedRules) && styles.disabled]}
+              disabled={isBusy || !acceptedRules || !signupCode.trim()}
+              style={[styles.button, { backgroundColor: accent }, (isBusy || !acceptedRules || !signupCode.trim()) && styles.disabled]}
               accessibilityRole="button"
             >
               <Text style={styles.buttonText}>{isBusy ? t('starting') : t('startBuilding')}</Text>

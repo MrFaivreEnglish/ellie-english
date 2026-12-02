@@ -217,7 +217,15 @@ describe('teacher name stays current', () => {
     expect((await modules.packStorage.getActivePack()).name).toBe('Mr Dupont');
 
     name = 'Mrs Martin';
+    // Screens refresh on every focus; Supabase is only asked again once the 10-minute window is over.
+    const fetchesAfterJoin = jest.mocked((globalThis as any).fetch).mock.calls.length;
     await modules.live.getLiveContentSnapshot({ forceRefresh: true });
+    expect(jest.mocked((globalThis as any).fetch).mock.calls.length).toBe(fetchesAfterJoin);
+    expect((await modules.packStorage.getActivePack()).name).toBe('Mr Dupont');
+
+    const clock = jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 11 * 60 * 1000);
+    await modules.live.getLiveContentSnapshot({ forceRefresh: true });
+    clock.mockRestore();
     expect((await modules.packStorage.getActivePack()).name).toBe('Mrs Martin');
   });
 });

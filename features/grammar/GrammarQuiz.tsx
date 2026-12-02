@@ -34,7 +34,7 @@ import { awardActivityXPBatch, getXP, previewActivityXPBatch } from '../progress
 import { PERFECT_RUN_XP_MULTIPLIER } from '../progress/xpRewards';
 import { saveLastLesson } from '../progress/lastLessonStorage';
 import { isModeUnlocked, unlockMode } from '../progress/modeUnlockStorage';
-import ModeToggleChip, { MODE_TOGGLE_HEIGHT } from '../shared/ModeToggleChip';
+import ModeToggleChip, { MODE_TOGGLE_ACCENT, MODE_TOGGLE_COMPACT_SIZE } from '../shared/ModeToggleChip';
 import PracticeSheet from '../shared/PracticeSheet';
 import useReducedMotion from '../shared/useReducedMotion';
 import { triggerSelectionHaptic } from '../shared/haptics';
@@ -1103,7 +1103,8 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                             style={[
                               styles.progressDot,
                               { height: desktopProgressDotHeight, borderRadius: desktopProgressDotHeight / 2 },
-                              { backgroundColor: isFilled ? grammarGame.progressFill : grammarGame.progressTrack },
+                              // Game Mode on: the filled dots take the toggle's colour.
+                              { backgroundColor: isFilled ? (gameModeOn ? MODE_TOGGLE_ACCENT : grammarGame.progressFill) : grammarGame.progressTrack },
                             ]}
                           />
                         );
@@ -1112,21 +1113,6 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                     <Text style={[styles.progressText, isDesktopWebLayout && styles.progressTextDesktop, { fontSize: desktopProgressTextFontSize, color: grammarGame.progressLabelText }]}>
                       {isDesktopWebLayout ? 'Question ' : ''}{currentQuestionIndex + 1}/{selectedQuestions.length}
                     </Text>
-                    {canToggleGameMode && (
-                      <ModeToggleChip
-                        isDarkMode={isDarkMode}
-                        // On phones it rises into the empty right side of the sheet header
-                        // above, so the progress row keeps its height.
-                        style={isDesktopWebLayout ? undefined : { marginTop: -(MODE_TOGGLE_HEIGHT - 15) }}
-                        toggle={{
-                          label: 'Game Mode',
-                          icon: 'sports-esports',
-                          active: gameModeOn,
-                          onPress: toggleGameMode,
-                          accessibilityLabel: gameModeOn ? 'Leave Game Mode' : 'Start Game Mode',
-                        }}
-                      />
-                    )}
                   </View>
                   {!isDesktopWebLayout && isGameMode && !isComplete && (
                     <View style={styles.secondaryStatusRow}>
@@ -1227,6 +1213,11 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                             isScaledLayout && { fontSize: scaleValue(14, webLessonScale) },
                             { color: isDarkMode ? grammarGame.progressFill : PRACTICE_LABEL_COLOR },
                           ]}
+                          // Sharing the row with the Game Mode button on a phone: shrink to
+                          // fit on one line so the row never grows.
+                          numberOfLines={canToggleGameMode && !isDesktopWebLayout ? 1 : undefined}
+                          adjustsFontSizeToFit={canToggleGameMode && !isDesktopWebLayout}
+                          minimumFontScale={0.8}
                         >
                           {modeInstructionLabel}
                         </Text>
@@ -1254,7 +1245,24 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                           </View>
                         ) : null}
                       </View>
-                      {answerSavedBadgeNode}
+                      <View style={[styles.questionHeaderActions, { gap: isDesktopWebLayout ? 12 : 10 }]}>
+                        {canToggleGameMode && (
+                          <ModeToggleChip
+                            colors={colors}
+                            compact={!isDesktopWebLayout}
+                            // On a phone the circle is a little taller than the pill beside
+                            // it; the negative margin keeps the row at the pill's height.
+                            style={isDesktopWebLayout ? undefined : { marginVertical: -(MODE_TOGGLE_COMPACT_SIZE - 29) / 2 }}
+                            toggle={{
+                              label: 'Game Mode',
+                              icon: 'sports-esports',
+                              active: gameModeOn,
+                              onPress: toggleGameMode,
+                            }}
+                          />
+                        )}
+                        {answerSavedBadgeNode}
+                      </View>
                     </View>
                     {!isDesktopWebLayout && currentSourceLessonTitle ? (
                       <View style={styles.sourceLessonRowMobile}>
@@ -1760,6 +1768,7 @@ const styles = StyleSheet.create({
   feedbackCard: { position: 'absolute', alignItems: 'center', justifyContent: 'center', zIndex: 10, borderWidth: 1.5, borderColor: 'rgba(223,255,238,0.5)', elevation: 7 },
   feedbackText: { color: '#fff', fontWeight: freshFontFamily.extrabold, textAlign: 'center' },
   gameModeButton: { borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
+  questionHeaderActions: { flexDirection: 'row', alignItems: 'center' },
   gameModeButtonText: { color: '#fff', fontSize: 16, fontWeight: 'bold', textAlign: 'center' },
   gameOverImage: {
     marginBottom: 16,

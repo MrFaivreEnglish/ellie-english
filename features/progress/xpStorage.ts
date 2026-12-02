@@ -1,12 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  acknowledgeXpReset,
   fetchAccountXpStateIfSignedIn,
+  queueCloudUploadJobIfSignedIn,
   syncProgressItemToCloudIfSignedIn,
   syncXPToCloudIfSignedIn,
   type CloudProgressItem,
 } from '../account/accountStorage';
 import type { XpSourceId } from '../leaderboard/leaderboardLogic';
-import { DAILY_XP_KEY, getDailyXpRecord, mergeDailyXpRecord, recordDailyXp, syncDailyXpToCloud } from './dailyXpStorage';
+import { clearDailyXpLog, DAILY_XP_KEY, getDailyXpRecord, mergeDailyXpRecord, recordDailyXp, syncDailyXpToCloud } from './dailyXpStorage';
 import { FULL_XP_SPACING_DAYS, priceSessionXp, type SessionXpItem } from './xpRewards';
 
 const XP_KEY = 'TOTAL_XP';
@@ -222,7 +224,7 @@ export const addXP = async (amount: number, source: XpSourceId = 'other'): Promi
   const gained = newXP - currentXP;
   if (gained > 0) {
     await recordDailyXp(gained, source);
-    void syncDailyXpToCloud();
+    void queueCloudUploadJobIfSignedIn('daily-xp', syncDailyXpToCloud);
   }
 
   return newXP;
@@ -423,12 +425,13 @@ export const syncXpDayToCloud = async () => {
 // Several phones on one account share one total and one day: before XP is priced or given, the
 // phone brings in what the account already has (total, what already paid out),
 // then adds its own on top and sends it back (setXP, syncXpDayToCloud). A fresh pull is forced
-// when XP is actually given; previews reuse one taken in the last 30 seconds. Offline, the
+// when XP is actually given; previews reuse one taken in the last 2 minutes. Offline, the
 // phone carries on with its own figures and catches up at the next pull.
-const PULL_FRESH_MS = 30_000;
-// A forced pull still reuses one from the last 2 seconds: a matching claim banks pair by
-// pair, and fetching once per pair would make a 20-pair claim 20 network round trips.
-const FORCED_PULL_FRESH_MS = 2_000;
+const PULL_FRESH_MS = 120_000;
+// A forced pull still reuses one from the last 10 seconds: a matching claim banks pair by
+// pair, and fetching once per pair would make a 20-pair claim 20 network round trips. Another
+// phone's gains take that long to be uploaded anyway (see flushQueuedCloudUploads).
+const FORCED_PULL_FRESH_MS = 10_000;
 let lastPullAt = 0;
 let pullInFlight: Promise<void> | null = null;
 
@@ -440,6 +443,10 @@ export const pullAccountXpState = async ({ force = false }: { force?: boolean } 
     try {
       const state = await fetchAccountXpStateIfSignedIn(XP_DAY_CLOUD_KEY);
       if (!state) return;
+      if (state.pendingXpResetAt) {
+        await takeOwnerXpReset(state.xp, state.pendingXpResetAt);
+        return;
+      }
       if (state.xp > (await getXP())) await setLocalXP(state.xp);
       if (state.xpDayItem) await mergeXpDayCloudItems([state.xpDayItem]);
     } catch {
@@ -450,6 +457,14 @@ export const pullAccountXpState = async ({ force = false }: { force?: boolean } 
   })();
 
   return pullInFlight;
+};
+
+// The owner reset this account's XP from Studio: the phone drops its own total and recent days (or the next sync
+// would send them back up) and takes the account's, then tells the server so its XP counts again.
+export const takeOwnerXpReset = async (accountXp: number, resetAt: string) => {
+  await setLocalXP(accountXp);
+  await clearDailyXpLog();
+  await acknowledgeXpReset(resetAt);
 };
 
 export type ActivityXpItem = { activityKey: string; amount: number };

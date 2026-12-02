@@ -147,9 +147,27 @@ const normalizeChapter = (raw: any, now: string, owner = false) => {
 const normalizeUsername = (value: string) =>
   value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '').replace(/[^a-z0-9._-]/g, '');
 
-// Accounts made before accents were folded lost them instead ("anaïs" became "anas").
 const legacyUsername = (value: string) =>
   value.trim().toLowerCase().replace(/\s+/g, '').replace(/[^a-z0-9._-]/g, '');
+
+const NAME_RULES_TABLE = 'student_name_rules';
+const NAME_RULE_KINDS = ['part', 'exact', 'allow'];
+
+// Same folding as features/account/nameFilter.ts: rule words are stored as plain letters.
+const cleanNameRuleWord = (value: string) =>
+  value
+    .replace(/[œŒ]/g, 'oe')
+    .replace(/[æÆ]/g, 'ae')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[0@]/g, 'o')
+    .replace(/[1!|]/g, 'i')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/[5$]/g, 's')
+    .replace(/7/g, 't')
+    .replace(/[^a-z]/g, '');
 
 const isoDay = (date: Date) => date.toISOString().slice(0, 10);
 
@@ -174,7 +192,7 @@ const buildDailySeries = (rows: Array<{ day: string; opens: number; account_open
   return series;
 };
 
-const EDIT_LIMITS = { entries: 600, id: 160, title: 120, description: 300, url: 500, appLinks: 12, words: 2000, group: 60 };
+const EDIT_LIMITS = { entries: 600, id: 160, title: 120, description: 300, url: 500, appLinks: 12, words: 2000, group: 60, category: 60, position: 999 };
 
 const limitText = (value: unknown, max: number) => (typeof value === 'string' ? value.trim().slice(0, max) : '');
 const editHttps = (value: unknown) => {
@@ -222,6 +240,8 @@ const parseChapterEdits = (raw: unknown) => {
         })
         .slice(0, EDIT_LIMITS.appLinks);
     }
+    const position = parseEditPosition(value?.position);
+    if (position) edit.position = position;
     if (Object.keys(edit).length) result[id] = edit;
   });
   return result;
@@ -235,6 +255,11 @@ const parseEditWords = (raw: unknown) =>
       return { english: limitText(word?.english, 200), french: limitText(word?.french, 200), ...(group ? { group } : {}) };
     })
     .filter((word: { english: string; french: string }) => word.english && word.french);
+
+const parseEditPosition = (value: unknown) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= EDIT_LIMITS.position ? n : 0;
+};
 
 const parseLessonEdits = (raw: any) => {
   const vocabulary: Record<string, any> = {};
@@ -255,6 +280,10 @@ const parseLessonEdits = (raw: any) => {
     if ([1, 2, 3].includes(Number(value?.difficulty))) edit.difficulty = Number(value.difficulty);
     const flashcards = parseEditWords(value?.flashcards);
     if (flashcards.length) edit.flashcards = flashcards;
+    const category = limitText(value?.category, EDIT_LIMITS.category);
+    if (category) edit.category = category;
+    const position = parseEditPosition(value?.position);
+    if (position) edit.position = position;
     if (Object.keys(edit).length) vocabulary[id] = edit;
   });
 
@@ -268,6 +297,14 @@ const parseLessonEdits = (raw: any) => {
     if (description) edit.description = description;
     const imageUrl = editHttps(value?.imageUrl);
     if (imageUrl) edit.imageUrl = imageUrl;
+    const level = limitText(value?.level, EDIT_LIMITS.category);
+    const topic = limitText(value?.topic, EDIT_LIMITS.category);
+    if (level && topic) {
+      edit.level = level;
+      edit.topic = topic;
+    }
+    const position = parseEditPosition(value?.position);
+    if (position) edit.position = position;
     if (Object.keys(edit).length) grammar[id] = edit;
   });
 
@@ -351,7 +388,6 @@ const normalizeGrammarTranslate = (value: any) => {
   };
 };
 
-// A table row is one line of text, or a few parts shown side by side (["Like", "Do"]).
 const normalizeGrammarRow = (raw: unknown): string | string[] => {
   if (!Array.isArray(raw)) return limitText(raw, GRAMMAR_LIMITS.text);
   const cells = raw.map((cell) => limitText(cell, GRAMMAR_LIMITS.text)).filter(Boolean).slice(0, GRAMMAR_LIMITS.cells);
@@ -360,7 +396,6 @@ const normalizeGrammarRow = (raw: unknown): string | string[] => {
 
 const GRAMMAR_REORDER_QUESTION = 'Put the words in order.';
 
-// The blocks written out as the sentence they make: a block like 's belongs to the one before it.
 const joinReorderWords = (words: string[]) => words.join(' ').replace(/ +('s)(?=[\s.,!?;:]|$)/gi, '$1');
 
 const normalizeGrammarReorder = (value: any) => {
@@ -480,20 +515,21 @@ Deno.serve(async (request) => {
   });
 
   const [teacherLookup, { data: admin }] = await Promise.all([
-    db.from(TEACHERS_TABLE).select('user_id,suspended').eq('user_id', userId).maybeSingle(),
+    db.from(TEACHERS_TABLE).select('user_id,suspended,blocked').eq('user_id', userId).maybeSingle(),
     db.from(ADMIN_TABLE).select('user_id').eq('user_id', userId).maybeSingle(),
   ]);
-  let teacher: { user_id: string; suspended?: boolean } | null = teacherLookup.data;
+  let teacher: { user_id: string; suspended?: boolean; blocked?: boolean } | null = teacherLookup.data;
   let teacherError = teacherLookup.error;
-  if (teacherError && (teacherError.code === '42703' || /suspended/i.test(teacherError.message ?? ''))) {
+  if (teacherError && (teacherError.code === '42703' || /suspended|blocked/i.test(teacherError.message ?? ''))) {
     const retry = await db.from(TEACHERS_TABLE).select('user_id').eq('user_id', userId).maybeSingle();
     teacher = retry.data;
     teacherError = retry.error;
   }
   if (teacherError) return jsonResponse({ error: 'Teacher access is not configured yet.' }, 500);
   const isAdmin = !!admin;
-  const isSuspended = !!teacher?.suspended && !isAdmin;
-  const isTeacher = (!!teacher && !isSuspended) || isAdmin;
+  const isBlocked = !!teacher?.blocked && !isAdmin;
+  const isSuspended = !!teacher?.suspended && !isBlocked && !isAdmin;
+  const isTeacher = (!!teacher && !isSuspended && !isBlocked) || isAdmin;
 
   if (request.method === 'GET') {
     if (isSuspended) return jsonResponse({ isTeacher: false, isAdmin: false, suspended: true, packs: [], stats: [] });
@@ -537,8 +573,14 @@ Deno.serve(async (request) => {
   if (body?.action === 'register') {
     if (isTeacher) return jsonResponse({ isTeacher: true });
     if (isSuspended) return jsonResponse({ error: 'Your access is paused. Contact the owner.' }, 403);
+    if (isBlocked) return jsonResponse({ error: 'This account cannot have teacher access.' }, 403);
     if (Deno.env.get('CLASS_PACKS_OPEN_SIGNUP') === 'false') {
       return jsonResponse({ error: 'Teacher sign-up is closed for now. Ask for access.' }, 403);
+    }
+    // Only teachers given the code can sign up; without it set, sign-up stays open to anyone.
+    const signupCode = (Deno.env.get('CLASS_PACKS_SIGNUP_CODE') ?? '').trim().toLowerCase();
+    if (signupCode && asTrimmedString(body?.signupCode).toLowerCase() !== signupCode) {
+      return jsonResponse({ error: 'That teacher code is not right. Ask the owner of Ellie for it.' }, 403);
     }
     if (body?.acceptTerms !== true) {
       return jsonResponse({ error: 'Accept the rules to continue.' }, 400);
@@ -552,7 +594,10 @@ Deno.serve(async (request) => {
     if (!isAdmin) return jsonResponse({ error: 'Only the owner can do this.' }, 403);
 
     if (body.action === 'admin-list') {
-      const { data: rows, error: rowsError } = await db.from(TEACHERS_TABLE).select('user_id,suspended,created_at');
+      const { data: rows, error: rowsError } = await db
+        .from(TEACHERS_TABLE)
+        .select('user_id,suspended,created_at')
+        .eq('blocked', false);
       if (rowsError) return jsonResponse({ error: 'Could not load the teachers.' }, 500);
       const ids = (rows ?? []).map((row: any) => row.user_id);
       if (ids.length === 0) return jsonResponse({ teachers: [] });
@@ -622,7 +667,6 @@ Deno.serve(async (request) => {
       });
     }
 
-    // Every day on record for the original Ellie, newest first, to look back further than the last 14 days.
     if (body.action === 'admin-original-history') {
       let { data: rows, error: rowsError } = await db
         .from(ORIGINAL_DAILY_TABLE)
@@ -705,16 +749,17 @@ Deno.serve(async (request) => {
       });
     }
 
-    // Every student with an account, ranked by XP for "week" or the school year ("year"), hidden ones and
-    // those with no XP included. The students' own board (get_leaderboard) leaves these out; this is for the owner.
     if (body.action === 'admin-leaderboard') {
-      const scope = body?.scope === 'year' ? 'year' : 'week';
+      const scope = body?.scope === 'year' || body?.scope === 'all' ? body.scope : 'week';
       const paris = new Date(new Date().toLocaleString('en-US', { timeZone: 'Europe/Paris' }));
       const dayString = (date: Date) =>
         `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
       let fromDay: string;
       let untilDay: string;
-      if (scope === 'week') {
+      if (scope === 'all') {
+        fromDay = '';
+        untilDay = '';
+      } else if (scope === 'week') {
         const monday = new Date(paris.getFullYear(), paris.getMonth(), paris.getDate() - ((paris.getDay() + 6) % 7));
         fromDay = dayString(monday);
         untilDay = dayString(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 7));
@@ -724,7 +769,6 @@ Deno.serve(async (request) => {
         untilDay = `${startYear + 1}-09-01`;
       }
 
-      // Supabase answers 1000 rows at a time.
       const readAll = async (build: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: unknown }>) => {
         const all: any[] = [];
         for (let from = 0; from < 100000; from += 1000) {
@@ -737,25 +781,34 @@ Deno.serve(async (request) => {
       };
       let withHidden = true;
       let profiles = await readAll((from, to) =>
-        db.from(PROFILES_TABLE).select('id,username,display_name,hide_from_leaderboard').order('id').range(from, to));
+        db.from(PROFILES_TABLE).select('id,username,display_name,xp,hide_from_leaderboard').order('id').range(from, to));
       if (!profiles) {
-        // The hide column comes with the leaderboard setup; without it nobody is hidden.
         withHidden = false;
-        profiles = await readAll((from, to) => db.from(PROFILES_TABLE).select('id,username,display_name').order('id').range(from, to));
+        profiles = await readAll((from, to) => db.from(PROFILES_TABLE).select('id,username,display_name,xp').order('id').range(from, to));
       }
       if (!profiles) return jsonResponse({ error: 'Could not load the students.' }, 500);
-      const days = await readAll((from, to) =>
-        db.from('student_daily_xp').select('user_id,xp').gte('day', fromDay).lt('day', untilDay).order('user_id').order('day').range(from, to));
-      if (!days) return jsonResponse({ error: 'Could not load the XP. Is the leaderboard set up in Supabase?' }, 500);
-
+      const totalXp = (profile: any) => Math.max(0, Math.floor(Number(profile.xp) || 0));
       const xpByUser = new Map<string, number>();
-      days.forEach((row: any) => xpByUser.set(row.user_id, (xpByUser.get(row.user_id) ?? 0) + (Number(row.xp) || 0)));
+      if (scope === 'all') {
+        profiles.forEach((profile: any) => xpByUser.set(profile.id, totalXp(profile)));
+      } else {
+        const days = await readAll((from, to) =>
+          db.from('student_daily_xp').select('user_id,xp').gte('day', fromDay).lt('day', untilDay).order('user_id').order('day').range(from, to));
+        if (!days) return jsonResponse({ error: 'Could not load the XP. Is the leaderboard set up in Supabase?' }, 500);
+        days.forEach((row: any) => xpByUser.set(row.user_id, (xpByUser.get(row.user_id) ?? 0) + (Number(row.xp) || 0)));
+      }
+      // Missing until the name filter migration is run: then no name is marked.
+      const { data: blockedIds } = await db.rpc('student_profiles_with_blocked_names');
+      const blocked = new Set<string>(Array.isArray(blockedIds) ? blockedIds.map((row: any) => String(row?.student_profiles_with_blocked_names ?? row)) : []);
       const ranked = profiles
         .map((profile: any) => ({
+          id: String(profile.id),
           name: asTrimmedString(profile.display_name) || asTrimmedString(profile.username) || '?',
           username: asTrimmedString(profile.username),
           xp: xpByUser.get(profile.id) ?? 0,
+          totalXp: totalXp(profile),
           hidden: withHidden && profile.hide_from_leaderboard === true,
+          blockedName: blocked.has(String(profile.id)),
         }))
         .sort((a, b) => b.xp - a.xp || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
       return jsonResponse({
@@ -764,6 +817,76 @@ Deno.serve(async (request) => {
         total: ranked.length,
         students: ranked.map((student, index) => ({ place: index + 1, ...student })),
       });
+    }
+
+    if (body.action === 'admin-name-rules') {
+      const { data, error } = await db.from(NAME_RULES_TABLE).select('word,kind').order('word');
+      if (error) return jsonResponse({ error: 'The name filter is not set up in Supabase yet. Run the student_name_filter migration.' }, 500);
+      return jsonResponse({ rules: (data ?? []).map((row: any) => ({ word: String(row.word), kind: String(row.kind) })) });
+    }
+
+    if (body.action === 'admin-name-rule-add') {
+      const word = cleanNameRuleWord(asTrimmedString(body?.word));
+      const kind = NAME_RULE_KINDS.includes(body?.kind) ? body.kind : '';
+      if (!kind) return jsonResponse({ error: 'Unknown kind of rule.' }, 400);
+      if (word.length < 2 || word.length > 40) return jsonResponse({ error: 'Use 2 to 40 letters.' }, 400);
+      const { error } = await db.from(NAME_RULES_TABLE).upsert({ word, kind }, { onConflict: 'word' });
+      if (error) return jsonResponse({ error: 'Could not save the word.' }, 500);
+      return jsonResponse({ ok: true, word, kind });
+    }
+
+    if (body.action === 'admin-name-rule-remove') {
+      const word = asTrimmedString(body?.word);
+      if (!/^[a-z]{2,40}$/.test(word)) return jsonResponse({ error: 'Unknown word.' }, 400);
+      const { error } = await db.from(NAME_RULES_TABLE).delete().eq('word', word);
+      if (error) return jsonResponse({ error: 'Could not remove the word.' }, 500);
+      return jsonResponse({ ok: true });
+    }
+
+    if (body.action === 'admin-name-check') {
+      const name = asTrimmedString(body?.name).slice(0, 60);
+      if (!name) return jsonResponse({ error: 'Type a name.' }, 400);
+      const { data, error } = await db.rpc('student_name_blocked_by', { p_name: name });
+      if (error) return jsonResponse({ error: 'The name filter is not set up in Supabase yet. Run the student_name_filter migration.' }, 500);
+      return jsonResponse({ blockedBy: typeof data === 'string' ? data : null });
+    }
+
+    if (body.action === 'admin-rename-student') {
+      const targetId = asTrimmedString(body?.userId);
+      const name = asTrimmedString(body?.name).replace(/\s+/g, ' ');
+      if (!/^[0-9a-f-]{36}$/i.test(targetId)) return jsonResponse({ error: 'Unknown student.' }, 400);
+      if (!name || name.length > 40) return jsonResponse({ error: 'Use a name of 1 to 40 characters.' }, 400);
+      const { data: renamed, error } = await db
+        .from(PROFILES_TABLE)
+        .update({ display_name: name, updated_at: new Date().toISOString() })
+        .eq('id', targetId)
+        .select('id')
+        .maybeSingle();
+      if (error) return jsonResponse({ error: 'Could not rename the student.' }, 500);
+      if (!renamed) return jsonResponse({ error: 'Student not found.' }, 404);
+      // The app shows the sign-in name until it reloads the profile: keep it the same.
+      await db.auth.admin.updateUserById(targetId, { user_metadata: { display_name: name } });
+      return jsonResponse({ ok: true, name });
+    }
+
+    if (body.action === 'admin-reset-xp') {
+      const targetId = asTrimmedString(body?.userId);
+      if (!/^[0-9a-f-]{36}$/i.test(targetId)) return jsonResponse({ error: 'Unknown student.' }, 400);
+      const now = new Date().toISOString();
+      const { data: reset, error } = await db
+        .from(PROFILES_TABLE)
+        .update({ xp: 0, xp_reset_at: now, updated_at: now })
+        .eq('id', targetId)
+        .select('id')
+        .maybeSingle();
+      if (error) return jsonResponse({ error: 'Could not reset the XP. Is the owner_xp_reset migration run in Supabase?' }, 500);
+      if (!reset) return jsonResponse({ error: 'Student not found.' }, 404);
+      const [days, xpDay] = await Promise.all([
+        db.from('student_daily_xp').delete().eq('user_id', targetId),
+        db.from('student_progress_items').delete().eq('user_id', targetId).eq('type', 'achievement').eq('item_key', 'xp_day'),
+      ]);
+      if (days.error || xpDay.error) return jsonResponse({ error: 'The total is reset, but the weekly XP could not be cleared. Try again.' }, 500);
+      return jsonResponse({ ok: true });
     }
 
     if (body.action === 'admin-reset-password') {
@@ -778,7 +901,6 @@ Deno.serve(async (request) => {
       }
       let { data: profile, error: profileError } = await db.from(PROFILES_TABLE).select('id,username').eq('username', username).maybeSingle();
       if (profileError) return jsonResponse({ error: 'Could not find the student.' }, 500);
-      // An account made before accents were folded: "anaïs" was saved as "anas". Only used when the exact name is not found.
       const legacy = legacyUsername(typedUsername);
       if (!profile?.id && legacy !== username && /^[a-z0-9._-]{3,32}$/.test(legacy)) {
         const legacyResult = await db.from(PROFILES_TABLE).select('id,username').eq('username', legacy).maybeSingle();
@@ -791,8 +913,6 @@ Deno.serve(async (request) => {
       return jsonResponse({ ok: true, username: profile.username ?? username });
     }
 
-    // Only these two act on another teacher. Anything else is an action this version does not know, and must not
-    // be answered with a complaint about the teacher.
     if (body.action !== 'admin-set-suspended' && body.action !== 'admin-delete-teacher') {
       return jsonResponse({ error: 'Unknown action.' }, 400);
     }
@@ -811,7 +931,10 @@ Deno.serve(async (request) => {
     if (body.action === 'admin-delete-teacher') {
       const { error: packsError } = await db.from(PACKS_TABLE).delete().eq('owner_id', targetId);
       if (packsError) return jsonResponse({ error: 'Could not delete the teacher.' }, 500);
-      const { error } = await db.from(TEACHERS_TABLE).delete().eq('user_id', targetId);
+      // The row stays, marked blocked, so the account cannot sign up as a teacher again.
+      const { error } = await db
+        .from(TEACHERS_TABLE)
+        .upsert({ user_id: targetId, suspended: false, blocked: true }, { onConflict: 'user_id' });
       if (error) return jsonResponse({ error: 'Could not delete the teacher.' }, 500);
       return jsonResponse({ ok: true });
     }

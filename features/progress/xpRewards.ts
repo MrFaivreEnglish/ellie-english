@@ -23,6 +23,7 @@ export const XP_REWARDS = {
   vocabularyMatchingTimerCleanPair: 6,
   vocabularyMatchingTimerRetryPair: 2,
   vocabularyMatchingTimerBestBonus: 12,
+  vocabularyTypingTimerBestBonus: 12,
 
   flashcardLearned: 0,
   pronunciationPractice: 0,

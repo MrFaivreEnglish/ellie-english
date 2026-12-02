@@ -27,7 +27,8 @@ import { matchesQuery } from './searchLogic';
 import { teacherLibraryCategories } from './packLibrary';
 import { useKeptForOwner } from './studioOwnerOnly';
 import { chapterIsEdited } from './promotedLogic';
-import { setHiddenFor, withoutEmpty } from './builtInEditHelpers';
+import { setHiddenFor, setPositions, withoutEmpty } from './builtInEditHelpers';
+import { sortByPosition } from '../lessons/builtInEdits';
 import { useEditorRegistration, type RegisterEditor } from './studioEditor';
 import { BuiltInSection, useBuiltInListState, type BuiltInGroup } from './StudioBuiltInList';
 import { LessonThumb, lessonImageSource, useReturnToRow, useStudioTones } from './StudioParts';
@@ -179,9 +180,10 @@ export function ChaptersPage({
           title: `${level.icon ?? ''} ${edits.chapters[makeLevelEditId(level.title)]?.title ?? level.title}`.trim(),
           // Renaming changes only what students read; the level keeps its name for the app.
           rename: { value: edits.chapters[makeLevelEditId(level.title)]?.title ?? level.title, original: level.title },
-          items: level.lessons
-            .filter((chapter) => !chapter.isCustom)
-            .map((chapter) => {
+          items: sortByPosition(
+            level.lessons.filter((chapter) => !chapter.isCustom),
+            (chapter) => edits.chapters[makeChapterEditId(level.title, chapter.title)]?.position
+          ).map((chapter) => {
               const id = makeChapterEditId(level.title, chapter.title);
               const edit = edits.chapters[id];
               const linked = (edit?.appLinks ?? linksOf(chapter)).length;
@@ -318,7 +320,8 @@ export function ChaptersPage({
           state={listState}
           onAdjust={(id) => setView({ kind: 'adjust', id })}
           onSetHidden={(ids, hidden) => onChange({ builtInEdits: { ...edits, chapters: setHiddenFor(edits.chapters, ids, hidden) } })}
-          onRestore={(id) => onChange({ builtInEdits: { ...edits, chapters: withoutEmpty(edits.chapters, id, null) } })}
+          onRestore={(id) => onChange({ builtInEdits: { ...edits, chapters: withoutEmpty(edits.chapters, id, { position: edits.chapters[id]?.position }) } })}
+          onReorder={(_level, ids) => onChange({ builtInEdits: { ...edits, chapters: setPositions(edits.chapters, ids) } })}
           onRenameGroup={(level, name) => onChange({ builtInEdits: { ...edits, chapters: withoutEmpty(edits.chapters, makeLevelEditId(level), name ? { title: name } : null) } })}
         />
       )}
@@ -662,6 +665,7 @@ function ChapterAdjustEditor({
     if (urlProblem) return null;
     const next: ChapterEdit = {};
     if (edit?.hidden) next.hidden = true;
+    if (edit?.position) next.position = edit.position;
     if (title.trim() && title.trim() !== chapter.title) next.title = title.trim();
     if (trimmedUrl && trimmedUrl !== chapter.url) next.url = trimmedUrl;
     if (!sameLinks(links, linksOf(chapter))) next.appLinks = links;

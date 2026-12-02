@@ -25,9 +25,12 @@ export type BuiltInItem = {
   locked?: boolean;
   thumb?: any;
   icon?: string;
+  // One of your own Studio lessons: it is only listed when the group's order is changed.
+  own?: boolean;
 };
 // `rename`: the group's name can be changed by the owner. `value` is the name students read now, `original` the one it was built with.
-export type BuiltInGroup = { key: string; title: string; items: BuiltInItem[]; rename?: { value: string; original: string } };
+// `orderItems`: everything students see in the group, in their order, when it holds more than `items`.
+export type BuiltInGroup = { key: string; title: string; items: BuiltInItem[]; orderItems?: BuiltInItem[]; rename?: { value: string; original: string } };
 
 type Filter = 'all' | 'edited' | 'hidden';
 
@@ -55,6 +58,9 @@ export function BuiltInSection({
   onRenameGroup,
   rowRef,
   state,
+  move,
+  onReorder,
+  groupOrder,
 }: {
   title: string;
   kind: 'lessons' | 'chapters';
@@ -72,12 +78,29 @@ export function BuiltInSection({
   // The page's way of finding a row again after an editor closes (see useReturnToRow).
   rowRef: (id: string) => (node: unknown) => void;
   state: BuiltInListState;
+  // Moving a lesson to another group: the groups it can go to, and what a new name creates.
+  move?: {
+    targets: Array<{ key: string; label: string }>;
+    newLabel: string;
+    onMove: (id: string, target: { key: string } | { newName: string }) => void;
+  };
+  // The new order of a group's items, first to last.
+  onReorder?: (groupKey: string, ids: string[]) => void;
+  // The order of the groups themselves. A group only moves within its section (a grammar level).
+  groupOrder?: {
+    items: Array<{ key: string; label: string; section?: string }>;
+    onReorder: (keys: string[]) => void;
+  };
 }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
   const { sort, setSort, filter, setFilter, open, setOpen } = state;
   const [selecting, setSelecting] = useState(false);
   const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [moving, setMoving] = useState<string | null>(null);
+  const [ordering, setOrdering] = useState<string | null>(null);
+  const [orderingGroups, setOrderingGroups] = useState(false);
+  const groupOf = useMemo(() => new Map(groups.flatMap((group) => group.items.map((item) => [item.id, group.key] as const))), [groups]);
 
   const all = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const editedCount = all.filter((item) => item.edited).length;
@@ -92,7 +115,7 @@ export function BuiltInSection({
     () =>
       groups
         .map((group) => ({ ...group, items: group.items.filter(passes) }))
-        .filter((group) => group.items.length > 0),
+        .filter((group) => group.items.length > 0 || (!query.trim() && activeFilter === 'all' && (group.orderItems?.length ?? 0) > 1)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [groups, query, activeFilter]
   );
@@ -117,8 +140,37 @@ export function BuiltInSection({
     setPicked(new Set());
   };
 
+  // A group in "change the order" mode: arrows only, no other actions.
+  const orderRow = (item: BuiltInItem, index: number, ids: string[], groupKey: string) => {
+    const swap = (by: number) => {
+      const next = [...ids];
+      [next[index], next[index + by]] = [next[index + by], next[index]];
+      onReorder?.(groupKey, next);
+    };
+    return (
+      <View key={item.id} style={[s.row, { borderTopColor: colors.divider, opacity: item.hidden ? 0.65 : 1 }]}>
+        <Text style={[s.orderNumber, { color: colors.muted }]}>{index + 1}</Text>
+        {(item.thumb !== undefined || item.icon !== undefined) && <LessonThumb source={item.thumb} icon={item.icon} size={40} />}
+        <View style={s.rowText}>
+          <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+          {(item.hidden || item.own) && (
+            <View style={s.rowMetaLine}>
+              {item.own && <Pill text={t('ownLessonPill')} tone="primary" />}
+              {item.hidden && <Pill text={t('hiddenPill')} />}
+            </View>
+          )}
+        </View>
+        <View style={s.rowActions}>
+          <IconButton icon="arrow-upward" label={`${t('moveUp')}: ${item.title}`} disabled={index === 0} onPress={() => swap(-1)} />
+          <IconButton icon="arrow-downward" label={`${t('moveDown')}: ${item.title}`} disabled={index === ids.length - 1} onPress={() => swap(1)} />
+        </View>
+      </View>
+    );
+  };
+
   const row = (item: BuiltInItem) => (
-    <View key={item.id} ref={rowRef(item.id)} style={[s.row, { borderTopColor: colors.divider, opacity: item.hidden ? 0.65 : 1 }]}>
+    <View key={item.id}>
+    <View ref={rowRef(item.id)} style={[s.row, { borderTopColor: colors.divider, opacity: item.hidden ? 0.65 : 1 }]}>
       {selecting && (
         <Pressable onPress={() => toggle(item.id)} accessibilityRole="checkbox" accessibilityState={{ checked: picked.has(item.id) }} accessibilityLabel={item.title}>
           <MaterialIcons name={picked.has(item.id) ? 'check-box' : 'check-box-outline-blank'} size={26} color={picked.has(item.id) ? colors.primary : colors.muted} />
@@ -152,6 +204,14 @@ export function BuiltInSection({
               onPress={() => onSetOwnerOnly([item.id], !item.ownerOnly)}
             />
           )}
+          {move && (
+            <IconButton
+              icon="drive-file-move"
+              label={`${t('moveLesson')}: ${item.title}`}
+              selected={moving === item.id}
+              onPress={() => setMoving(moving === item.id ? null : item.id)}
+            />
+          )}
           <IconButton
             icon={item.hidden ? 'visibility' : 'visibility-off'}
             label={`${item.hidden ? t('showToStudents') : t('hideFromStudents')}: ${item.title}`}
@@ -159,6 +219,20 @@ export function BuiltInSection({
           />
         </View>
       )}
+    </View>
+    {move && moving === item.id && !selecting && (
+      <MovePanel
+        title={item.title}
+        current={groupOf.get(item.id) ?? ''}
+        targets={move.targets}
+        newLabel={move.newLabel}
+        onMove={(target) => {
+          move.onMove(item.id, target);
+          setMoving(null);
+        }}
+        onCancel={() => setMoving(null)}
+      />
+    )}
     </View>
   );
 
@@ -197,6 +271,14 @@ export function BuiltInSection({
             ]}
           />
           <Button label={t('selectMode')} onPress={() => setSelecting(true)} variant="outline" icon="check-box-outline-blank" />
+          {groupOrder && groupOrder.items.length > 1 && (
+            <Button
+              label={orderingGroups ? t('selectDone') : t('orderCategories')}
+              icon={orderingGroups ? undefined : 'swap-vert'}
+              variant={orderingGroups ? undefined : 'outline'}
+              onPress={() => setOrderingGroups((open) => !open)}
+            />
+          )}
         </View>
       )}
 
@@ -206,6 +288,8 @@ export function BuiltInSection({
           {hiddenCount > 0 && <FilterToggle label={`${t('hiddenPill')} (${hiddenCount})`} active={activeFilter === 'hidden'} onPress={() => setFilter(activeFilter === 'hidden' ? 'all' : 'hidden')} />}
         </View>
       )}
+
+      {groupOrder && orderingGroups && !selecting && <GroupOrderPanel order={groupOrder} />}
 
       <InfoNote text={t('namesInFrench')} />
       {onSetOwnerOnly && <InfoNote text={t('keptBackNote')} />}
@@ -218,12 +302,13 @@ export function BuiltInSection({
         <Card style={s.listCard}>
           {shownGroups.map((group, index) => {
             const isOpen = searching || selecting || open.has(group.key);
+            const ordered = group.orderItems ?? group.items;
             return (
               <AccordionRow
                 key={group.key}
                 title={group.title}
-                preview={group.items.map((item) => item.title).join(', ')}
-                countLabel={countLabel(group.items.length)}
+                preview={(group.items.length ? group.items : ordered).map((item) => item.title).join(', ')}
+                countLabel={countLabel(group.items.length || ordered.length)}
                 open={isOpen}
                 last={index === shownGroups.length - 1}
                 onToggle={() =>
@@ -236,7 +321,24 @@ export function BuiltInSection({
                 }
               >
                 {group.rename && onRenameGroup && <GroupRename group={group} onRename={onRenameGroup} />}
-                {group.items.map(row)}
+                {onReorder && !searching && !selecting && ordered.length > 1 && (
+                  <View style={[s.orderBar, { borderTopColor: colors.divider }]}>
+                    <Text style={[s.orderHint, { color: colors.secondaryText }]}>
+                      {ordering === group.key ? t('orderHint') : ''}
+                    </Text>
+                    <Button
+                      label={ordering === group.key ? t('selectDone') : t('changeOrder')}
+                      icon={ordering === group.key ? undefined : 'swap-vert'}
+                      variant={ordering === group.key ? undefined : 'outline'}
+                      small
+                      onPress={() => setOrdering(ordering === group.key ? null : group.key)}
+                      accessibilityLabel={ordering === group.key ? t('selectDone') : `${t('changeOrder')}: ${group.title}`}
+                    />
+                  </View>
+                )}
+                {ordering === group.key && !searching && !selecting
+                  ? ordered.map((item, i) => orderRow(item, i, ordered.map((entry) => entry.id), group.key))
+                  : group.items.map(row)}
               </AccordionRow>
             );
           })}
@@ -285,6 +387,107 @@ function GroupRename({ group, onRename }: { group: BuiltInGroup; onRename: (key:
   );
 }
 
+// The order of the categories as students see them. Within a section (a grammar level), first to last.
+function GroupOrderPanel({ order }: { order: { items: Array<{ key: string; label: string; section?: string }>; onReorder: (keys: string[]) => void } }) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const keys = order.items.map((item) => item.key);
+  const swap = (index: number, by: number) => {
+    const next = [...keys];
+    [next[index], next[index + by]] = [next[index + by], next[index]];
+    order.onReorder(next);
+  };
+  let number = 0;
+  return (
+    <Card style={s.listCard}>
+      <Text style={[s.orderHint, s.groupOrderHint, { color: colors.secondaryText }]}>{t('orderCategoriesHint')}</Text>
+      {order.items.map((item, index) => {
+        const before = order.items[index - 1];
+        const after = order.items[index + 1];
+        const newSection = !before || before.section !== item.section;
+        number = newSection ? 1 : number + 1;
+        return (
+          <View key={item.key}>
+            {newSection && item.section && <Text style={[s.sectionLabel, { color: colors.secondaryText }]}>{item.section}</Text>}
+            <View style={[s.row, { borderTopColor: colors.divider }]}>
+              <Text style={[s.orderNumber, { color: colors.muted }]}>{number}</Text>
+              <View style={s.rowText}>
+                <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={2}>{item.label}</Text>
+              </View>
+              <View style={s.rowActions}>
+                <IconButton icon="arrow-upward" label={`${t('moveUp')}: ${item.label}`} disabled={newSection} onPress={() => swap(index, -1)} />
+                <IconButton
+                  icon="arrow-downward"
+                  label={`${t('moveDown')}: ${item.label}`}
+                  disabled={!after || after.section !== item.section}
+                  onPress={() => swap(index, 1)}
+                />
+              </View>
+            </View>
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
+// Where a lesson is moved: one of the existing groups, or a new one by name.
+function MovePanel({
+  title,
+  current,
+  targets,
+  newLabel,
+  onMove,
+  onCancel,
+}: {
+  title: string;
+  current: string;
+  targets: Array<{ key: string; label: string }>;
+  newLabel: string;
+  onMove: (target: { key: string } | { newName: string }) => void;
+  onCancel: () => void;
+}) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const [name, setName] = useState('');
+  const typed = name.trim();
+  return (
+    <View style={[s.movePanel, { borderTopColor: colors.divider, backgroundColor: colors.primarySoft }]}>
+      <Text style={[s.renameLabel, { color: colors.secondaryText }]}>{t('moveTo', { title })}</Text>
+      <View style={s.moveChips} accessibilityRole="radiogroup" accessibilityLabel={t('moveTo', { title })}>
+        {targets.map((target) => {
+          const selected = target.key === current;
+          return (
+            <Pressable
+              key={target.key}
+              onPress={() => (selected ? onCancel() : onMove({ key: target.key }))}
+              accessibilityRole="radio"
+              accessibilityState={{ selected }}
+              style={[s.toggle, { borderColor: selected ? colors.primary : colors.inputBorder, backgroundColor: selected ? colors.card : colors.card }]}
+            >
+              <Text style={[s.toggleText, { color: selected ? colors.link : colors.text }]}>{selected ? `✓ ${target.label}` : target.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      <View style={s.renameFields}>
+        <TextInput
+          value={name}
+          onChangeText={setName}
+          onSubmitEditing={() => typed && onMove({ newName: typed })}
+          maxLength={60}
+          placeholder={newLabel}
+          placeholderTextColor={colors.muted}
+          style={[formStyles.input, s.renameInput, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.card }]}
+          accessibilityLabel={newLabel}
+        />
+        <Button label={t('moveButton')} onPress={() => onMove({ newName: typed })} small disabled={!typed} />
+        <Button label={t('cancel')} onPress={onCancel} variant="ghost" small />
+      </View>
+    </View>
+  );
+}
+
 // A filter that is on or off: pressing it again clears it.
 function FilterToggle({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
   const { colors } = useTheme();
@@ -322,4 +525,11 @@ const s = StyleSheet.create({
   rowMetaLine: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
   rowMeta: { fontSize: 13 },
   rowActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  orderBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, paddingHorizontal: 4, paddingVertical: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  orderHint: { flex: 1, minWidth: 160, fontSize: 13, fontWeight: '600' },
+  orderNumber: { width: 24, textAlign: 'right', fontSize: 14, fontWeight: '800' },
+  movePanel: { gap: 8, padding: 12, borderTopWidth: StyleSheet.hairlineWidth, borderRadius: 8, marginBottom: 6 },
+  moveChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  groupOrderHint: { paddingHorizontal: 14, paddingVertical: 10 },
+  sectionLabel: { fontSize: 13, fontWeight: '800', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 4 },
 });

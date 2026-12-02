@@ -236,15 +236,15 @@ describe('editing a lesson keeps its words intact', () => {
 });
 
 describe('registering as a teacher', () => {
-  it('sends the acceptance to the server', async () => {
+  it('sends the acceptance and the teacher code to the server', async () => {
     const { registerAsTeacher } = require('../features/packs/teacherPackApi');
     let sent: any = null;
     (globalThis as any).fetch = jest.fn((_url: string, init: any) => {
       sent = JSON.parse(init.body);
       return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ isTeacher: true }) });
     });
-    await registerAsTeacher();
-    expect(sent).toEqual({ action: 'register', acceptTerms: true });
+    await registerAsTeacher(' ellie-prof ');
+    expect(sent).toEqual({ action: 'register', acceptTerms: true, signupCode: 'ellie-prof' });
   });
 
   it('shows the server message when sign-up is closed', async () => {
@@ -252,6 +252,6 @@ describe('registering as a teacher', () => {
     (globalThis as any).fetch = jest.fn(() =>
       Promise.resolve({ ok: false, status: 403, json: () => Promise.resolve({ error: 'Teacher sign-up is closed for now. Ask for access.' }) })
     );
-    await expect(registerAsTeacher()).rejects.toThrow('closed');
+    await expect(registerAsTeacher('ellie-prof')).rejects.toThrow('closed');
   });
 });

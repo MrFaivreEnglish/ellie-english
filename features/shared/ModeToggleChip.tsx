@@ -1,75 +1,97 @@
 import React from 'react';
 import { Pressable, StyleSheet, type ViewStyle } from 'react-native';
+import { toast } from 'sonner-native';
 import Text from './ThemedText';
 import MaterialIcons from './ThemedMaterialIcon';
-import { withColorAlpha } from './uiPrimitives';
+import type { ThemeColors } from '../settings/ThemeContext';
 
 // Game Mode in grammar, Timer Mode in vocabulary matching: a mode the student can switch on
-// in a lesson where it has been unlocked. Drawn at the right end of the exercise's progress
-// bar, the same place in both games.
+// in a lesson where it has been unlocked. One component, so both look and behave the same.
 
 export type ModeToggle = {
   label: string;
   icon: React.ComponentProps<typeof MaterialIcons>['name'];
   active: boolean;
   onPress: () => void;
-  accessibilityLabel: string;
 };
 
-// Warm accent, distinct from the blue of the progress bar and the selected exercise, so
-// "Game Mode on" never reads as just another selected tab.
-const ACCENT = '#E8792B';
-export const MODE_TOGGLE_HEIGHT = 28;
+// The one accent of these two buttons. Change it here.
+export const MODE_TOGGLE_ACCENT = '#7B3FE4';
+
+// Desktop and tablet: icon and label. Phone: icon only, in a circle that fits the rows it
+// shares without making them taller; hitSlop brings the tap target to 44.
+export const MODE_TOGGLE_HEIGHT = 44;
+export const MODE_TOGGLE_COMPACT_SIZE = 36;
+const COMPACT_HIT_SLOP = (MODE_TOGGLE_HEIGHT - MODE_TOGGLE_COMPACT_SIZE) / 2;
 
 type Props = {
   toggle: ModeToggle;
-  isDarkMode: boolean;
-  // Lets a caller sink the chip into a thinner row without making that row taller.
+  colors: ThemeColors;
+  // Phone layout: icon only.
+  compact?: boolean;
   style?: ViewStyle;
 };
 
-export default function ModeToggleChip({ toggle, isDarkMode, style }: Props) {
-  const foreground = toggle.active ? '#FFFFFF' : ACCENT;
+export default function ModeToggleChip({ toggle, colors, compact = false, style }: Props) {
+  const foreground = toggle.active ? '#FFFFFF' : MODE_TOGGLE_ACCENT;
+
+  const handlePress = () => {
+    // With no label on screen, say what the tap did.
+    if (compact) {
+      toast(`${toggle.label} ${toggle.active ? 'off' : 'on'}`, { id: 'mode-toggle', duration: 1600 });
+    }
+    toggle.onPress();
+  };
 
   return (
     <Pressable
-      onPress={toggle.onPress}
-      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-      accessibilityRole="button"
-      accessibilityLabel={toggle.accessibilityLabel}
+      onPress={handlePress}
+      role="button"
+      aria-pressed={toggle.active}
+      aria-label={toggle.label}
       accessibilityState={{ selected: toggle.active }}
+      hitSlop={compact ? COMPACT_HIT_SLOP : 0}
       style={({ pressed }) => [
-        styles.chip,
+        styles.base,
+        compact ? styles.compact : styles.labelled,
         {
-          backgroundColor: toggle.active ? ACCENT : withColorAlpha(ACCENT, isDarkMode ? 0.18 : 0.1),
+          backgroundColor: toggle.active ? MODE_TOGGLE_ACCENT : colors.card,
           opacity: pressed ? 0.8 : 1,
         },
         style,
       ]}
     >
-      <MaterialIcons name={toggle.icon} size={16} color={foreground} />
-      <Text numberOfLines={1} style={[styles.label, { color: foreground }]}>
-        {toggle.label}
-      </Text>
+      <MaterialIcons name={toggle.icon} size={compact ? 20 : 24} color={foreground} />
+      {!compact && (
+        <Text numberOfLines={1} style={[styles.label, { color: foreground }]}>
+          {toggle.label}
+        </Text>
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  chip: {
-    height: MODE_TOGGLE_HEIGHT,
+  base: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
-    paddingLeft: 9,
-    paddingRight: 11,
+    justifyContent: 'center',
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderColor: ACCENT,
+    borderWidth: 2,
+    borderColor: MODE_TOGGLE_ACCENT,
     flexShrink: 0,
   },
+  labelled: {
+    height: MODE_TOGGLE_HEIGHT,
+    paddingHorizontal: 16,
+    gap: 8,
+  },
+  compact: {
+    width: MODE_TOGGLE_COMPACT_SIZE,
+    height: MODE_TOGGLE_COMPACT_SIZE,
+  },
   label: {
-    fontSize: 12.5,
+    fontSize: 15,
     fontWeight: '800',
   },
 });

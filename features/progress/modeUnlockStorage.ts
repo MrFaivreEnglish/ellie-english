@@ -4,10 +4,11 @@ import { syncProgressItemToCloudIfSignedIn, type CloudProgressItem } from '../ac
 export const MODE_UNLOCKS_KEY = '@mode_unlocks_v1';
 const MODE_UNLOCK_CLOUD_PREFIX = 'mode_unlock:';
 
-export type UnlockableMode = 'vocabTimer' | 'grammarGame';
+export type UnlockableMode = 'vocabTimer' | 'vocabTypingTimer' | 'grammarGame';
 
 const MODE_PREFIX: Record<UnlockableMode, string> = {
   vocabTimer: 'vocab-timer',
+  vocabTypingTimer: 'vocab-typing-timer',
   grammarGame: 'grammar-game',
 };
 

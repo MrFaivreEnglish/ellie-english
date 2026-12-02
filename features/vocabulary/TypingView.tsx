@@ -28,6 +28,8 @@ import { usePersistentExerciseKeyboard } from '../shared/usePersistentExerciseKe
 import { reservesSoftKeyboardSpace, useStableViewportHeight } from '../shared/softKeyboardLayout';
 import { FRESH_COLORS } from '../shared/freshDirection';
 import { PERFECT_RUN_XP_MULTIPLIER } from '../progress/xpRewards';
+import ModeToggleChip from '../shared/ModeToggleChip';
+import { formatTimerMs, type TypingTimerState } from './useTypingTimerMode';
 
 type ThemeColors = {
   isDark?: boolean;
@@ -79,6 +81,8 @@ interface TypingViewProps {
   suppressCompletionScreen?: boolean;
   onGoToAccount?: (destination?: 'leaderboard') => void;
   onBack?: () => void;
+  // Timer Mode (see useTypingTimerMode). Without it the game has no clock and no Timer button.
+  timer?: TypingTimerState;
   typingGame?: {
     attempts: Record<string, number>;
     correctAnswers: number;
@@ -156,6 +160,30 @@ const WhenAnswer = memo(function WhenAnswer({
 
 const getTypingWordKey = (word: Word) => `${word.english.trim().toLowerCase()}|${word.french.trim().toLowerCase()}`;
 
+// The running clock redraws itself, so a tick never redraws the screen around it.
+const TimerClock = memo(function TimerClock({
+  startedAt,
+  finalMs,
+  style,
+}: {
+  startedAt: number | null;
+  finalMs: number | null;
+  style: React.ComponentProps<typeof Text>['style'];
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const running = startedAt != null && finalMs == null;
+
+  useEffect(() => {
+    if (!running) return undefined;
+    setNow(Date.now());
+    const intervalId = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(intervalId);
+  }, [running, startedAt]);
+
+  const elapsed = finalMs ?? (startedAt != null ? Math.max(0, now - startedAt) : 0);
+  return <Text style={style}>{formatTimerMs(elapsed)}</Text>;
+});
+
 const buildTheme = (colors?: ThemeColors) => {
   const isDark = colors?.isDark ?? false;
 
@@ -206,6 +234,7 @@ export default function TypingView({
   suppressCompletionScreen = false,
   onGoToAccount,
   onBack,
+  timer,
   typingGame,
 }: TypingViewProps) {
   const safeWords = words ?? [];
@@ -841,8 +870,22 @@ export default function TypingView({
               />
             </View>
 
-            <View style={[styles.writeMetricsRow, styles.writeMetricsRowMobile]}>
-              <View style={styles.writeMetricsGroup}>
+            <View style={[styles.writeMetricsRow, styles.writeMetricsRowMobile, timer?.on && { gap: 10 }]}>
+              <View style={[styles.writeMetricsGroup, timer?.on && { gap: 10 }]}>
+                {/* On a phone the row has no room for Best too; the end screen shows it. */}
+                {timer?.on && (
+                  <>
+                    <View style={styles.writeMetricCol}>
+                      <Text style={[styles.writeMetricLabel, { color: theme.subText }]}>Time</Text>
+                      <TimerClock
+                        startedAt={timer.startedAt}
+                        finalMs={timer.finalMs}
+                        style={[styles.writeMetricValue, { color: theme.text }]}
+                      />
+                    </View>
+                    <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                  </>
+                )}
                 <View style={styles.writeMetricCol}>
                   <Text style={[styles.writeMetricLabel, { color: theme.subText }]}>Word</Text>
                   <Text style={[styles.writeMetricValue, { color: theme.primary }]}>
@@ -876,6 +919,9 @@ export default function TypingView({
                   </Animated.Text>
                 </View>
               </View>
+              {timer?.toggle && (
+                <ModeToggleChip toggle={timer.toggle} colors={colors as any} compact={!isDesktopWeb} />
+              )}
             </View>
 
             <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, { color: theme.primary }]}>
@@ -1298,7 +1344,8 @@ export default function TypingView({
                 style={[
                   styles.writeTaskLabel,
                   { fontSize: Math.round(10 * cardWidthWebScale) },
-                  { color: theme.primary },
+                  // Takes the free space, so the figures and the Timer button stay together on the right.
+                  { color: theme.primary, flexGrow: 1 },
                 ]}
                 numberOfLines={1}
               >
@@ -1306,6 +1353,26 @@ export default function TypingView({
               </Text>
 
               <View style={styles.writeMetricsGroup}>
+                {timer?.on && (
+                  <>
+                    <View style={styles.writeMetricCol}>
+                      <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>Now</Text>
+                      <TimerClock
+                        startedAt={timer.startedAt}
+                        finalMs={timer.finalMs}
+                        style={[styles.writeMetricValue, { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) }, { color: theme.text }]}
+                      />
+                    </View>
+                    <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                    <View style={styles.writeMetricCol}>
+                      <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>Best</Text>
+                      <Text style={[styles.writeMetricValue, { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) }, { color: theme.text }]}>
+                        {timer.bestMs != null ? formatTimerMs(timer.bestMs) : '--'}
+                      </Text>
+                    </View>
+                    <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                  </>
+                )}
                 <View style={styles.writeMetricCol}>
                   <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>Word</Text>
                   <Text style={[styles.writeMetricValue, { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) }, { color: theme.primary }]}>
@@ -1340,6 +1407,9 @@ export default function TypingView({
                   </Animated.Text>
                 </View>
               </View>
+              {timer?.toggle && (
+                <ModeToggleChip toggle={timer.toggle} colors={colors as any} compact={!isDesktopWeb} />
+              )}
             </View>
           </View>
 
@@ -1696,6 +1766,21 @@ export default function TypingView({
     ?? (wasPerfectRun ? Math.round(sessionXp * PERFECT_RUN_XP_MULTIPLIER) : sessionXp);
   const typingBonusXp = displayedTypingSessionXp - sessionXp;
 
+  // Timer Mode adds its record bonus to the claim, and its time to the end screen.
+  const timerBonusXp = timer?.bonusXp ?? 0;
+  const timedRun = !!timer?.on && timer.finalMs != null;
+  const commitTypingXp = typingGame?.commitPendingTypingXp;
+  const claimBonus = timer?.claimBonus;
+  const claimSessionXp = commitTypingXp
+    ? async () => (await commitTypingXp()) + ((await claimBonus?.()) ?? 0)
+    : undefined;
+  // After a run in practice on a lesson where the clock is unlocked, the main button starts a timed run.
+  const offersTimerMode = !!timer?.available && !timer.on;
+  const handleStartTimedRun = () => {
+    triggerSelectionHaptic();
+    timer?.startTimedRun();
+  };
+
   return (
     // flex on mobile so the tap-to-dismiss area reaches the keyboard: this shell otherwise
     // sizes to its content, and the Pressable inside can only ever fill the shell.
@@ -1704,17 +1789,22 @@ export default function TypingView({
 
       <VocabularyCompletionModal
         visible={isFinished && resolvedSessionXp !== null}
-        timerMode={false}
-        startedTimerMode={false}
+        timerMode={timedRun}
+        startedTimerMode={timedRun}
         isFirstCompletion={false}
-        isPersonalBest={false}
+        isPersonalBest={timedRun && !!timer?.isPersonalBest}
+        timerModeUnlocked={false}
+        timerModeAvailable={!!timer?.available}
+        banner={timer?.banner ?? null}
         wordsLength={safeWords.length}
-        matchingSessionXp={displayedTypingSessionXp}
-        onClaimXP={typingGame?.commitPendingTypingXp}
+        matchingSessionXp={displayedTypingSessionXp + timerBonusXp}
+        onClaimXP={claimSessionXp}
         bonusXp={typingBonusXp}
         onReplay={handlePlayAgain}
-        onPrimaryAction={handlePlayAgain}
-        primaryActionLabel="Play Again"
+        onPrimaryAction={offersTimerMode ? handleStartTimedRun : handlePlayAgain}
+        primaryActionLabel={offersTimerMode
+          ? 'Try Timer Mode!'
+          : timedRun && timer?.isPersonalBest ? 'Beat your time!' : 'Play Again'}
         secondaryActionLabel={onBack ? 'Back to Vocabulary' : undefined}
         onSecondaryAction={onBack}
         title={completionTitleText}
@@ -1722,13 +1812,20 @@ export default function TypingView({
         isPerfect={accuracy === 100}
         image={accuracy === 100 ? Assets.comic : Assets.shootingStar}
         statsItems={[
+          ...(timedRun && timer?.finalMs != null ? [
+            { emoji: '⏱', value: formatTimerMs(timer.finalMs), label: 'Time' },
+            { emoji: '🏆', value: timer.bestMs != null ? formatTimerMs(timer.bestMs) : '--:--', label: 'Best' },
+          ] : []),
           { emoji: COMBO_EMOJI, value: maxStreak, label: 'Best Combo' },
           { emoji: ACCURACY_EMOJI, value: `${accuracy}%`, label: 'Accuracy' },
           { emoji: STAR_EMOJI, value: firstTryCount, label: '1st Try' },
-          { emoji: XP_EMOJI, value: displayedTypingSessionXp, label: 'XP' },
+          { emoji: XP_EMOJI, value: displayedTypingSessionXp + timerBonusXp, label: 'XP' },
           ...(typingBonusXp > 0 ? [{ emoji: '⭐', value: `+${typingBonusXp}`, label: 'Perfect bonus' }] : []),
+          ...(timerBonusXp > 0 ? [{ emoji: '⏱', value: `+${timerBonusXp}`, label: 'Record bonus' }] : []),
         ]}
-        mainStat={`${accuracy}% correct`}
+        mainStat={timedRun && timer?.finalMs != null
+          ? `Time ${formatTimerMs(timer.finalMs)} · ${accuracy}% correct`
+          : `${accuracy}% correct`}
         reviewWords={weakWords}
         colors={colors as any}
         isDarkMode={isDarkMode ?? false}

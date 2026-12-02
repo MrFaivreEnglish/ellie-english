@@ -1,5 +1,6 @@
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { getSignedInAccountAccessToken } from '../account/accountStorage';
+import type { NameRule, NameRuleKind } from '../account/nameFilter';
 import { normalizeCustomGrammarLesson, type CustomGrammarLesson } from '../grammar/customGrammar';
 import { parseChapterEdits, parseLessonEdits, type BuiltInEdits } from '../lessons/builtInEditsSchema';
 import type { PackDraft, TeacherChapter, TeacherLesson } from './teacherPackLogic';
@@ -172,10 +173,21 @@ export const fetchAdminTeachers = async (): Promise<AdminTeacher[]> => {
     : [];
 };
 
-export type AdminStudentRow = { place: number; name: string; username: string; xp: number; hidden: boolean };
+// totalXp: everything the student has earned, which gives their level; null from a server that does not send it yet.
+// blockedName: the saved username or name breaks the name filter (the students' board shows it as dots).
+export type AdminStudentRow = {
+  id: string;
+  place: number;
+  name: string;
+  username: string;
+  xp: number;
+  totalXp: number | null;
+  hidden: boolean;
+  blockedName: boolean;
+};
 
 // Every student with an account, hidden ones and those with no XP included (owner only).
-export const fetchAdminLeaderboard = async (scope: 'week' | 'year'): Promise<AdminStudentRow[]> => {
+export const fetchAdminLeaderboard = async (scope: 'week' | 'year' | 'all'): Promise<AdminStudentRow[]> => {
   const token = await getToken();
   const payload = await readJson(await fetch(ENDPOINT(), {
     method: 'POST',
@@ -184,13 +196,54 @@ export const fetchAdminLeaderboard = async (scope: 'week' | 'year'): Promise<Adm
   }));
   return Array.isArray(payload.students)
     ? payload.students.map((student: any, index: number): AdminStudentRow => ({
+        id: typeof student?.id === 'string' ? student.id : '',
         place: Number(student?.place) || index + 1,
         name: typeof student?.name === 'string' ? student.name : '?',
         username: typeof student?.username === 'string' ? student.username : '',
         xp: Math.max(0, Math.floor(Number(student?.xp) || 0)),
+        totalXp: student?.totalXp == null ? null : Math.max(0, Math.floor(Number(student.totalXp) || 0)),
         hidden: student?.hidden === true,
+        blockedName: student?.blockedName === true,
       }))
     : [];
+};
+
+const postAdmin = async (body: Record<string, unknown>) => {
+  const token = await getToken();
+  return readJson(await fetch(ENDPOINT(), { method: 'POST', headers: headers(token), body: JSON.stringify(body) }));
+};
+
+export const fetchNameRules = async (): Promise<NameRule[]> => {
+  const payload = await postAdmin({ action: 'admin-name-rules' });
+  return Array.isArray(payload.rules)
+    ? payload.rules.filter((rule: any): rule is NameRule =>
+        typeof rule?.word === 'string' && (rule.kind === 'part' || rule.kind === 'exact' || rule.kind === 'allow'))
+    : [];
+};
+
+export const addNameRule = async (word: string, kind: NameRuleKind): Promise<NameRule> => {
+  const payload = await postAdmin({ action: 'admin-name-rule-add', word, kind });
+  return { word: String(payload.word ?? word), kind };
+};
+
+export const removeNameRule = async (word: string): Promise<void> => {
+  await postAdmin({ action: 'admin-name-rule-remove', word });
+};
+
+// The rule word the name breaks, or null when the name is allowed.
+export const checkStudentName = async (name: string): Promise<string | null> => {
+  const payload = await postAdmin({ action: 'admin-name-check', name });
+  return typeof payload.blockedBy === 'string' ? payload.blockedBy : null;
+};
+
+// XP back to 0, the weekly boards included; the student's phone takes it at its next sync.
+export const resetStudentXp = async (userId: string): Promise<void> => {
+  await postAdmin({ action: 'admin-reset-xp', userId });
+};
+
+export const renameStudent = async (userId: string, name: string): Promise<string> => {
+  const payload = await postAdmin({ action: 'admin-rename-student', userId, name });
+  return typeof payload.name === 'string' ? payload.name : name;
 };
 
 export const setTeacherSuspended =async (userId: string, suspended: boolean): Promise<void> => {
@@ -223,13 +276,13 @@ export const deleteTeacher = async (userId: string): Promise<void> => {
   }));
 };
 
-// Free sign-up while testing: the account accepts the rules and becomes a teacher.
-export const registerAsTeacher = async (): Promise<void> => {
+// The account gives the teacher code from the owner, accepts the rules and becomes a teacher.
+export const registerAsTeacher = async (signupCode: string): Promise<void> => {
   const token = await getToken();
   await readJson(await fetch(ENDPOINT(), {
     method: 'POST',
     headers: headers(token),
-    body: JSON.stringify({ action: 'register', acceptTerms: true }),
+    body: JSON.stringify({ action: 'register', acceptTerms: true, signupCode: signupCode.trim() }),
   }));
 };
 

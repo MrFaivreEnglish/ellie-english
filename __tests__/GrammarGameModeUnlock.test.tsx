@@ -86,11 +86,14 @@ describe('inside a lesson where Game Mode is unlocked', () => {
     await act(async () => { await Promise.resolve(); });
     fireEvent.press(screen.getByLabelText('Open Quiz'));
 
-    fireEvent.press(await screen.findByLabelText('Start Game Mode'));
-    expect(await screen.findByLabelText('Leave Game Mode')).toBeTruthy();
+    const button = await screen.findByLabelText('Game Mode');
+    expect(button.props['aria-pressed']).toBe(false);
 
-    fireEvent.press(screen.getByLabelText('Leave Game Mode'));
-    expect(await screen.findByLabelText('Start Game Mode')).toBeTruthy();
+    fireEvent.press(button);
+    await waitFor(() => expect(screen.getByLabelText('Game Mode').props['aria-pressed']).toBe(true));
+
+    fireEvent.press(screen.getByLabelText('Game Mode'));
+    await waitFor(() => expect(screen.getByLabelText('Game Mode').props['aria-pressed']).toBe(false));
   });
 });
 
@@ -104,6 +107,6 @@ describe('inside a lesson that has never been finished', () => {
     fireEvent.press(screen.getByLabelText('Open Quiz'));
     await screen.findByLabelText('an');
 
-    expect(screen.queryByLabelText('Start Game Mode')).toBeNull();
+    expect(screen.queryByLabelText('Game Mode')).toBeNull();
   });
 });

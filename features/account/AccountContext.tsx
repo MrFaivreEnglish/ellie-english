@@ -9,11 +9,14 @@ import {
   clearLocalProgressOwner,
   createSupabaseAccount,
   deleteSupabaseAccount,
+  dropQueuedCloudUploads,
   fetchCloudProgressItems,
+  flushQueuedCloudUploads,
   getAccountBackendUrl,
   getLocalProgressOwner,
   isAccountBackendConfigured,
   loadAccountSession,
+  isAccountBannedError,
   refreshSupabaseUser,
   setLocalProgressOwner,
   signInWithSupabase,
@@ -44,7 +47,7 @@ import {
   type LocalStudentProgressSnapshot,
 } from '../progress/studentProgressStorage';
 import { getShinyEllieProgress } from '../progress/shinyEllieStorage';
-import { getXP } from '../progress/xpStorage';
+import { getXP, takeOwnerXpReset } from '../progress/xpStorage';
 import { useTheme } from '../settings/ThemeContext';
 import {
   DEFAULT_ACCOUNT_AVATAR_COLOR_ID,
@@ -183,7 +186,7 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
   const isConfigured = isAccountBackendConfigured();
   const backendUrl = getAccountBackendUrl();
 
-  const mergeSessionWithLocalXP = useCallback(async (nextSession: AccountSession) => {
+  const mergeSessionWithLocalXP = useCallback(async (nextSession: AccountSession, { onLaunch = false } = {}) => {
     const cloudXP = nextSession.user.xp;
     let syncedSession = nextSession;
     let cloudProgressItems: CloudProgressItem[] = [];
@@ -200,30 +203,53 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     let mergedProgress: Awaited<ReturnType<typeof mergeCloudStudentProgressItems>>;
 
     if (canMergeLocalProgress) {
-      const localXP = await getXP();
-      const mergedXP = Math.max(localXP, cloudXP);
+      const pendingXpResetAt = nextSession.user.pendingXpResetAt;
+      if (pendingXpResetAt) {
+        // The owner reset this account's XP: the account's figure wins over the phone's this once.
+        try {
+          await takeOwnerXpReset(cloudXP, pendingXpResetAt);
+          syncedSession = { ...nextSession, user: { ...nextSession.user, pendingXpResetAt: undefined } };
+        } catch {
+          await replaceLocalStudentXP(cloudXP);
+        }
+      } else {
+        const localXP = await getXP();
+        const mergedXP = Math.max(localXP, cloudXP);
 
-      if (mergedXP !== localXP) {
-        await replaceLocalStudentXP(mergedXP);
-      }
+        if (mergedXP !== localXP) {
+          await replaceLocalStudentXP(mergedXP);
+        }
 
-      if (mergedXP !== cloudXP) {
-        syncedSession = await updateSupabaseXP(nextSession, mergedXP);
+        if (mergedXP !== cloudXP) {
+          syncedSession = await updateSupabaseXP(nextSession, mergedXP);
+        }
       }
 
       mergedProgress = await mergeCloudStudentProgressItems(cloudProgressItems);
 
       try {
-        const localProgressItems = await getLocalStudentProgressCloudItems();
-        await upsertCloudProgressItems(localProgressItems);
-        // Everything is online now: nothing is pending, and today's full copy is done.
-        await clearAllPendingCloudUploads();
-        await markFullCloudUploadToday();
+        // Opening the app again the same day: today's full copy is already online, and anything
+        // changed since either uploaded itself or is pending, so there is nothing to send again.
+        const alreadyOnline =
+          onLaunch && (await wasFullCloudUploadToday()) && (await getPendingCloudUploads()).size === 0;
+        if (!alreadyOnline) {
+          const localProgressItems = await getLocalStudentProgressCloudItems();
+          await upsertCloudProgressItems(localProgressItems);
+          // Everything is online now: nothing is pending, and today's full copy is done.
+          await clearAllPendingCloudUploads();
+          await markFullCloudUploadToday();
+        }
       } catch {
         progressSyncFailed = true;
       }
     } else {
       mergedProgress = await replaceLocalStudentProgressFromCloud(cloudXP, cloudProgressItems);
+      if (nextSession.user.pendingXpResetAt) {
+        try {
+          await takeOwnerXpReset(cloudXP, nextSession.user.pendingXpResetAt);
+          syncedSession = { ...nextSession, user: { ...nextSession.user, pendingXpResetAt: undefined } };
+        } catch {}
+      }
     }
 
     let preferredShinyEllieMode: boolean | null = null;
@@ -276,6 +302,7 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     try {
       await task();
     } catch (nextError) {
+      if (isAccountBannedError(nextError)) setSession(null);
       setError(friendlyErrorMessage(nextError));
       setSyncStatus('failed');
       throw nextError;
@@ -313,9 +340,13 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
 
           if (!active) return;
 
-          await mergeSessionWithLocalXP(refreshedSession);
-        } catch {
+          await mergeSessionWithLocalXP(refreshedSession, { onLaunch: true });
+        } catch (refreshError) {
           if (!active) return;
+          if (isAccountBannedError(refreshError)) {
+            setSession(null);
+            setError(friendlyErrorMessage(refreshError));
+          }
           setSyncStatus('failed');
         }
       } catch {
@@ -439,9 +470,10 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     autoSyncInFlightRef.current = true;
 
     try {
-      // Each change uploads itself as it happens, so this only sends what failed to upload
+      // Changes leave in grouped uploads; send what is waiting, then what failed to upload
       // (see pendingCloudUploads), plus one full copy a day, or after a failed sync, as a
       // safety net.
+      await flushQueuedCloudUploads();
       const pending = await getPendingCloudUploads();
       const needsFullUpload = syncStatusRef.current === 'failed' || !(await wasFullCloudUploadToday());
       const preferencesPending =
@@ -503,6 +535,8 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     setIsSyncing(true);
 
     try {
+      // The last answers and XP reach the account before this phone forgets them.
+      await flushQueuedCloudUploads();
       const guestSnapshot = await getGuestProgressSnapshot();
       await restoreLocalStudentProgressSnapshot(guestSnapshot);
       const restoredShinyEllie = await getShinyEllieProgress();
@@ -528,6 +562,8 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
 
   const resetSavedProgress = useCallback(async () => {
     await runWithSyncState(async () => {
+      // Or uploads still waiting would bring the erased progress back.
+      dropQueuedCloudUploads();
       await clearLocalStudentProgress();
       updateShinyEllieProgress(false, false, 'cool', false);
 
@@ -554,6 +590,7 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     if (!session) return;
 
     await runWithSyncState(async () => {
+      dropQueuedCloudUploads();
       await deleteSupabaseAccount();
       await clearLocalProgressOwner();
       setSession(null);

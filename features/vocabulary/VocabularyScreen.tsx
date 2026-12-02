@@ -53,7 +53,7 @@ import {
 } from '../shared/uiPrimitives';
 import VocabularyLessonCard from './VocabularyLessonCard';
 import { bundledCustomVocabularyLessons } from '../../content/lessons/bundledCustomLessons';
-import { applyVocabularyEdits } from '../lessons/builtInEdits';
+import { applyVocabularyEdits, orderVocabularyCategories, sortByPosition } from '../lessons/builtInEdits';
 import { useBuiltInEdits } from '../lessons/useBuiltInEdits';
 import { getLessonHighlightKind, useSeenLessonHighlights } from '../shared/lessonHighlights';
 import { freshFontFamily } from '../shared/freshDirection';
@@ -329,7 +329,7 @@ export default function VocabularyScreen() {
       }
     });
 
-    if (!mergedCustomLessons.length) return bundledCategories;
+    if (!mergedCustomLessons.length) return orderVocabularyCategories(bundledCategories, builtInEdits.vocabulary);
 
     // A lesson published live with the id of a promoted one takes its place (a correction made in Studio).
     const customIds = new Set(mergedCustomLessons.map((lesson: any) => String(lesson.id ?? '')));
@@ -346,6 +346,7 @@ export default function VocabularyScreen() {
       customByCategory.set(categoryTitle, group);
     });
 
+    const positionOf = (lesson: any) => builtInEdits.vocabulary[String(lesson?.id ?? '')]?.position;
     const usedCategoryTitles = new Set<string>();
     const mergedBundledCategories = bundledWithoutOverridden.map((category) => {
       const matchKey = [...customByCategory.keys()].find(
@@ -354,15 +355,15 @@ export default function VocabularyScreen() {
       if (!matchKey) return category;
 
       usedCategoryTitles.add(matchKey);
-      return { ...category, lessons: [...(customByCategory.get(matchKey) ?? []), ...category.lessons] };
+      return { ...category, lessons: sortByPosition([...(customByCategory.get(matchKey) ?? []), ...category.lessons], positionOf) };
     });
 
     const newCustomCategories = [...customByCategory.entries()]
       .filter(([title]) => !usedCategoryTitles.has(title))
-      .map(([title, lessons]) => ({ title, lessons }));
+      .map(([title, lessons]) => ({ title, lessons: sortByPosition(lessons, positionOf) }));
 
-    return [...newCustomCategories, ...mergedBundledCategories];
-  }, [bundledCategories, bundledCustomLessons, customLessons]);
+    return orderVocabularyCategories([...newCustomCategories, ...mergedBundledCategories], builtInEdits.vocabulary);
+  }, [bundledCategories, bundledCustomLessons, customLessons, builtInEdits.vocabulary]);
 
   const allLessons = useMemo(() => {
     return categories
@@ -691,6 +692,7 @@ export default function VocabularyScreen() {
           <MyWordsPill
             onPress={() => (navigation as any).getParent?.()?.navigate('MyWords')}
             iconOnly={isPortraitTight}
+            scale={isScaledLayout ? selectButtonScale : 1}
             backgroundColor={studySurface.control}
             borderColor={studySurface.controlBorder}
           />
@@ -702,7 +704,9 @@ export default function VocabularyScreen() {
               isPortraitTight && styles.headerSelectButtonCompact,
               isScaledLayout && {
                 minHeight: Math.round(42 * selectButtonScale),
-                maxWidth: Math.round(174 * selectButtonScale),
+                // No width cap: the label must fit whatever font width the computer renders.
+                maxWidth: undefined,
+                flexShrink: 0,
                 paddingHorizontal: Math.round(12 * selectButtonScale),
                 gap: Math.round(7 * selectButtonScale),
               },

@@ -666,7 +666,9 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
               isSelectionTrayCompact && styles.headerSelectButtonCompact,
               isScaledLayout && {
                 minHeight: Math.round(42 * selectButtonScale),
-                maxWidth: Math.round(174 * selectButtonScale),
+                // No width cap: the label must fit whatever font width the computer renders.
+                maxWidth: undefined,
+                flexShrink: 0,
                 paddingHorizontal: Math.round(12 * selectButtonScale),
                 gap: Math.round(7 * selectButtonScale),
               },

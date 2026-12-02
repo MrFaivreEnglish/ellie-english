@@ -4,6 +4,7 @@ const mockUpsertDailyXp = jest.fn((_days: Array<{ day: string; xp: number }>) =>
 
 jest.mock('../features/account/accountStorage', () => ({
   syncXPToCloudIfSignedIn: jest.fn(() => Promise.resolve()),
+  queueCloudUploadJobIfSignedIn: jest.fn((_key: string, job: () => Promise<unknown>) => job()),
   upsertDailyXpIfSignedIn: (days: Array<{ day: string; xp: number }>) => mockUpsertDailyXp(days),
 }));
 
@@ -100,15 +101,23 @@ describe('the week total', () => {
 });
 
 describe('copying to the cloud', () => {
-  it('sends the last seven days, in full, and nothing older', async () => {
-    await recordDailyXp(10, 'grammar', new Date(2026, 9, 20)); // 8 days back: too old for the server
-    await recordDailyXp(20, 'grammar', new Date(2026, 9, 22)); // 6 days back: still inside
+  it('sends this week and all of last week, in full, and nothing older', async () => {
+    await recordDailyXp(10, 'grammar', new Date(2026, 9, 18)); // the Sunday before last week
+    await recordDailyXp(15, 'grammar', new Date(2026, 9, 19)); // last week's Monday
+    await recordDailyXp(20, 'grammar', new Date(2026, 9, 22));
     await recordDailyXp(2300, 'vocabulary', WEDNESDAY);
 
     expect(await getRecentDailyXp(WEDNESDAY)).toEqual([
+      { day: '2026-10-19', xp: 15 },
       { day: '2026-10-22', xp: 20 },
       { day: '2026-10-28', xp: 2300 },
     ]);
+  });
+
+  it('still sends last week\'s Monday when the student first opens Ellie on a Sunday', async () => {
+    const sunday = new Date(2026, 10, 1, 20, 0, 0);
+    await recordDailyXp(40, 'grammar', new Date(2026, 9, 19));
+    expect(await getRecentDailyXp(sunday)).toEqual([{ day: '2026-10-19', xp: 40 }]);
   });
 
   it('does not call the server when there is nothing to send', async () => {

@@ -72,7 +72,10 @@ jest.mock('react-native-svg', () => {
   const React = require('react');
   const { View } = require('react-native');
   const Mock = ({ children }: any) => React.createElement(View, null, children);
-  return { Svg: Mock, Circle: Mock, Path: Mock, G: Mock, Rect: Mock, default: Mock };
+  return {
+    Svg: Mock, Circle: Mock, Path: Mock, G: Mock, Rect: Mock, Defs: Mock, Stop: Mock,
+    RadialGradient: Mock, LinearGradient: Mock, default: Mock,
+  };
 });
 
 jest.mock('react-native-safe-area-context', () => ({

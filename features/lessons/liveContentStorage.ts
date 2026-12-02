@@ -89,6 +89,11 @@ const normalizeSnapshot = (value: any): LiveContentSnapshot | null => {
 
 let memorySnapshot: LiveContentSnapshot | null = null;
 let fetchInFlight: Promise<LiveContentSnapshot | null> | null = null;
+// Screens ask for a refresh each time they get focus and each time the app comes back to the foreground,
+// but the content only changes on a publish. Supabase is asked at most once per window; restarting the
+// app, joining or leaving a class asks again straight away.
+const REFRESH_WINDOW_MS = 10 * 60 * 1000;
+let lastFetchAt = 0;
 // undefined = not read from storage yet; null = no class joined (default Ellie).
 let activePackCode: string | null | undefined;
 
@@ -112,6 +117,7 @@ export const setActivePackCode = async (code: string | null) => {
   activePackCode = code ? normalizePackCode(code) || null : null;
   memorySnapshot = null;
   fetchInFlight = null;
+  lastFetchAt = 0;
   try {
     if (activePackCode) await AsyncStorage.setItem(ACTIVE_PACK_CODE_KEY, activePackCode);
     else await AsyncStorage.removeItem(ACTIVE_PACK_CODE_KEY);
@@ -188,12 +194,19 @@ export const getLiveContentSnapshot = async (
 ): Promise<LiveContentSnapshot | null> => {
   const packCode = await getActivePackCode();
   if (!options.forceRefresh && memorySnapshot) return memorySnapshot;
+  // Also covers "nothing published": the empty answer is kept for the window like any other.
+  if (lastFetchAt > 0 && Date.now() - lastFetchAt < REFRESH_WINDOW_MS) return memorySnapshot;
   if (fetchInFlight) return fetchInFlight;
 
   fetchInFlight = (async () => {
     try {
       const remote = await fetchRemoteSnapshot(packCode);
       if (remote) await cacheSnapshot(remote, packCode);
+      // An answer for a class that was left meanwhile must not hold back the new class's first fetch.
+      if (packCode === (await getActivePackCode())) {
+        if (!remote) memorySnapshot = null;
+        lastFetchAt = Date.now();
+      }
       return remote;
     } catch {
       if (memorySnapshot) return memorySnapshot;

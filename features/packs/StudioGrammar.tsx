@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import Text from './StudioFontText';
 import { useTheme } from './studioTokens';
+import { styles as formStyles } from './studioStyles';
 import { GRAMMAR_LEVELS, grammarCategories } from '../../content/lessons/grammarRegistry';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { emptyBuiltInEdits, type BuiltInEdits, type GrammarEdit } from '../lessons/builtInEditsSchema';
@@ -12,7 +13,8 @@ import { matchesQuery } from './searchLogic';
 import { grammarIsEdited, moveVisible, splitGrammar, withoutGrammarAppCopies } from './promotedLogic';
 import { promotedGrammarLessons } from '../../content/lessons/promotedGrammar';
 import { buildGrammarCatalog } from '../grammar/customGrammarStorage';
-import { setHiddenFor, setOwnerOnlyFor, withoutEmpty } from './builtInEditHelpers';
+import { layoutOf, setHiddenFor, setOwnerOnlyFor, setPositions, withoutEmpty } from './builtInEditHelpers';
+import { addedGrammarTopics, arrangeGrammarLevels, orderGrammarTopics, topicOrderKey } from '../lessons/builtInEdits';
 import type { RegisterEditor } from './studioEditor';
 import { BuiltInSection, useBuiltInListState, type BuiltInGroup } from './StudioBuiltInList';
 import { GrammarLessonEditor } from './StudioGrammarEditor';
@@ -109,9 +111,101 @@ export function GrammarPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [newRequest]);
 
+  // Topics the owner added; they show to students once they have a lesson.
+  const addedTopics = useMemo(() => addedGrammarTopics(edits.grammar, GRAMMAR_LEVELS), [edits.grammar]);
+
+  // The topics as students see them after the owner's moves.
+  const arranged = useMemo(() => arrangeGrammarLevels(catalog, edits.grammar), [catalog, edits.grammar]);
+  // Where each lesson is listed now, to offer a new topic in the same level.
+  const placeOf = useMemo(() => {
+    const byId = new Map<string, { level: string; topic: string }>();
+    arranged.forEach((level) => level.subcategories.forEach((sub) => sub.lessons.forEach((lesson: any) => byId.set(String(lesson.id), { level: level.group, topic: sub.title }))));
+    return byId;
+  }, [arranged]);
+  const moveTargets = useMemo(() => {
+    const seen = new Set<string>();
+    return [...arranged, ...catalog].flatMap((level) =>
+      level.subcategories.flatMap((sub) => {
+        const key = `${level.group}/${sub.title}`;
+        if (seen.has(key.toLowerCase())) return [];
+        seen.add(key.toLowerCase());
+        return [{ key, label: `${level.group} · ${sub.title}` }];
+      })
+    ).concat(
+      addedTopics.flatMap((item) => {
+        const key = `${item.level}/${item.topic}`;
+        if (seen.has(key.toLowerCase())) return [];
+        seen.add(key.toLowerCase());
+        return [{ key, label: `${item.level} · ${item.topic}` }];
+      }),
+      // The topics made by your own Studio lessons.
+      allLessons.flatMap((lesson) => {
+        const key = `${lesson.level}/${lesson.topic}`;
+        if (!lesson.level || !lesson.topic || seen.has(key.toLowerCase())) return [];
+        seen.add(key.toLowerCase());
+        return [{ key, label: `${lesson.level} · ${lesson.topic}` }];
+      })
+    );
+  }, [arranged, catalog, allLessons, addedTopics]);
+  const moveLesson = (id: string, target: { key: string } | { newName: string }) => {
+    const here = placeOf.get(id) ?? { level: builtInLessons.get(id)?.level ?? '', topic: '' };
+    const level = 'key' in target ? target.key.slice(0, target.key.indexOf('/')) : here.level;
+    const topic = 'key' in target ? target.key.slice(target.key.indexOf('/') + 1) : target.newName.trim();
+    const original = builtInLessons.get(id);
+    const back = !!original && original.level === level && original.topic.toLowerCase() === topic.toLowerCase();
+    onChange({
+      builtInEdits: {
+        ...edits,
+        grammar: withoutEmpty(edits.grammar, id, { ...(edits.grammar[id] ?? {}), level: back ? undefined : level, topic: back ? undefined : topic, position: undefined }),
+      },
+    });
+  };
+
+  // Every topic students see, level by level and in their order; topics made only by your own lessons come
+  // at the end of their level, as in the app, until you order them.
+  const topicOrder = useMemo(() => {
+    const levels = arranged.map((level) => {
+      const known = new Set(level.subcategories.map((sub) => sub.title.toLowerCase()));
+      const own: Array<{ title: string; lessons: any[] }> = [];
+      lessons.forEach((lesson) => {
+        const topic = String(lesson.topic ?? '').trim();
+        if (lesson.level !== level.group || !topic || known.has(topic.toLowerCase())) return;
+        known.add(topic.toLowerCase());
+        own.push({ title: topic, lessons: [] });
+      });
+      addedTopics.forEach((item) => {
+        if (item.level !== level.group || known.has(item.topic.toLowerCase())) return;
+        known.add(item.topic.toLowerCase());
+        own.push({ title: item.topic, lessons: [] });
+      });
+      return { ...level, subcategories: [...level.subcategories, ...own] };
+    });
+    const items = orderGrammarTopics(levels, edits.grammar).flatMap((level) =>
+      level.subcategories.map((sub) => ({ key: `${level.group}/${sub.title}`, label: sub.title, section: level.group }))
+    );
+    return {
+      items,
+      onReorder: (keys: string[]) => {
+        const bySection = new Map<string, string[]>();
+        keys.forEach((key) => {
+          const level = key.slice(0, key.indexOf('/'));
+          const topic = key.slice(key.indexOf('/') + 1);
+          bySection.set(level, [...(bySection.get(level) ?? []), topicOrderKey(level, topic)]);
+        });
+        let grammar = edits.grammar;
+        bySection.forEach((ids) => {
+          grammar = setPositions(grammar, ids);
+        });
+        onChange({ builtInEdits: { ...edits, grammar } });
+      },
+    };
+    // onChange and edits change together with edits.grammar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [arranged, lessons, edits.grammar, addedTopics]);
+
   const groups = useMemo<BuiltInGroup[]>(
     () =>
-      catalog.flatMap((level) =>
+      orderGrammarTopics(arranged, edits.grammar).flatMap((level) =>
         level.subcategories.map((sub) => ({
           key: `${level.group}/${sub.title}`,
           title: sub.title,
@@ -126,10 +220,16 @@ export function GrammarPage({
                 (Array.isArray(shown.exercises) ? shown.exercises.length : 0) +
                 (Array.isArray(shown.reorderExercises) ? shown.reorderExercises.length : 0) +
                 (Array.isArray(shown.translateExercises) ? shown.translateExercises.length : 0);
+              const original = builtInLessons.get(id);
+              const moved = !!edit?.topic && !!original && `${original.level}/${original.topic}` !== `${level.group}/${sub.title}`;
+              const meta = [
+                exercises > 0 ? t('builtInMetaExercises', { count: exercises }) : '',
+                moved ? t('movedFrom', { name: `${original!.level} · ${original!.topic}` }) : '',
+              ].filter(Boolean).join(' · ');
               return {
                 id,
                 title: copy?.title ?? edit?.title ?? String(lesson.title),
-                meta: exercises > 0 ? t('builtInMetaExercises', { count: exercises }) : undefined,
+                meta: meta || undefined,
                 hidden: !!edit?.hidden,
                 edited: !!copy || grammarIsEdited(edit, lesson),
                 ownerOnly: !!edit?.ownerOnly || promotedGrammarIds.has(id),
@@ -140,7 +240,7 @@ export function GrammarPage({
             }),
         }))
       ),
-    [catalog, builtInLessons, edited, edits.grammar, promotedGrammarIds, t]
+    [arranged, builtInLessons, edited, edits.grammar, promotedGrammarIds, t]
   );
 
   if (view.kind === 'own') {
@@ -148,6 +248,7 @@ export function GrammarPage({
       <GrammarLessonEditor
         initial={view.form}
         lessons={allLessons}
+        extraTopics={addedTopics}
         accent={accent}
         register={register}
         onClose={() => setViewState({ kind: 'list' })}
@@ -172,7 +273,8 @@ export function GrammarPage({
           builtIn
           // The copy carries the title, description and picture now: older edits of them would only confuse.
           onSaved={() => {
-            const kept: GrammarEdit = {};
+            // Where the lesson is listed and its place there stay as they are.
+            const kept: GrammarEdit = { ...layoutOf(current) };
             if (current?.hidden) kept.hidden = true;
             if (current?.ownerOnly) kept.ownerOnly = true;
             return { builtInEdits: { ...edits, grammar: withoutEmpty(edits.grammar, id, kept) } };
@@ -234,6 +336,19 @@ export function GrammarPage({
         )}
       </View>
 
+      <NewTopic
+        added={addedTopics}
+        inUse={(level, topic) => topicOrder.items.some((item) => item.section === level && item.label.toLowerCase() === topic.toLowerCase())}
+        hasLessons={(level, topic) =>
+          arranged.some((item) => item.group === level && item.subcategories.some((sub) => sub.title.toLowerCase() === topic.toLowerCase())) ||
+          allLessons.some((lesson) => lesson.level === level && lesson.topic.toLowerCase() === topic.toLowerCase())
+        }
+        onAdd={(level, topic) =>
+          onChange({ builtInEdits: { ...edits, grammar: withoutEmpty(edits.grammar, topicOrderKey(level, topic), { title: topic }) } })
+        }
+        onRemove={(key) => onChange({ builtInEdits: { ...edits, grammar: withoutEmpty(edits.grammar, key, null) } })}
+      />
+
       <BuiltInSection
         title={t('builtInLessonsTitle')}
         kind="lessons"
@@ -246,9 +361,12 @@ export function GrammarPage({
         onAdjust={(id) => setView({ kind: 'adjust', id })}
         onSetHidden={(ids, hidden) => onChange({ builtInEdits: { ...edits, grammar: setHiddenFor(edits.grammar, ids, hidden) }, ...withoutCopies(ids) })}
         onSetOwnerOnly={(ids, ownerOnly) => onChange({ builtInEdits: { ...edits, grammar: setOwnerOnlyFor(edits.grammar, ids, ownerOnly) } })}
+        move={{ targets: moveTargets, newLabel: t('newTopicName'), onMove: moveLesson }}
+        onReorder={(_key, ids) => onChange({ builtInEdits: { ...edits, grammar: setPositions(edits.grammar, ids) } })}
+        groupOrder={topicOrder}
         onRestore={(id) =>
           onChange({
-            builtInEdits: { ...edits, grammar: withoutEmpty(edits.grammar, id, null) },
+            builtInEdits: { ...edits, grammar: withoutEmpty(edits.grammar, id, layoutOf(edits.grammar[id])) },
             // The edited copy goes, so the original shows again.
             ...(allLessons.some((lesson) => lesson.id === id) ? { grammarLessons: allLessons.filter((lesson) => lesson.id !== id) } : {}),
           })
@@ -258,7 +376,87 @@ export function GrammarPage({
   );
 }
 
+// "New topic": a topic inside a level, before any lesson is in it. It shows to students once it has one.
+function NewTopic({
+  added,
+  inUse,
+  hasLessons,
+  onAdd,
+  onRemove,
+}: {
+  added: Array<{ key: string; level: string; topic: string }>;
+  inUse: (level: string, topic: string) => boolean;
+  hasLessons: (level: string, topic: string) => boolean;
+  onAdd: (level: string, topic: string) => void;
+  onRemove: (key: string) => void;
+}) {
+  const { colors } = useTheme();
+  const { t } = useStudioText();
+  const [open, setOpen] = useState(false);
+  const [level, setLevel] = useState<string>(GRAMMAR_LEVELS[0]);
+  const [name, setName] = useState('');
+  const typed = name.trim();
+  const taken = !!typed && inUse(level, typed);
+  const empty = added.filter((item) => !hasLessons(item.level, item.topic));
+
+  return (
+    <View style={s.section}>
+      <SectionTitle title={t('topicsTitle')} />
+      <InfoNote text={t('newTopicHelp')} />
+      {empty.length > 0 && (
+        <Card style={s.listCard}>
+          {empty.map((item, index) => (
+            <View key={item.key} style={[s.row, index > 0 && { borderTopColor: colors.divider, borderTopWidth: 1 }]}>
+              <View style={s.rowText}>
+                <Text style={[s.rowTitle, { color: colors.text }]}>{item.topic}</Text>
+                <Text style={[s.rowMeta, { color: colors.muted }]}>{`${item.level} · ${t('topicNoLesson')}`}</Text>
+              </View>
+              <IconButton icon="delete-outline" label={`${t('remove')}: ${item.topic}`} onPress={() => onRemove(item.key)} />
+            </View>
+          ))}
+        </Card>
+      )}
+      {open ? (
+        <Card>
+          <View accessibilityRole="radiogroup" accessibilityLabel={t('levelLabel')} style={s.levelChips}>
+            {GRAMMAR_LEVELS.map((item) => (
+              <Button key={item} label={item} small variant={item === level ? undefined : 'outline'} onPress={() => setLevel(item)} />
+            ))}
+          </View>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            maxLength={60}
+            placeholder={t('topicLabel')}
+            placeholderTextColor={colors.muted}
+            style={[formStyles.input, { color: colors.text, borderColor: colors.inputBorder, backgroundColor: colors.card }]}
+            accessibilityLabel={t('topicLabel')}
+          />
+          {taken && <Text style={[s.rowMeta, { color: colors.muted }]}>{t('topicExists')}</Text>}
+          <View style={s.topicButtons}>
+            <Button
+              label={t('addTopic')}
+              small
+              disabled={!typed || taken}
+              onPress={() => {
+                onAdd(level, typed);
+                setName('');
+                setOpen(false);
+              }}
+            />
+            <Button label={t('cancel')} small variant="ghost" onPress={() => setOpen(false)} />
+          </View>
+        </Card>
+      ) : (
+        <Button label={t('newTopic')} icon="add" variant="outline" small style={s.alignStart} onPress={() => setOpen(true)} />
+      )}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  levelChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 10 },
+  topicButtons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 10 },
   page: { gap: 24 },
   section: { gap: 14 },
   none: { fontSize: 15, paddingVertical: 8 },

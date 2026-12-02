@@ -68,6 +68,7 @@ export function GrammarLessonEditor({
   onClose,
   builtIn = false,
   onSaved,
+  extraTopics = [],
 }: {
   initial: GrammarForm;
   lessons: CustomGrammarLesson[];
@@ -78,6 +79,8 @@ export function GrammarLessonEditor({
   builtIn?: boolean;
   // What else changes when the lesson is saved (the old title or picture edits of that lesson go).
   onSaved?: (lesson: CustomGrammarLesson) => Partial<Draft>;
+  // Topics the owner added that have no lesson yet.
+  extraTopics?: Array<{ level: string; topic: string }>;
 }) {
   const { colors } = useTheme();
   const { t } = useStudioText();
@@ -90,8 +93,9 @@ export function GrammarLessonEditor({
   const topicChoices = useMemo(() => {
     const builtIn = grammarCategories.filter((level) => level.group === form.level).flatMap((level) => level.subcategories.map((sub) => sub.title));
     const own = lessons.filter((lesson) => lesson.level === form.level).map((lesson) => lesson.topic);
-    return [...new Set([...builtIn, ...own])];
-  }, [form.level, lessons]);
+    const added = extraTopics.filter((item) => item.level === form.level).map((item) => item.topic);
+    return [...new Set([...builtIn, ...own, ...added])];
+  }, [form.level, lessons, extraTopics]);
 
   const result = useMemo(() => formToLesson(form), [form]);
   const modeNames: Record<GrammarMode, string> = {

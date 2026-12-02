@@ -3,7 +3,8 @@ import { createClient, type Session, type SupabaseClient, type User } from '@sup
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { bilingual } from '../shared/bilingual';
 import { looksLikeEmail } from '../shared/looksLikeEmail';
-import { markCloudUploadPending } from './pendingCloudUploads';
+import { isNameBlocked } from './nameFilter';
+import { clearPendingCloudUploads, cloudItemId, markCloudUploadPending } from './pendingCloudUploads';
 
 const LEGACY_ACCOUNT_SESSION_KEY = '@ellie_account_session';
 const PROFILE_TABLE = 'student_profiles';
@@ -11,70 +12,19 @@ const PROGRESS_TABLE = 'student_progress_items';
 const DELETE_ACCOUNT_RPC = 'delete_current_student_account';
 const DAILY_XP_TABLE = 'student_daily_xp';
 const LEADERBOARD_RPC = 'get_leaderboard';
+const WEEK_RESULTS_RPC = 'get_week_results';
 const ACCOUNT_PROGRESS_OWNER_KEY = '@ellie_account_progress_owner';
 const USERNAME_EMAIL_DOMAIN = 'ellie-students.example.com';
 // Messages about Supabase setup are for the teacher and stay English-only.
 const NOT_SIGNED_IN_MESSAGE = bilingual('You are not signed in.', 'Tu dois d’abord te connecter.');
-const BLOCKED_ACCOUNT_NAME_PARTS = [
-  'asshole',
-  'bastard',
-  'batard',
-  'batarde',
-  'bitch',
-  'bollocks',
-  'branleur',
-  'branleuse',
-  'branler',
-  'bordel',
-  'bouffon',
-  'bouffonne',
-  'connard',
-  'connarde',
-  'connasse',
-  'crap',
-  'cunt',
-  'damn',
-  'dick',
-  'encule',
-  'enculee',
-  'enculer',
-  'fdp',
-  'filsdepute',
-  'fuck',
-  'fuk',
-  'hitler',
-  'merde',
-  'ntm',
-  'petasse',
-  'nazi',
-  'putain',
-  'salaud',
-  'salope',
-  'shit',
-  'slut',
-  'suceur',
-  'suceuse',
-  'tamere',
-  'whore',
-];
-
-const BLOCKED_ACCOUNT_NAME_EXACT_WORDS = [
-  'bite',
-  'chatte',
-  'conne',
-  'couille',
-  'couilles',
-  'pd',
-  'pute',
-  'tg',
-];
-
 export type AccountUser = {
   id: string;
   username: string;
   displayName: string;
   xp: number;
   updatedAt?: string;
+  // Set when the owner reset this account's XP and this app has not taken it yet.
+  pendingXpResetAt?: string;
 };
 
 export type AccountSession = {
@@ -88,7 +38,13 @@ type StudentProfile = {
   display_name: string | null;
   xp: number | null;
   updated_at?: string | null;
+  xp_reset_at?: string | null;
+  xp_reset_seen?: string | null;
 };
+
+// A reset by the owner that this account has not taken yet (see 20261202110000_owner_xp_reset.sql).
+const pendingXpReset = (profile?: Pick<StudentProfile, 'xp_reset_at' | 'xp_reset_seen'> | null) =>
+  profile?.xp_reset_at && profile.xp_reset_at !== profile.xp_reset_seen ? profile.xp_reset_at : undefined;
 
 export type CloudProgressType = 'grammar_correct' | 'vocab_learnt' | 'timer_best' | 'achievement';
 
@@ -181,52 +137,30 @@ const legacyNormalizeUsername = (username: string) =>
     .replace(/\s+/g, '')
     .replace(/[^a-z0-9._-]/g, '');
 
-const normalizeNameForSafetyCheck = (value: string) =>
-  value
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[0@]/g, 'o')
-    .replace(/[1!|]/g, 'i')
-    .replace(/[3]/g, 'e')
-    .replace(/[4]/g, 'a')
-    .replace(/[5$]/g, 's')
-    .replace(/[7]/g, 't')
-    .replace(/[^a-z]/g, '');
+const NAME_CHECK_RPC = 'student_name_is_blocked';
+const BAN_CHECK_RPC = 'current_student_is_banned';
+const ACCOUNT_BANNED_CODE = 'ACCOUNT_BANNED';
 
-const normalizeNameTokensForSafetyCheck = (value: string) =>
-  value
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[0@]/g, 'o')
-    .replace(/[1!|]/g, 'i')
-    .replace(/[3]/g, 'e')
-    .replace(/[4]/g, 'a')
-    .replace(/[5$]/g, 's')
-    .replace(/[7]/g, 't')
-    .split(/[^a-z]+/)
-    .map((token) => token.trim())
-    .filter(Boolean);
+type ErrorWithCode = Error & { code?: string };
 
-const assertStudentNameIsAllowed = (value: string, kind: 'Username' | 'Name') => {
-  const checked = normalizeNameForSafetyCheck(value);
-  if (!checked) return;
+export const isAccountBannedError = (error: unknown) =>
+  error instanceof Error && (error as ErrorWithCode).code === ACCOUNT_BANNED_CODE;
 
-  const blocked = BLOCKED_ACCOUNT_NAME_PARTS.some((part) => checked.includes(normalizeNameForSafetyCheck(part)));
-  const tokens = normalizeNameTokensForSafetyCheck(value);
-  const blockedExact = BLOCKED_ACCOUNT_NAME_EXACT_WORDS.some((word) => {
-    const normalizedWord = normalizeNameForSafetyCheck(word);
-    return checked === normalizedWord || tokens.includes(normalizedWord);
-  });
+const nameNotAllowedMessage = (kind: 'Username' | 'Name') => bilingual(
+  `${kind} is not allowed. Choose a respectful name.`,
+  `${kind === 'Username' ? 'Ce nom d’utilisateur' : 'Ce nom'} n’est pas autorisé. Choisis un nom respectueux.`
+);
 
-  if (blocked || blockedExact) {
-    throw new Error(bilingual(
-      `${kind} is not allowed. Choose a respectful name.`,
-      `${kind === 'Username' ? 'Ce nom d’utilisateur' : 'Ce nom'} n’est pas autorisé. Choisis un nom respectueux.`
-    ));
+// The server list (edited from Studio) decides; the built-in list is used only when the server cannot answer.
+const assertStudentNameIsAllowed = async (value: string, kind: 'Username' | 'Name') => {
+  let blocked: boolean | null = null;
+  try {
+    const { data, error } = await getSupabaseClient().rpc(NAME_CHECK_RPC, { p_name: value });
+    if (!error && typeof data === 'boolean') blocked = data;
+  } catch {}
+
+  if (blocked ?? isNameBlocked(value)) {
+    throw new Error(nameNotAllowedMessage(kind));
   }
 };
 
@@ -261,6 +195,10 @@ const getReadableAuthError = (error: unknown) => {
   }
 
   const normalized = message.toLowerCase();
+
+  if (normalized.includes('student_name_not_allowed')) {
+    return nameNotAllowedMessage('Name');
+  }
 
   if (normalized.includes('email rate limit')) {
     return 'Supabase is trying to send auth emails. Disable Confirm email in Supabase Auth settings, then wait for the rate limit to reset.';
@@ -321,6 +259,7 @@ const mapProfileToUser = (authUser: User, profile?: StudentProfile | null): Acco
     displayName,
     xp: normalizeXP(profile?.xp),
     updatedAt: profile?.updated_at ?? undefined,
+    pendingXpResetAt: pendingXpReset(profile),
   };
 };
 
@@ -328,7 +267,7 @@ const fetchProfile = async (userId: string) => {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
     .from(PROFILE_TABLE)
-    .select('id, username, display_name, xp, updated_at')
+    .select('*')
     .eq('id', userId)
     .maybeSingle<StudentProfile>();
 
@@ -366,11 +305,36 @@ const upsertProfile = async (
   return data;
 };
 
+// A saved username or name that breaks the name filter bans the account until the owner renames it in Studio.
+// The server decides; the built-in list is used only when the server cannot answer.
+const assertAccountNotBanned = async (profile: StudentProfile | null) => {
+  if (!profile) return;
+
+  let banned: boolean | null = null;
+  try {
+    const { data, error } = await getSupabaseClient().rpc(BAN_CHECK_RPC);
+    if (!error && typeof data === 'boolean') banned = data;
+  } catch {}
+
+  if (banned ?? (isNameBlocked(profile.username ?? '') || isNameBlocked(profile.display_name ?? ''))) {
+    try {
+      await getSupabaseClient().auth.signOut();
+    } catch {}
+    const error: ErrorWithCode = new Error(bilingual(
+      'This account is blocked because its name is not allowed. Ask your teacher.',
+      'Ce compte est bloqué car son nom n’est pas autorisé. Demande à ton professeur.'
+    ));
+    error.code = ACCOUNT_BANNED_CODE;
+    throw error;
+  }
+};
+
 const buildAccountSession = async (
   authSession: Session,
   options: { fallbackUsername?: string; fallbackDisplayName?: string; initialXP?: number } = {}
 ) => {
   const profile = await fetchProfile(authSession.user.id);
+  await assertAccountNotBanned(profile);
   const metadata = getAuthMetadata(authSession.user);
   const fallbackUsername = normalizeUsername(
     options.fallbackUsername || metadata.username || authSession.user.email?.split('@')[0] || ''
@@ -603,7 +567,7 @@ export const signInWithSupabase = async (username: string, password: string) => 
     throw new Error(bilingual('Enter a username with at least 3 characters.', 'Entre un nom d’utilisateur d’au moins 3 caractères.'));
   }
 
-  assertStudentNameIsAllowed(normalizedUsername, 'Username');
+  await assertStudentNameIsAllowed(normalizedUsername, 'Username');
 
   let usedUsername = normalizedUsername;
   let { data, error } = await getSupabaseClient().auth.signInWithPassword({
@@ -679,7 +643,7 @@ export const createSupabaseAccount = async (
     throw new Error(bilingual('Choose a username with at least 3 characters.', 'Choisis un nom d’utilisateur d’au moins 3 caractères.'));
   }
 
-  assertStudentNameIsAllowed(normalizedUsername, 'Username');
+  await assertStudentNameIsAllowed(normalizedUsername, 'Username');
 
   if (password.length < 6) {
     throw new Error(bilingual('Choose a password with at least 6 characters.', 'Choisis un mot de passe d’au moins 6 caractères.'));
@@ -766,14 +730,14 @@ export const updateSupabaseDisplayName = async (
     throw new Error(bilingual('Use a shorter name.', 'Choisis un nom plus court.'));
   }
 
-  assertStudentNameIsAllowed(cleanedDisplayName, 'Name');
-
   if (looksLikeEmail(cleanedDisplayName)) {
     throw new Error(bilingual(
       'Do not use your email address as your name. Choose a nickname.',
       'N’utilise pas ton adresse e-mail comme nom. Choisis un pseudo.'
     ));
   }
+
+  await assertStudentNameIsAllowed(cleanedDisplayName, 'Name');
 
   const supabase = getSupabaseClient();
   const { data, error } = await supabase
@@ -804,7 +768,6 @@ export const updateSupabaseDisplayName = async (
 
 // ---- Leaderboard (supabase/migrations/20261029100000_leaderboard.sql) ----
 
-type ErrorWithCode = Error & { code?: string };
 
 const LEADERBOARD_UNAVAILABLE_CODE = 'leaderboard-unavailable';
 
@@ -824,7 +787,7 @@ const isMissingLeaderboardSetup = (error: unknown) => {
 };
 
 // Returns the raw answer; features/leaderboard/leaderboardLogic.ts (parseLeaderboard) reads it.
-export const fetchLeaderboard = async (scope: 'week' | 'year'): Promise<unknown> => {
+export const fetchLeaderboard = async (scope: 'week' | 'year' | 'all'): Promise<unknown> => {
   const authSession = await getActiveAuthSession();
 
   if (!authSession) {
@@ -836,6 +799,30 @@ export const fetchLeaderboard = async (scope: 'week' | 'year'): Promise<unknown>
   if (error) {
     if (isMissingLeaderboardSetup(error)) {
       const unavailable: ErrorWithCode = new Error('The leaderboard is not set up in Supabase yet.');
+      unavailable.code = LEADERBOARD_UNAVAILABLE_CODE;
+      throw unavailable;
+    }
+
+    throw new Error(getReadableAuthError(error));
+  }
+
+  return data;
+};
+
+// The signed-in student's result for the week that has just finished; features/leaderboard/weekResultsLogic.ts
+// (parseWeekResults) reads it.
+export const fetchWeekResults = async (): Promise<unknown> => {
+  const authSession = await getActiveAuthSession();
+
+  if (!authSession) {
+    throw new Error(NOT_SIGNED_IN_MESSAGE);
+  }
+
+  const { data, error } = await getSupabaseClient().rpc(WEEK_RESULTS_RPC);
+
+  if (error) {
+    if (error.code === 'PGRST202' || `${error.message}`.includes(WEEK_RESULTS_RPC)) {
+      const unavailable: ErrorWithCode = new Error('Week results are not set up in Supabase yet.');
       unavailable.code = LEADERBOARD_UNAVAILABLE_CODE;
       throw unavailable;
     }
@@ -913,44 +900,124 @@ export const setLeaderboardHidden = async (hidden: boolean) => {
   }
 };
 
-export const syncXPToCloudIfSignedIn = async (xp: number) => {
-  if (!isAccountBackendConfigured()) return null;
+// Uploads made while practising are grouped: sent one by one, a quiz cost a request per answer and
+// several per XP gain. They wait here and leave together shortly after the last change, when the app
+// goes to the background, and before sign-out. Items are also marked pending, so a batch lost with
+// the app (closed before it left) is sent by the periodic sync next time.
+const UPLOAD_DELAY_MS = 10_000;
+const UPLOAD_MAX_WAIT_MS = 45_000;
 
-  const authSession = await getActiveAuthSession();
-  if (!authSession) return null;
-  if (!(await localProgressBelongsToAccount(authSession.user.id))) return null;
-
-  try {
-    const accountSession = {
-      token: authSession.access_token,
-      user: mapProfileToUser(authSession.user),
-    };
-
-    return await updateSupabaseXP(accountSession, xp);
-  } catch {
-    return null;
-  }
+type UploadBatch = {
+  userId: string;
+  startedAt: number;
+  items: Map<string, CloudProgressItem>;
+  // Other writes that go with the batch (XP total, the leaderboard days); the latest per key wins.
+  jobs: Map<string, () => Promise<unknown>>;
 };
 
-export const syncProgressItemToCloudIfSignedIn = async (item: CloudProgressItem) => {
+let uploadBatch: UploadBatch | null = null;
+let uploadTimer: ReturnType<typeof setTimeout> | null = null;
+let uploadInFlight: Promise<void> | null = null;
+
+const batchFor = (userId: string) => {
+  if (!uploadBatch || uploadBatch.userId !== userId) {
+    uploadBatch = { userId, startedAt: Date.now(), items: new Map(), jobs: new Map() };
+  }
+  const wait = Math.max(0, Math.min(UPLOAD_DELAY_MS, uploadBatch.startedAt + UPLOAD_MAX_WAIT_MS - Date.now()));
+  if (uploadTimer) clearTimeout(uploadTimer);
+  uploadTimer = setTimeout(() => {
+    void flushQueuedCloudUploads();
+  }, wait);
+  return uploadBatch;
+};
+
+// Sends what is waiting now. Never throws: an item that fails stays marked pending for the periodic sync.
+export const flushQueuedCloudUploads = async (): Promise<void> => {
+  if (uploadTimer) {
+    clearTimeout(uploadTimer);
+    uploadTimer = null;
+  }
+  if (uploadInFlight) await uploadInFlight;
+
+  const batch = uploadBatch;
+  uploadBatch = null;
+  if (!batch) return;
+
+  uploadInFlight = (async () => {
+    try {
+      // A batch never follows its student to another account.
+      const authSession = await getActiveAuthSession();
+      if (!authSession || authSession.user.id !== batch.userId) return;
+      if (!(await localProgressBelongsToAccount(batch.userId))) return;
+
+      const items = [...batch.items.values()];
+      await Promise.all([
+        items.length > 0
+          ? upsertCloudProgressItems(items)
+              .then(() => clearPendingCloudUploads(batch.items.keys()))
+              .catch(() => {})
+          : null,
+        ...[...batch.jobs.values()].map((job) => job().catch(() => {})),
+      ]);
+    } catch {
+    } finally {
+      uploadInFlight = null;
+    }
+  })();
+
+  return uploadInFlight;
+};
+
+// Forgets what is waiting, for when the progress it describes is being erased.
+export const dropQueuedCloudUploads = () => {
+  if (uploadTimer) {
+    clearTimeout(uploadTimer);
+    uploadTimer = null;
+  }
+  uploadBatch = null;
+};
+
+const signedInOwnerId = async () => {
   if (!isAccountBackendConfigured()) return null;
 
   try {
     const authSession = await getActiveAuthSession();
     if (!authSession) return null;
     if (!(await localProgressBelongsToAccount(authSession.user.id))) return null;
-
-    try {
-      await upsertCloudProgressItems([item]);
-    } catch {
-      // Sent later by the periodic sync (see pendingCloudUploads).
-      void markCloudUploadPending(item.type, item.itemKey);
-      return null;
-    }
-    return item;
+    return authSession.user.id;
   } catch {
     return null;
   }
+};
+
+// Adds a write to the next batch. `key` names what it writes: a newer job with the same key replaces
+// the one waiting, so twenty XP gains in a row still make one upload.
+export const queueCloudUploadJobIfSignedIn = async (key: string, job: () => Promise<unknown>) => {
+  const userId = await signedInOwnerId();
+  if (!userId) return;
+  batchFor(userId).jobs.set(key, job);
+};
+
+export const syncXPToCloudIfSignedIn = async (xp: number) => {
+  const userId = await signedInOwnerId();
+  if (!userId) return;
+
+  batchFor(userId).jobs.set('xp', async () => {
+    const { error } = await getSupabaseClient()
+      .from(PROFILE_TABLE)
+      .update({ xp: normalizeXP(xp), updated_at: new Date().toISOString() })
+      .eq('id', userId);
+    if (error) throw new Error(getReadableAuthError(error));
+  });
+};
+
+export const syncProgressItemToCloudIfSignedIn = async (item: CloudProgressItem) => {
+  const userId = await signedInOwnerId();
+  if (!userId) return null;
+
+  batchFor(userId).items.set(cloudItemId(item.type, item.itemKey), item);
+  void markCloudUploadPending(item.type, item.itemKey);
+  return item;
 };
 
 // Same checks as syncProgressItemToCloudIfSignedIn, but upload errors are thrown rather
@@ -982,6 +1049,8 @@ export const deleteProgressItemFromCloudIfSignedIn = async (
     if (!authSession) return null;
     if (!(await localProgressBelongsToAccount(authSession.user.id))) return null;
 
+    // Or the batch would put it back a few seconds later.
+    uploadBatch?.items.delete(cloudItemId(type, itemKey));
     await deleteCloudProgressItem(type, itemKey);
     return true;
   } catch {
@@ -989,7 +1058,22 @@ export const deleteProgressItemFromCloudIfSignedIn = async (
   }
 };
 
-export type AccountXpState = { xp: number; xpDayItem: CloudProgressItem | null };
+export type AccountXpState = { xp: number; xpDayItem: CloudProgressItem | null; pendingXpResetAt?: string };
+
+// Tells the server this app took the owner's XP reset: from then on its XP counts again.
+export const acknowledgeXpReset = async (resetAt: string) => {
+  const authSession = await getActiveAuthSession();
+  if (!authSession) return;
+
+  const { error } = await getSupabaseClient()
+    .from(PROFILE_TABLE)
+    .update({ xp_reset_seen: resetAt })
+    .eq('id', authSession.user.id);
+
+  if (error) {
+    throw new Error(getReadableAuthError(error));
+  }
+};
 
 // The account's XP total and today's XP record (taper, replay discount), read just before XP
 // is given so every device builds on the same figures. Null when nobody is signed in, the local
@@ -1008,7 +1092,7 @@ export const fetchAccountXpStateIfSignedIn = async (
     const supabase = getSupabaseClient();
     const userId = authSession.user.id;
     const fetchBoth = Promise.all([
-      supabase.from(PROFILE_TABLE).select('xp').eq('id', userId).maybeSingle<{ xp: number | null }>(),
+      supabase.from(PROFILE_TABLE).select('*').eq('id', userId).maybeSingle<StudentProfile>(),
       supabase
         .from(PROGRESS_TABLE)
         .select('user_id, type, item_key, value, updated_at')
@@ -1027,6 +1111,7 @@ export const fetchAccountXpStateIfSignedIn = async (
     return {
       xp: normalizeXP(profile.data?.xp),
       xpDayItem: progress.data ? mapProgressRow(progress.data) : null,
+      pendingXpResetAt: pendingXpReset(profile.data),
     };
   } catch {
     return null;

@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 
 jest.mock('../features/account/accountStorage', () => ({
   syncXPToCloudIfSignedIn: jest.fn(() => Promise.resolve()),
+  queueCloudUploadJobIfSignedIn: jest.fn((_key: string, job: () => Promise<unknown>) => job()),
   syncProgressItemToCloudIfSignedIn: jest.fn(() => Promise.resolve()),
   fetchAccountXpStateIfSignedIn: jest.fn(() => Promise.resolve(null)),
   upsertDailyXpIfSignedIn: jest.fn(() => Promise.resolve()),

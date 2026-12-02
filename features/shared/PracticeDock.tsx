@@ -53,7 +53,7 @@ function PracticeDockInner<K extends string>({
   showActiveCollapseIcon = true,
   hidden = false,
   onLayout,
-  tabHeight = 46,
+  tabHeight = 48,
   tabLabelFontSize = 15,
 }: PracticeDockProps<K>) {
   const { width, height } = useWindowDimensions();

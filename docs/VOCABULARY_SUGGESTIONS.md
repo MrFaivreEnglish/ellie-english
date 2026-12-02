@@ -28,8 +28,6 @@ The lessons cover a lot already. The gaps are mostly in the basics that the gram
 7. **Health**
    I have a headache, a stomachache, a toothache, a cold, a fever, a sore throat, a cough, to be sick, to feel ill, to hurt, to break a leg, a doctor, a nurse, medicine, a pill, a hospital, an appointment, hungry, thirsty, sleepy
 
-8. **Shopping and money**
-   a shop, a supermarket, a customer, a shop assistant, How much is it?, a price, to pay, to buy, to sell, cash, a credit card, change, a receipt, a bag, on sale, pounds, pence, euros, dollars, cheap, expensive
 
 9. **Music**
    a guitar, a piano, the drums, a violin, a flute, a trumpet, a band, a singer, a musician, a concert, a song, lyrics, to play the guitar, to sing, pop, rock, rap, classical music, a fan

@@ -1,10 +1,11 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CloudProgressItem, CloudProgressType } from './accountStorage';
 
-// What still has to reach the account online. Every local change uploads itself as it
-// happens; when that upload fails (no network, server down) the item is noted here and the
-// periodic sync sends it later. Without this list the periodic sync cannot know what is
-// missing and would have to re-upload everything every time.
+// What still has to reach the account online. Every local change joins the next grouped upload
+// (see flushQueuedCloudUploads) and is noted here until that upload succeeds; if it fails (no
+// network, server down) or the app closes first, the periodic sync sends it later. Without this
+// list the periodic sync cannot know what is missing and would have to re-upload everything
+// every time.
 
 const PENDING_KEY = '@ellie_pending_cloud_uploads_v1';
 const FULL_UPLOAD_KEY = '@ellie_last_full_cloud_upload_v1';

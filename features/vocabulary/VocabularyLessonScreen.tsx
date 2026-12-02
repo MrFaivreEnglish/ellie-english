@@ -13,6 +13,7 @@ import { useVocabularyGame } from './useVocabularyGame';
 import { getMatchingSetCount, getPairsPerSetForLayout, shuffleArray } from './vocabularyUtils';
 import { Word } from '../../types/VocabularyTypes';
 import { useTypingGame } from './useTypingGame';
+import { useTypingTimerMode } from './useTypingTimerMode';
 import VocabularyTyping from './TypingView';
 import { useFocusEffect } from '@react-navigation/native';
 import Text from '../shared/ThemedText';
@@ -569,6 +570,17 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     }
   }, [mode, typingShuffleSeed]);
 
+  const restartTyping = useCallback(() => setTypingShuffleSeed((prev) => prev + 1), []);
+  const typingTimer = useTypingTimerMode({
+    lessonIdentity,
+    categoryKey: activeCategoryKey,
+    isActive: sheetMode === 'typing',
+    isSessionComplete: typingGame.isSessionComplete,
+    sessionKey: typingWords,
+    saveRecords: isVocabTimerRecordSavingEnabled,
+    onRestart: restartTyping,
+  });
+
   useEffect(() => {
     const lessonKey = `${lessonIdentity}::${initialRouteMode ?? 'overview'}`;
     if (initializedLessonKeyRef.current === lessonKey) return;
@@ -826,7 +838,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                       icon: 'timer',
                       active: timerModeOn,
                       onPress: toggleTimerMode,
-                      accessibilityLabel: timerModeOn ? 'Leave Timer Mode' : 'Start Timer Mode',
                     }
                   : null}
                 bestTimeForActiveCategory={bestTimeForActiveCategory}
@@ -892,6 +903,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
               <VocabularyTyping
                 words={typingWords}
                 typingGame={typingGame}
+                timer={typingTimer}
                 colors={colors}
                 isDarkMode={isDarkMode}
                 audioMode={isVocabAudioMatchMode}

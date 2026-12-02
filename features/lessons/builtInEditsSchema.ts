@@ -13,6 +13,8 @@ export const EDIT_LIMITS = {
   appLinks: 12,
   words: 2000,
   group: 60,
+  category: 60,
+  position: 999,
 } as const;
 
 export type ChapterEditLink = { target: 'vocabulary' | 'grammar'; lessonTitle: string; lessonId?: string };
@@ -24,6 +26,8 @@ export type ChapterEdit = {
   url?: string;
   // The vocabulary and grammar lessons revised with the chapter. [] = none. Left out = as built.
   appLinks?: ChapterEditLink[];
+  // Its place in its level (1 first), when the owner ordered the level.
+  position?: number;
 };
 
 export type VocabularyEdit = {
@@ -37,6 +41,10 @@ export type VocabularyEdit = {
   flashcards?: Word[];
   // Kept for the original Ellie: teachers cannot choose this lesson and a class never shows it.
   ownerOnly?: boolean;
+  // The category the lesson is listed under, when the owner moved it.
+  category?: string;
+  // Its place in its category (1 first), when the owner ordered the category.
+  position?: number;
 };
 
 export type GrammarEdit = {
@@ -46,6 +54,11 @@ export type GrammarEdit = {
   title?: string;
   description?: string;
   imageUrl?: string;
+  // The level and topic the lesson is listed under, when the owner moved it.
+  level?: string;
+  topic?: string;
+  // Its place in its topic (1 first), when the owner ordered the topic.
+  position?: number;
 };
 
 export type BuiltInEdits = {
@@ -106,10 +119,17 @@ export const parseChapterEdits = (raw: unknown): Record<string, ChapterEdit> => 
         })
         .slice(0, EDIT_LIMITS.appLinks);
     }
+    const position = parsePosition(value?.position);
+    if (position) edit.position = position;
     if (Object.keys(edit).length) result[id] = edit;
   });
 
   return result;
+};
+
+const parsePosition = (value: unknown) => {
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n <= EDIT_LIMITS.position ? n : 0;
 };
 
 const parseWords = (raw: unknown): Word[] =>
@@ -140,6 +160,10 @@ export const parseLessonEdits = (raw: any): Pick<BuiltInEdits, 'vocabulary' | 'g
     if ([1, 2, 3].includes(Number(value?.difficulty))) edit.difficulty = Number(value.difficulty);
     const flashcards = parseWords(value?.flashcards);
     if (flashcards.length) edit.flashcards = flashcards;
+    const category = text(value?.category, EDIT_LIMITS.category);
+    if (category) edit.category = category;
+    const position = parsePosition(value?.position);
+    if (position) edit.position = position;
     if (Object.keys(edit).length) vocabulary[id] = edit;
   });
 
@@ -153,6 +177,14 @@ export const parseLessonEdits = (raw: any): Pick<BuiltInEdits, 'vocabulary' | 'g
     if (description) edit.description = description;
     const imageUrl = httpsUrl(value?.imageUrl);
     if (imageUrl) edit.imageUrl = imageUrl;
+    const level = text(value?.level, EDIT_LIMITS.category);
+    const topic = text(value?.topic, EDIT_LIMITS.category);
+    if (level && topic) {
+      edit.level = level;
+      edit.topic = topic;
+    }
+    const position = parsePosition(value?.position);
+    if (position) edit.position = position;
     if (Object.keys(edit).length) grammar[id] = edit;
   });
 

@@ -15,8 +15,12 @@ describe('leaderboard caps', () => {
     expect(dailyTrigger).not.toMatch(/daily_cap|least\(new\.xp/);
   });
 
-  it('keeps an offline phone able to catch up for a week but no more', () => {
-    expect(sql).toMatch(/new\.day < today - 7/);
+  it('takes XP from last week\'s Monday, like the app sends, and skips older days quietly', () => {
+    const window = fs
+      .readFileSync(path.join(__dirname, '../supabase/migrations/20261116100000_week_results_late_xp.sql'), 'utf8')
+      .replace(/\r\n/g, '\n');
+    expect(window).toMatch(/last_week date := date_trunc\('week', now\(\) at time zone 'Europe\/Paris'\)::date - 7/);
+    expect(window).toMatch(/new\.day < last_week then\n\s*return null;/);
   });
 
   it('starts the school year on 1 September and offers only the week and the year', () => {

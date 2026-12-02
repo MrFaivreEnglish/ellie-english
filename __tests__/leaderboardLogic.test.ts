@@ -111,12 +111,13 @@ describe('parseLeaderboard', () => {
     const data = parseLeaderboard({
       rows: [null, 'x', { place: 0, name: 'Zero' }, { place: 3 }, { place: 4, name: '  ', xp: -5 }],
     });
-    expect(data?.rows).toEqual([{ place: 4, name: '?', xp: 0, me: false, key: '4', avatarId: null, colorId: null }]);
+    expect(data?.rows).toEqual([{ place: 4, name: '?', xp: 0, me: false, key: '4', avatarId: null, colorId: null, totalXp: null }]);
   });
 
-  it('reads the school year scope, and falls back to the week for anything else', () => {
+  it('reads the school year and all time scopes, and falls back to the week for anything else', () => {
     expect(parseLeaderboard({ scope: 'year', rows: [] })?.scope).toBe('year');
-    expect(parseLeaderboard({ scope: 'all', rows: [] })?.scope).toBe('week');
+    expect(parseLeaderboard({ scope: 'all', rows: [] })?.scope).toBe('all');
+    expect(parseLeaderboard({ scope: 'ever', rows: [] })?.scope).toBe('week');
   });
 
   it('reads the avatar a student chose, and ignores anything that is not a name', () => {

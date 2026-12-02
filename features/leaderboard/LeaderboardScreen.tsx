@@ -2,6 +2,7 @@ import React from 'react';
 import {
   AccessibilityInfo,
   ActivityIndicator,
+  findNodeHandle,
   Platform,
   Pressable,
   ScrollView,
@@ -9,7 +10,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { useNavigation } from '@react-navigation/native';
+import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { RootStackParamList } from '../../types/navigationTypes';
@@ -21,7 +22,7 @@ import useReducedMotion from '../shared/useReducedMotion';
 import { useTheme } from '../settings/ThemeContext';
 import { looksLikeEmail } from '../shared/looksLikeEmail';
 import { useAccount } from '../account/AccountContext';
-import { fetchLeaderboard, isLeaderboardUnavailable, setLeaderboardHidden } from '../account/accountStorage';
+import { fetchLeaderboard, flushQueuedCloudUploads, isLeaderboardUnavailable, setLeaderboardHidden } from '../account/accountStorage';
 import { getWeekXp, syncDailyXpToCloud } from '../progress/dailyXpStorage';
 import {
   boardSettledAfter,
@@ -51,6 +52,8 @@ import {
 } from './leaderboardLogic';
 import { loadSeenBoard, saveSeenBoard } from './leaderboardStorage';
 import LeaderboardNamePrompt from './LeaderboardNamePrompt';
+import { hasWeekResults, lastWeekRowLabel, shouldShowWeekResults, type WeekResults } from './weekResultsLogic';
+import { loadSeenResultsWeek, loadWeekResults, saveSeenResultsWeek } from './weekResultsStorage';
 
 // "Podium + the kids near you": the top three, the places around the student, and a nudge
 // toward the next one up. Ranking happens in Supabase (get_leaderboard); this screen draws it.
@@ -80,6 +83,7 @@ type ScreenState =
 const SCOPES: Array<{ id: LeaderboardScope; label: string }> = [
   { id: 'week', label: 'This week' },
   { id: 'year', label: 'School year' },
+  { id: 'all', label: 'All time' },
 ];
 
 // Second, first, third: the winner stands in the middle.
@@ -89,6 +93,7 @@ const GROW_ORDER: Record<number, number> = { 3: 0, 2: 1, 1: 2 };
 
 export default function LeaderboardScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const route = useRoute<RouteProp<RootStackParamList, 'Leaderboard'>>();
   const { colors, isAndroidStatusBarEnabled } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
@@ -103,6 +108,52 @@ export default function LeaderboardScreen() {
   const [showTop, setShowTop] = React.useState(false);
   const loadCounter = React.useRef(0);
   const accountId = session?.user.id ?? null;
+  const [lastWeek, setLastWeek] = React.useState<WeekResults | null>(null);
+  const titleRef = React.useRef<View>(null);
+  // Set when Week results opens from here, so focus comes back to the title when it closes.
+  const focusTitleOnReturn = React.useRef(route.params?.focusTitle === true);
+
+  React.useEffect(() => {
+    if (!accountId) return undefined;
+    let active = true;
+    Promise.all([loadWeekResults(accountId), loadSeenResultsWeek(accountId)])
+      .then(async ([results, seenWeek]) => {
+        if (!active) return;
+        setLastWeek(results);
+        // The first visit after the weekly reset opens the results, once per week.
+        if (!results || !shouldShowWeekResults(results, seenWeek) || !navigation.isFocused()) return;
+        await saveSeenResultsWeek(accountId, results.weekStart);
+        if (!active) return;
+        focusTitleOnReturn.current = true;
+        navigation.navigate('WeekResults', { results, from: 'leaderboard' });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [accountId, navigation]);
+
+  useFocusEffect(
+    React.useCallback(() => {
+      if (!focusTitleOnReturn.current) return undefined;
+      focusTitleOnReturn.current = false;
+      const timer = setTimeout(() => {
+        const node = titleRef.current ? findNodeHandle(titleRef.current) : null;
+        if (node) {
+          try {
+            AccessibilityInfo.setAccessibilityFocus(node);
+          } catch {}
+        }
+      }, 350);
+      return () => clearTimeout(timer);
+    }, [])
+  );
+
+  const openLastWeek = () => {
+    if (!lastWeek) return;
+    focusTitleOnReturn.current = true;
+    navigation.navigate('WeekResults', { results: lastWeek, replay: true, from: 'leaderboard' });
+  };
 
   const announce = React.useCallback((message: string) => {
     if (!message) return;
@@ -123,7 +174,9 @@ export default function LeaderboardScreen() {
     setState({ status: 'loading' });
 
     try {
-      // The weekly board is built from the days copied to Supabase, so bring them up to date first.
+      // The boards are built from what reached Supabase, so send what is still waiting first: the XP
+      // total, and for the weekly board the days.
+      await flushQueuedCloudUploads();
       if (nextScope === 'week') await syncDailyXpToCloud();
 
       const data = parseLeaderboard(await fetchLeaderboard(nextScope));
@@ -226,11 +279,24 @@ export default function LeaderboardScreen() {
 
     return (
       <View key={`${scope}-${boardKey}`}>
+        {scope === 'week' && hasWeekResults(lastWeek) ? (
+          <Pressable
+            onPress={openLastWeek}
+            style={({ pressed }) => [styles.lastWeekRow, cardStyle, { opacity: pressed ? 0.8 : 1 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`${lastWeekRowLabel(lastWeek.place)}. See results`}
+          >
+            <Text style={[styles.topButtonText, { color: board.text, flexShrink: 1 }]} numberOfLines={1}>
+              {lastWeekRowLabel(lastWeek.place)}
+            </Text>
+            <Text style={[styles.topButtonText, { color: BLUE }]}>See results</Text>
+          </Pressable>
+        ) : null}
         <View style={[styles.card, cardStyle]}>
           <View style={styles.cardHeader}>
             <Text style={[styles.cardTitle, { color: board.text }]} numberOfLines={1}>{LEADERBOARD_TITLE}</Text>
             <Text style={[styles.cardSub, { color: board.muted }]}>
-              {scope === 'week' ? 'XP this week' : 'XP this school year'}
+              {scope === 'week' ? 'XP this week' : scope === 'year' ? 'XP this school year' : 'XP all time'}
             </Text>
           </View>
 
@@ -310,7 +376,9 @@ export default function LeaderboardScreen() {
             <Text style={[styles.footerNote, { color: board.muted }]}>
               {scope === 'week'
                 ? 'The week starts again every Monday.'
-                : `Counted from 1 September ${schoolYearStart().getFullYear()}. A new school year starts every 1 September.`}
+                : scope === 'year'
+                  ? `Counted from 1 September ${schoolYearStart().getFullYear()}. A new school year starts every 1 September.`
+                  : 'Every XP you have earned in Ellie, since your first lesson.'}
             </Text>
             {data.mePlace ? (
               <Pressable
@@ -361,7 +429,9 @@ export default function LeaderboardScreen() {
           <BackButton onPress={() => navigation.goBack()} />
 
           <View style={[styles.column, { paddingHorizontal: gutter }]}>
-            <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Leaderboard</Text>
+            <View ref={titleRef} accessible accessibilityRole="header" accessibilityLabel="Leaderboard">
+              <Text style={[styles.title, { color: colors.text }]}>Leaderboard</Text>
+            </View>
 
             <View style={styles.tabs} accessibilityRole="tablist">
               {SCOPES.map((item) => {
@@ -439,6 +509,16 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   topButtonText: { fontSize: 15, fontWeight: '800' },
+  lastWeekRow: {
+    minHeight: 48,
+    borderRadius: 18,
+    paddingHorizontal: 18,
+    marginBottom: 15,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+  },
 
   spotLabel: { fontSize: 13, fontWeight: '900', letterSpacing: 0.78, marginBottom: 12 },
 

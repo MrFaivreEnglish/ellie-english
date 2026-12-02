@@ -10,6 +10,7 @@ import {
   ordinal,
   PODIUM_BAR_HEIGHTS,
   rowLabel,
+  rowLevel,
   SMALL_GAP_XP,
   type LeaderboardRow,
   type NewXpChip,
@@ -139,6 +140,25 @@ export function XpChip({ chip, animate, delay }: { chip: NewXpChip; animate: boo
   );
 }
 
+// "Lv 12" beside a name. Nothing when the server did not send the student's total XP.
+function LevelPill({ row, onBlue = false }: { row: LeaderboardRow; onBlue?: boolean }) {
+  const colors = useBoardColors();
+  const level = rowLevel(row);
+  if (!level) return null;
+  return (
+    <View
+      style={[
+        styles.levelPill,
+        { backgroundColor: onBlue ? 'rgba(255,255,255,0.22)' : colors.nudgeBackground },
+      ]}
+    >
+      <Text style={[styles.levelText, { color: onBlue ? '#FFFFFF' : colors.nudgeText }]} numberOfLines={1}>
+        {`Lv ${level}`}
+      </Text>
+    </View>
+  );
+}
+
 function Avatar({ row, size, ring }: { row: LeaderboardRow; size: number; ring?: string }) {
   // The picture the student chose. One whose choice has not reached the server yet gets their initial.
   if (row.avatarId) {
@@ -214,6 +234,7 @@ export function PodiumColumn({ row, growOrder, animate, chip, chipDelay }: Podiu
         <Text style={[styles.podiumName, { color: colors.text }]} numberOfLines={1}>
           {row.me ? 'You' : row.name}
         </Text>
+        <LevelPill row={row} />
       </Animated.View>
       <Animated.View
         style={[
@@ -362,9 +383,12 @@ export function NearYouList({ rows, passedRow, chip, animate, onSwapStart }: Nea
           >
             <Text style={[styles.rowPlace, { color: isMe ? '#FFFFFF' : colors.muted }]}>{ordinal(displayPlace)}</Text>
             <Avatar row={row} size={36} ring={isMe ? '#FFFFFF' : undefined} />
-            <Text style={[styles.rowName, { color: isMe ? '#FFFFFF' : colors.text }]} numberOfLines={1}>
-              {isMe ? 'You' : row.name}
-            </Text>
+            <View style={styles.rowNameWrap}>
+              <Text style={[styles.rowName, { color: isMe ? '#FFFFFF' : colors.text }]} numberOfLines={1}>
+                {isMe ? 'You' : row.name}
+              </Text>
+              <LevelPill row={row} onBlue={isMe} />
+            </View>
             <View style={styles.rowXpWrap}>
               <CountUp
                 value={row.xp}
@@ -464,9 +488,12 @@ export function TopList({ rows, meBelow }: { rows: LeaderboardRow[]; meBelow: Le
     >
       <Text style={[styles.rowPlace, { color: row.me ? '#FFFFFF' : colors.muted }]}>{ordinal(row.place)}</Text>
       <Avatar row={row} size={36} ring={row.me ? '#FFFFFF' : undefined} />
-      <Text style={[styles.rowName, { color: row.me ? '#FFFFFF' : colors.text }]} numberOfLines={1}>
-        {row.me ? 'You' : row.name}
-      </Text>
+      <View style={styles.rowNameWrap}>
+        <Text style={[styles.rowName, { color: row.me ? '#FFFFFF' : colors.text }]} numberOfLines={1}>
+          {row.me ? 'You' : row.name}
+        </Text>
+        <LevelPill row={row} onBlue={row.me} />
+      </View>
       <Text style={[styles.rowXp, { color: row.me ? '#FFFFFF' : colors.text }]}>{`${row.xp} XP`}</Text>
     </View>
   );
@@ -529,7 +556,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   rowPlace: { width: 40, fontSize: 14, fontWeight: '900' },
-  rowName: { flex: 1, minWidth: 0, fontSize: 15, fontWeight: '800' },
+  rowNameWrap: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowName: { flexShrink: 1, minWidth: 0, fontSize: 15, fontWeight: '800' },
+  levelPill: { borderRadius: 999, paddingHorizontal: 7, paddingVertical: 1, flexShrink: 0 },
+  levelText: { fontSize: 11, fontWeight: '900' },
   rowXpWrap: { alignItems: 'flex-end' },
   rowXp: { fontSize: 14, fontWeight: '800' },
   rowChipAnchor: { position: 'absolute', right: 0, bottom: '100%', width: 180, alignItems: 'flex-end', marginBottom: 2 },

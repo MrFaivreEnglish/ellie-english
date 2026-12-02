@@ -5,14 +5,10 @@ import { getCurrentWeekKeys, toDateKey } from './dailyGoal';
 
 // How much XP was earned on each day, and from where. The weekly leaderboard is built from this
 // (the days are copied to Supabase), and the "+40 XP · Grammar" chip reads the per-source split.
-// Only recent days are kept: the board looks at the current week and the server accepts about a
-// week back.
+// Only recent days are kept: the board looks at this week, and last week's results need last week.
 
 export const DAILY_XP_KEY = '@ellie_daily_xp_v1';
 const MAX_TRACKED_DAYS = 14;
-// The server refuses a day more than seven days before today (Paris time), and refuses the
-// whole batch if one day is too old, so stay one day inside that: today and the six before it.
-const CLOUD_WINDOW_DAYS = 7;
 
 export type DailyXpRecord = SourceTotals & { total: number };
 export type DailyXpLog = Record<string, DailyXpRecord>;
@@ -132,8 +128,11 @@ export const getWeekXp = async (now = new Date()): Promise<WeekXp> => {
 
 export const getRecentDailyXp = async (now = new Date()): Promise<Array<{ day: string; xp: number }>> => {
   const log = await getDailyXpLog();
-  const oldest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (CLOUD_WINDOW_DAYS - 1));
-  const oldestKey = toDateKey(oldest);
+  // From last week's Monday: a student who first opens Ellie late in the week still gets all of
+  // last week counted in its results. The server takes the same window and skips anything older.
+  const { keys } = getCurrentWeekKeys(now);
+  const [year, month, day] = keys[0].split('-').map(Number);
+  const oldestKey = toDateKey(new Date(year, month - 1, day - 7));
 
   return Object.entries(log)
     .filter(([day]) => day >= oldestKey)
