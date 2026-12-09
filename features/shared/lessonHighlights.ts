@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
+  LESSON_BADGES_CLEARED_ON,
   LESSON_HIGHLIGHT_DAYS,
   lessonHighlights,
   type LessonHighlightKind,
@@ -62,7 +63,8 @@ const getSnapshot = () => seen;
 
 const isActive = (since: string, now: number) => {
   const start = Date.parse(since);
-  return !Number.isNaN(start) && now - start <= LESSON_HIGHLIGHT_DAYS * DAY_MS;
+  // Dates are YYYY-MM-DD, so they compare as text.
+  return !Number.isNaN(start) && since > LESSON_BADGES_CLEARED_ON && now - start <= LESSON_HIGHLIGHT_DAYS * DAY_MS;
 };
 
 const kindFor = (

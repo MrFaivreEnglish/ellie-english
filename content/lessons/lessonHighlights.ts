@@ -16,6 +16,10 @@ export type LessonHighlight = {
 
 export const LESSON_HIGHLIGHT_DAYS = 30;
 
+// Every "New" and "Updated" badge dated on or before "clearedOn" in lessonHighlights.json is cleared, including Studio
+// lessons made by then. Set it to the day of an update to start again with no badges.
+export const LESSON_BADGES_CLEARED_ON: string = (highlightData as { clearedOn?: string }).clearedOn ?? '';
+
 export const lessonHighlights = highlightData as Partial<
   Record<LessonHighlightSection, Record<string, LessonHighlight>>
 >;
