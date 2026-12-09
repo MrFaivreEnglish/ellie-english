@@ -1,0 +1,139 @@
+import fs from 'fs';
+import path from 'path';
+
+import {
+  battleErrorMessage,
+  battleScoreMs,
+  battleStillRunning,
+  battleWordsFrom,
+  cleanBattleCode,
+  formatBattleTime,
+  formatCountdown,
+  isCompleteBattleCode,
+  parseBattleGame,
+  parseBattleResults,
+  secondsUntil,
+} from '../features/battle/battleLogic';
+import { seededRandom, shuffleArray, shuffleMatchingPairColumns } from '../features/vocabulary/vocabularyUtils';
+
+const migration = fs
+  .readFileSync(path.join(__dirname, '../supabase/migrations/20261210100000_battles.sql'), 'utf8')
+  .replace(/\r\n/g, '\n');
+
+describe('battle codes', () => {
+  it('cleans what a student types', () => {
+    expect(cleanBattleCode(' k7q-pz ')).toBe('K7QPZ');
+    expect(cleanBattleCode('ab0c1d')).toBe('ABCD');
+    expect(cleanBattleCode('abcdefgh')).toBe('ABCDE');
+  });
+
+  it('knows a complete code', () => {
+    expect(isCompleteBattleCode('K7QPZ')).toBe(true);
+    expect(isCompleteBattleCode('K7QP')).toBe(false);
+  });
+
+  it('uses the same letters as the server', () => {
+    expect(migration).toContain("alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'");
+    expect(migration).toContain("check (code ~ '^[A-Z2-9]{5}$')");
+  });
+});
+
+describe('the same boards for everyone', () => {
+  const words = Array.from({ length: 20 }, (_, index) => `word${index}`);
+
+  it('shuffles the same way from the same seed', () => {
+    expect(shuffleArray(words, seededRandom(42))).toEqual(shuffleArray(words, seededRandom(42)));
+    expect(shuffleArray(words, seededRandom(42))).not.toEqual(shuffleArray(words, seededRandom(43)));
+  });
+
+  it('lays out the same columns from the same seed', () => {
+    const left = words.slice(0, 5);
+    const right = words.slice(0, 5).map((word) => `${word}-fr`);
+    const pairId = (card: string) => card.replace('-fr', '');
+    const first = shuffleMatchingPairColumns(left, right, pairId, { random: seededRandom(7) });
+    const second = shuffleMatchingPairColumns(left, right, pairId, { random: seededRandom(7) });
+    expect(first).toEqual(second);
+  });
+});
+
+describe('battle words', () => {
+  it('keeps only the two texts of complete words, at most 60', () => {
+    const many = Array.from({ length: 70 }, (_, index) => ({ english: `e${index}`, french: `f${index}`, group: 'x' }));
+    expect(battleWordsFrom([{ english: ' cat ', french: 'chat' }, { english: 'dog', french: '' }])).toEqual([
+      { english: 'cat', french: 'chat' },
+    ]);
+    expect(battleWordsFrom(many)).toHaveLength(60);
+    expect(battleWordsFrom(many)[0]).toEqual({ english: 'e0', french: 'f0' });
+  });
+});
+
+describe('ranking', () => {
+  it('adds 5 seconds for each wrong match', () => {
+    expect(battleScoreMs(42000, 3)).toBe(57000);
+  });
+
+  it('ranks the same way on the server', () => {
+    expect(migration).toContain('e.time_ms + e.mistakes * 5000');
+  });
+
+  it('formats times', () => {
+    expect(formatBattleTime(42345)).toBe('42.3s');
+    expect(formatBattleTime(65000)).toBe('1:05.0');
+    expect(formatCountdown(299)).toBe('4:59');
+  });
+});
+
+describe('reading the server', () => {
+  const now = Date.parse('2026-12-10T10:00:00Z');
+
+  it('reads a game, with the gap between the server clock and the phone', () => {
+    const game = parseBattleGame({
+      code: 'K7QPZ',
+      lessonTitle: 'Animals',
+      words: [{ english: 'cat', french: 'chat' }, { english: 'dog', french: 'chien' }],
+      seed: 123,
+      pairsPerSet: 5,
+      closesAt: '2026-12-10T10:05:00Z',
+      now: '2026-12-10T10:00:02Z',
+    }, now);
+    expect(game).toMatchObject({ code: 'K7QPZ', seed: 123, clockOffsetMs: 2000 });
+    expect(secondsUntil(game!.closesAt, game!.clockOffsetMs, now)).toBe(298);
+  });
+
+  it('refuses a game without words', () => {
+    expect(parseBattleGame({ code: 'K7QPZ', words: [], seed: 1 })).toBeNull();
+  });
+
+  it('keeps refreshing results while someone could still finish', () => {
+    const results = parseBattleResults({
+      code: 'K7QPZ',
+      closesAt: '2026-12-10T10:05:00Z',
+      finishBy: '2026-12-10T10:07:00Z',
+      now: '2026-12-10T10:00:00Z',
+      players: [
+        { name: 'Léa', finished: true, timeMs: 40000, mistakes: 1, scoreMs: 45000 },
+        { name: 'Tom', finished: false },
+      ],
+    }, now)!;
+    expect(battleStillRunning(results, now)).toBe(true);
+    expect(battleStillRunning(results, Date.parse('2026-12-10T10:08:00Z'))).toBe(false);
+    expect(battleStillRunning({ ...results, players: [results.players[0]] }, now)).toBe(false);
+  });
+});
+
+describe('server errors', () => {
+  it('explains each one to the student', () => {
+    expect(battleErrorMessage({ message: 'battle_already_played' })).toContain('one try each');
+    expect(battleErrorMessage({ message: 'battle_closed' })).toContain('over');
+    expect(battleErrorMessage({ message: 'Could not find the function public.join_battle' })).toContain('not open yet');
+  });
+});
+
+describe('the battle functions', () => {
+  it('are only for signed-in users', () => {
+    ['create_battle(text, jsonb, integer)', 'join_battle(text)', 'finish_battle(text, integer, integer)', 'battle_results(text)'].forEach((fn) => {
+      expect(migration).toContain(`revoke all on function public.${fn} from public, anon;`);
+      expect(migration).toContain(`grant execute on function public.${fn} to authenticated;`);
+    });
+  });
+});

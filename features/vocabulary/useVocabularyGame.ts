@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createAudioPlayer } from 'expo-audio';
 import type { AudioPlayer } from 'expo-audio';
 import { Word, GameCard, MatchingGamePairs, GameState } from '../../types/VocabularyTypes';
-import { PAIRS_PER_SET, getMatchingSetCount, getMatchingSetWords, shuffleArray, shuffleMatchingPairColumns } from './vocabularyUtils';
+import { PAIRS_PER_SET, getMatchingSetCount, getMatchingSetWords, seededRandom, shuffleArray, shuffleMatchingPairColumns } from './vocabularyUtils';
 import { getVocabularyTimerBests, saveVocabularyTimerBest } from './vocabularyTimerStorage';
 import { SOUND_EFFECT_OPTIONS, SUCCESS_SOUND, restartSoundEffect } from '../shared/soundEffects';
 import {
@@ -69,7 +69,8 @@ const buildMatchingCards = (word: Word, pairId: number) => ({
 
 const buildMatchingPairs = (
   words: Word[],
-  getPairId: (index: number) => number
+  getPairId: (index: number) => number,
+  random?: () => number
 ): MatchingGamePairs => {
   const englishCards: GameCard[] = [];
   const frenchCards: GameCard[] = [];
@@ -83,7 +84,8 @@ const buildMatchingPairs = (
   const shuffledColumns = shuffleMatchingPairColumns(
     englishCards,
     frenchCards,
-    (card) => card.pairId
+    (card) => card.pairId,
+    random ? { random } : undefined
   );
 
   return {
@@ -106,7 +108,9 @@ export const useVocabularyGame = (
   categoryKey: string = 'default',
   saveTimerRecords: boolean = false,
   refillOnMatch: boolean = false,
-  pairsPerSet: number = PAIRS_PER_SET
+  pairsPerSet: number = PAIRS_PER_SET,
+  // A battle passes its seed: every player then gets the same words in the same order on the same boards.
+  seed: number | null = null
 ) => {
   const setCompletePlayerRef = useRef<AudioPlayer | null>(null);
 
@@ -158,6 +162,12 @@ export const useVocabularyGame = (
   const [lastMatchingXpGain, setLastMatchingXpGain] = useState(0);
   const [wasMatchingPerfectRun, setWasMatchingPerfectRun] = useState(false);
   const [matchingBonusXp, setMatchingBonusXp] = useState(0);
+  // Every wrong match this session, counted each time (a battle adds time for each one).
+  const [matchingMistakeCount, setMatchingMistakeCount] = useState(0);
+  const randomFor = useCallback(
+    (step: number) => (seed == null ? undefined : seededRandom(seed + step)),
+    [seed]
+  );
 
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -411,6 +421,7 @@ export const useVocabularyGame = (
     nextRefillWordIndexRef.current = 0;
     recordedMatchingActivityKeysRef.current = new Set();
     mistakenMatchingActivityKeysRef.current = new Set();
+    setMatchingMistakeCount(0);
     pendingMatchXpRef.current = [];
     displayedMatchingXpRef.current = 0;
     // Replaying in the same sitting means pairs just claimed are now discounted, and the
@@ -459,7 +470,7 @@ export const useVocabularyGame = (
 
     resetGameState({ preserveTimer: options?.preserveTimer });
 
-    const shuffled = shuffleArray(words);
+    const shuffled = shuffleArray(words, randomFor(0));
     setSessionWords(shuffled);
     sessionWordsRef.current = shuffled;
 
@@ -468,8 +479,8 @@ export const useVocabularyGame = (
       : getMatchingSetWords(shuffled, 0, pairsPerSet);
     nextRefillWordIndexRef.current = currentWords.length;
 
-    setMatchingGamePairs(buildMatchingPairs(currentWords, (index) => index));
-  }, [pairsPerSet, refillOnMatch, resetGameState, stopTimer, words]);
+    setMatchingGamePairs(buildMatchingPairs(currentWords, (index) => index, randomFor(1)));
+  }, [pairsPerSet, randomFor, refillOnMatch, resetGameState, stopTimer, words]);
 
 
   const isSetComplete = useMemo(() => {
@@ -651,6 +662,7 @@ export const useVocabularyGame = (
       addMatchingReviewWord(card.pairId);
       markMatchingPairMistake(current.selectedCard.pairId);
       markMatchingPairMistake(card.pairId);
+      setMatchingMistakeCount((count) => count + 1);
     }
 
     setGameState(prev => {
@@ -782,7 +794,7 @@ export const useVocabularyGame = (
       const base = sessionWords.length ? sessionWords : words;
 
       const nextWords = getMatchingSetWords(base, nextSet, pairsPerSet);
-      setMatchingGamePairs(buildMatchingPairs(nextWords, (index) => index));
+      setMatchingGamePairs(buildMatchingPairs(nextWords, (index) => index, randomFor(nextSet + 1)));
 
       return {
         ...prev,
@@ -793,7 +805,7 @@ export const useVocabularyGame = (
         isInputLocked: false,
       };
     });
-  }, [pairsPerSet, sessionWords, words]);
+  }, [pairsPerSet, randomFor, sessionWords, words]);
 
   useEffect(() => {
     if (!isSetComplete || isGameComplete) {
@@ -829,5 +841,6 @@ export const useVocabularyGame = (
     previewPendingMatchingXp,
     wasMatchingPerfectRun,
     matchingBonusXp,
+    matchingMistakeCount,
   };
 };

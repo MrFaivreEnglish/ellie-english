@@ -1,0 +1,151 @@
+// Battles (supabase/migrations/20261210100000_battles.sql): everyone plays the same Matching boards, ranked on
+// time plus 5 seconds for each wrong match. Pure helpers, so they can be tested without the server.
+import { bilingual } from '../shared/bilingual';
+
+export const BATTLE_PAIRS_PER_SET = 5;
+export const BATTLE_MAX_WORDS = 60;
+export const BATTLE_MISTAKE_PENALTY_MS = 5000;
+export const BATTLE_CODE_LENGTH = 5;
+// How often the results refresh while a battle is still running.
+export const BATTLE_REFRESH_MS = 10000;
+
+export type BattleWord = { english: string; french: string };
+
+export type BattleGame = {
+  code: string;
+  lessonTitle: string;
+  words: BattleWord[];
+  seed: number;
+  pairsPerSet: number;
+  closesAt: number;
+  // Server time minus phone time, so countdowns agree whatever the phone's clock says.
+  clockOffsetMs: number;
+};
+
+export type BattlePlayer = {
+  name: string;
+  isMe: boolean;
+  finished: boolean;
+  timeMs: number | null;
+  mistakes: number | null;
+  scoreMs: number | null;
+};
+
+export type BattleResults = {
+  code: string;
+  lessonTitle: string;
+  pairCount: number;
+  closesAt: number;
+  finishBy: number;
+  clockOffsetMs: number;
+  isCreator: boolean;
+  players: BattlePlayer[];
+};
+
+// Codes use capitals and the digits 2-9 (no 0/O or 1/I to confuse). Typed codes are cleaned to that.
+export const cleanBattleCode = (value: string) =>
+  value.toUpperCase().replace(/[^A-Z2-9]/g, '').replace(/[OI]/g, '').slice(0, BATTLE_CODE_LENGTH);
+
+export const isCompleteBattleCode = (value: string) => /^[A-Z2-9]{5}$/.test(value);
+
+export const battleWordsFrom = (words: { english?: unknown; french?: unknown }[]): BattleWord[] =>
+  words
+    .map((word) => ({ english: String(word?.english ?? '').trim(), french: String(word?.french ?? '').trim() }))
+    .filter((word) => word.english && word.french)
+    .slice(0, BATTLE_MAX_WORDS);
+
+export const battleScoreMs = (timeMs: number, mistakes: number) => timeMs + mistakes * BATTLE_MISTAKE_PENALTY_MS;
+
+const toTime = (value: unknown) => {
+  const time = typeof value === 'string' ? Date.parse(value) : NaN;
+  return Number.isNaN(time) ? 0 : time;
+};
+
+const toNumberOrNull = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+const clockOffset = (serverNow: unknown, phoneNow: number) => {
+  const server = toTime(serverNow);
+  return server ? server - phoneNow : 0;
+};
+
+export const parseBattleGame = (data: unknown, phoneNow = Date.now()): BattleGame | null => {
+  const record = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
+  if (!record || typeof record.code !== 'string') return null;
+  const words = Array.isArray(record.words) ? battleWordsFrom(record.words as BattleWord[]) : [];
+  if (words.length < 2 || typeof record.seed !== 'number') return null;
+  return {
+    code: record.code,
+    lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
+    words,
+    seed: record.seed,
+    pairsPerSet: typeof record.pairsPerSet === 'number' ? record.pairsPerSet : BATTLE_PAIRS_PER_SET,
+    closesAt: toTime(record.closesAt),
+    clockOffsetMs: clockOffset(record.now, phoneNow),
+  };
+};
+
+export const parseBattleResults = (data: unknown, phoneNow = Date.now()): BattleResults | null => {
+  const record = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
+  if (!record || typeof record.code !== 'string') return null;
+  const players = (Array.isArray(record.players) ? record.players : []).map((row) => {
+    const player = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
+    return {
+      name: typeof player.name === 'string' && player.name ? player.name : '?',
+      isMe: player.isMe === true,
+      finished: player.finished === true,
+      timeMs: toNumberOrNull(player.timeMs),
+      mistakes: toNumberOrNull(player.mistakes),
+      scoreMs: toNumberOrNull(player.scoreMs),
+    };
+  });
+  return {
+    code: record.code,
+    lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
+    pairCount: typeof record.pairCount === 'number' ? record.pairCount : 0,
+    closesAt: toTime(record.closesAt),
+    finishBy: toTime(record.finishBy),
+    clockOffsetMs: clockOffset(record.now, phoneNow),
+    isCreator: record.isCreator === true,
+    players,
+  };
+};
+
+// Seconds left until a server time, on this phone's clock.
+export const secondsUntil = (serverTime: number, clockOffsetMs: number, phoneNow = Date.now()) =>
+  Math.max(0, Math.ceil((serverTime - (phoneNow + clockOffsetMs)) / 1000));
+
+export const formatCountdown = (seconds: number) =>
+  `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+export const formatBattleTime = (ms: number) => {
+  const tenths = Math.round(ms / 100);
+  const minutes = Math.floor(tenths / 600);
+  const seconds = (tenths % 600) / 10;
+  return minutes > 0 ? `${minutes}:${seconds.toFixed(1).padStart(4, '0')}` : `${seconds.toFixed(1)}s`;
+};
+
+// Results keep refreshing while someone could still finish.
+export const battleStillRunning = (results: BattleResults, phoneNow = Date.now()) =>
+  secondsUntil(results.finishBy, results.clockOffsetMs, phoneNow) > 0 &&
+  results.players.some((player) => !player.finished);
+
+const BATTLE_ERRORS: Record<string, string> = {
+  battle_sign_in: bilingual('Sign in to play battles.', 'Connecte-toi pour jouer aux battles.'),
+  battle_banned: bilingual('This account is blocked. Ask your teacher.', 'Ce compte est bloqué. Demande à ton professeur.'),
+  battle_too_many: bilingual('You have started a lot of battles today. Try again tomorrow.', 'Tu as lancé beaucoup de battles aujourd’hui. Réessaie demain.'),
+  battle_no_words: bilingual('This lesson has no words to battle on.', 'Cette leçon n’a pas de mots pour une battle.'),
+  battle_not_found: bilingual('No battle with this code. Check the code.', 'Aucune battle avec ce code. Vérifie le code.'),
+  battle_already_played: bilingual('You have already played this battle: one try each.', 'Tu as déjà joué cette battle : un essai chacun.'),
+  battle_closed: bilingual('This battle is over.', 'Cette battle est terminée.'),
+  battle_not_joined: bilingual('Join the battle with its code first.', 'Rejoins d’abord la battle avec son code.'),
+};
+
+export const battleErrorMessage = (error: unknown) => {
+  const text = String((error as { message?: unknown } | null)?.message ?? error ?? '');
+  const code = Object.keys(BATTLE_ERRORS).find((key) => text.includes(key));
+  if (code) return BATTLE_ERRORS[code];
+  if (/could not find the function|PGRST202/i.test(text)) {
+    return bilingual('Battles are not open yet.', 'Les battles ne sont pas encore ouvertes.');
+  }
+  return bilingual('Could not reach the battle. Check your connection.', 'Impossible de joindre la battle. Vérifie ta connexion.');
+};

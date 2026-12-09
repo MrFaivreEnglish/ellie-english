@@ -27,6 +27,7 @@ import SettingsScreen from "./features/settings/SettingsScreen";
 import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
 import LeaderboardScreen from "./features/leaderboard/LeaderboardScreen";
+import BattleScreen from './features/battle/BattleScreen';
 import WeekResultsScreen from "./features/leaderboard/WeekResultsScreen";
 import SearchScreen from "./features/home/SearchScreen";
 import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
@@ -490,6 +491,11 @@ function RootStack() {
         name="FullImageModal"
         component={FullImageScreen}
         options={{ presentation: 'transparentModal', headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="Battle"
+        component={BattleScreen}
+        options={{ headerShown: false, gestureEnabled: false }}
       />
       <RootStackNav.Screen
         name="MainTabs"

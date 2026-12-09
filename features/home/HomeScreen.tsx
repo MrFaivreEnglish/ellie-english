@@ -386,6 +386,16 @@ export default function HomeScreen() {
                 <MaterialIcons name="emoji-events" size={24} color={isDarkMode ? '#FFD166' : '#B7791F'} />
               </TouchableOpacity>
             )}
+            {session && (
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Battle')}
+                style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+                accessibilityRole="button"
+                accessibilityLabel="Join a battle with a code"
+              >
+                <MaterialIcons name="bolt" size={24} color={isDarkMode ? '#7CC4FF' : '#1C7ED6'} />
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               onPress={() => navigation.navigate('Search')}
               style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}

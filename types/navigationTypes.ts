@@ -18,6 +18,8 @@ export type RootStackParamList = {
   FullImageModal: { source?: ImageSourcePropType; uri?: string; creditLabel?: string; showCredit?: boolean };
   MainTabs: NavigatorScreenParams<TabParamList> | undefined;
   AdminLessonPreview: undefined;
+  // start: a battle on these words (from a lesson); otherwise the screen asks for a code (code: filled in).
+  Battle: { start?: { lessonTitle: string; words: { english: string; french: string }[] }; code?: string } | undefined;
 };
 
 

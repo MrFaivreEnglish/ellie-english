@@ -52,6 +52,8 @@ type VocabularyCategoryControlsProps = {
   onShuffleFlashcards: () => void;
   flashcardDirectionLabel: string;
   onToggleFlashcardDirection: () => void;
+  // Matching only: start a battle on these words (signed-in students).
+  onStartBattle?: () => void;
 };
 
 export default function VocabularyCategoryControls({
@@ -85,6 +87,7 @@ export default function VocabularyCategoryControls({
   onShuffleFlashcards,
   flashcardDirectionLabel,
   onToggleFlashcardDirection,
+  onStartBattle,
 }: VocabularyCategoryControlsProps) {
   const renderCategoryPickerButton = () => {
     if (categories.length === 0) return null;
@@ -422,12 +425,72 @@ export default function VocabularyCategoryControls({
     );
   };
 
+  const renderBattleButton = () => {
+    if (mode !== 'matching' || !onStartBattle) return null;
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.82}
+        onPress={() => {
+          triggerSelectionHaptic();
+          Keyboard.dismiss();
+          stopTimer();
+          onStartBattle();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Start a battle on these words"
+        style={[
+          styles.audioMatchToggle,
+          railMode && styles.audioMatchToggleRail,
+          railMode
+            ? {
+                height: Math.round(RAIL_CONTROL_HEIGHT * railScale),
+                minHeight: Math.round(RAIL_CONTROL_HEIGHT * railScale),
+                gap: Math.round(6 * railScale),
+                paddingHorizontal: Math.round(RAIL_CONTROL_HORIZONTAL_PADDING * railScale),
+              }
+            : railScale > 1 && {
+                height: Math.round(32 * railScale),
+                minHeight: Math.round(32 * railScale),
+                gap: Math.round(5 * railScale),
+                paddingHorizontal: Math.round(12 * railScale),
+              },
+          isAndroidLesson && !railMode && {
+            height: 36,
+            minHeight: 36,
+            gap: 6,
+            paddingHorizontal: 12,
+          },
+          {
+            backgroundColor: isDarkMode ? '#1D252E' : colors.card,
+            borderColor: isDarkMode ? 'transparent' : colors.border,
+            borderWidth: isDarkMode ? 0 : 1,
+          },
+        ]}
+      >
+        <MaterialIcons name="bolt" size={Math.round((isAndroidLesson ? 18 : 16) * railScale)} color={isDarkMode ? '#FFD166' : '#B7791F'} />
+        <Text
+          style={[
+            styles.audioMatchToggleText,
+            railMode && styles.audioMatchToggleTextRail,
+            { fontSize: Math.round((railMode ? RAIL_CONTROL_FONT_SIZE : isAndroidLesson ? 14 : 13) * railScale) },
+            { color: colors.text },
+          ]}
+          numberOfLines={1}
+        >
+          Battle
+        </Text>
+      </TouchableOpacity>
+    );
+  };
+
   const categoryButton = renderCategoryPickerButton();
   const progressButton = renderFlashcardProgressButton();
   const shuffleButton = renderShuffleFlashcardsButton();
   const directionButton = renderFlashcardDirectionButton();
   const audioToggle = renderAudioMatchToggle();
-  const hasControls = Boolean(categoryButton || progressButton || shuffleButton || directionButton || audioToggle);
+  const battleButton = renderBattleButton();
+  const hasControls = Boolean(categoryButton || progressButton || shuffleButton || directionButton || audioToggle || battleButton);
 
   // With nothing to show, the row's own minHeight/margins still reserved a gap above the
   // exercise below it, collapse to nothing instead of an empty spacer.
@@ -469,6 +532,7 @@ export default function VocabularyCategoryControls({
       {shuffleButton}
       {directionButton}
       {audioToggle}
+      {battleButton}
     </View>
   );
 }
