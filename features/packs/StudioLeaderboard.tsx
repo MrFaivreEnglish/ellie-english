@@ -39,7 +39,7 @@ export function LeaderboardPage() {
   }, [load, scope]);
 
   const hiddenCount = students?.filter((student) => student.hidden).length ?? 0;
-  const blockedCount = students?.filter((student) => student.blockedName).length ?? 0;
+  const blockedCount = students?.filter((student) => student.blockedName || student.banned).length ?? 0;
 
   return (
     <View style={s.page}>
@@ -88,7 +88,7 @@ export function LeaderboardPage() {
                   key={`${student.place}-${student.username}`}
                   style={[s.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.divider }]}
                   accessible
-                  accessibilityLabel={`${student.place}. ${student.name}, ${student.totalXp != null ? `Level ${getXPLevel(student.totalXp)}, ` : ''}${student.xp} XP${student.hidden ? `, ${t('lbHidden')}` : ''}${student.blockedName ? `, ${t('lbBlockedName')}` : ''}`}
+                  accessibilityLabel={`${student.place}. ${student.name}, ${student.totalXp != null ? `Level ${getXPLevel(student.totalXp)}, ` : ''}${student.xp} XP${student.hidden ? `, ${t('lbHidden')}` : ''}${student.banned ? `, ${t('stBannedPill')}` : ''}${student.blockedName ? `, ${t('lbBlockedName')}` : ''}`}
                 >
                   <View style={s.rowLeft}>
                     <Pill text={String(student.place)} tone={student.xp > 0 && student.place <= 3 ? 'primary' : 'neutral'} />
@@ -102,6 +102,7 @@ export function LeaderboardPage() {
                     </View>
                     {student.totalXp != null && <Pill text={`Lv ${getXPLevel(student.totalXp)}`} />}
                     {student.hidden && <Pill text={t('lbHidden')} tone="warning" />}
+                    {student.banned && <Pill text={t('stBannedPill')} tone="warning" />}
                     {student.blockedName && <Pill text={t('lbBlockedName')} tone="warning" />}
                   </View>
                   <Text style={[s.xp, { color: student.xp > 0 ? colors.text : colors.secondaryText }]}>{student.xp} XP</Text>

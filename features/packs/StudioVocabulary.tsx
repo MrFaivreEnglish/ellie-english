@@ -25,7 +25,7 @@ import {
 } from './teacherPackLogic';
 import { matchesQuery } from './searchLogic';
 import { moveVisible, splitVocabulary, vocabularyIsEdited, withoutAppCopies } from './promotedLogic';
-import { builtInWordsOf, layoutOf, setHiddenFor, setOwnerOnlyFor, setPositions, withoutEmpty } from './builtInEditHelpers';
+import { builtInWordsOf, layoutOf, setErasedFor, setHiddenFor, setOwnerOnlyFor, setPositions, withoutEmpty } from './builtInEditHelpers';
 import { arrangeVocabularyCategories, categoryOrderKey, orderVocabularyCategories, sortByPosition } from '../lessons/builtInEdits';
 import { ownerOnlyLessonIds } from './packLibrary';
 import { tableToWordText } from './wordTable';
@@ -218,6 +218,7 @@ export function VocabularyPage({
                 title: edit?.title ?? String(lesson.title),
                 meta: meta || undefined,
                 hidden: !!edit?.hidden,
+                erased: !!edit?.erased,
                 edited: vocabularyIsEdited(edit, lesson),
                 ownerOnly: !!edit?.ownerOnly || promotedIds.has(id),
                 locked: promotedIds.has(id),
@@ -342,6 +343,7 @@ export function VocabularyPage({
           state={listState}
           onAdjust={(id) => setView({ kind: 'adjust', id })}
           onSetHidden={(ids, hidden) => onChange({ builtInEdits: { ...edits, vocabulary: setHiddenFor(edits.vocabulary, ids, hidden) }, ...withoutCopies(ids) })}
+          onSetErased={(ids, erased) => onChange({ builtInEdits: { ...edits, vocabulary: setErasedFor(edits.vocabulary, ids, erased) }, ...withoutCopies(ids) })}
           onSetOwnerOnly={(ids, ownerOnly) => onChange({ builtInEdits: { ...edits, vocabulary: setOwnerOnlyFor(edits.vocabulary, ids, ownerOnly) } })}
           onRestore={(id) => onChange({ builtInEdits: { ...edits, vocabulary: withoutEmpty(edits.vocabulary, id, layoutOf(edits.vocabulary[id])) } })}
           move={{ targets: moveTargets, newLabel: t('newCategoryName'), onMove: moveLesson }}

@@ -20,6 +20,8 @@ export type BuiltInItem = {
   meta?: string;
   hidden: boolean;
   edited: boolean;
+  // Erased by the owner: left out of the list, only shown under the Erased filter to be brought back.
+  erased?: boolean;
   // Kept for the original Ellie: teachers cannot use it. `locked`: it always is (a promoted lesson), so there is nothing to switch.
   ownerOnly?: boolean;
   locked?: boolean;
@@ -32,7 +34,7 @@ export type BuiltInItem = {
 // `orderItems`: everything students see in the group, in their order, when it holds more than `items`.
 export type BuiltInGroup = { key: string; title: string; items: BuiltInItem[]; orderItems?: BuiltInItem[]; rename?: { value: string; original: string } };
 
-type Filter = 'all' | 'edited' | 'hidden';
+type Filter = 'all' | 'edited' | 'hidden' | 'erased';
 
 // What the list remembers: how it is sorted, which filter is on, and which categories are open. The page keeps it,
 // so closing an editor brings the list back exactly as it was.
@@ -53,6 +55,7 @@ export function BuiltInSection({
   filterPlaceholder,
   onAdjust,
   onSetHidden,
+  onSetErased,
   onSetOwnerOnly,
   onRestore,
   onRenameGroup,
@@ -70,6 +73,8 @@ export function BuiltInSection({
   filterPlaceholder: string;
   onAdjust: (id: string) => void;
   onSetHidden: (ids: string[], hidden: boolean) => void;
+  // Lessons (not chapters) can be erased: hidden from students and gone from the list, until brought back.
+  onSetErased?: (ids: string[], erased: boolean) => void;
   // Lessons (not chapters) can be kept for the original Ellie.
   onSetOwnerOnly?: (ids: string[], ownerOnly: boolean) => void;
   onRestore: (id: string) => void;
@@ -100,24 +105,44 @@ export function BuiltInSection({
   const [moving, setMoving] = useState<string | null>(null);
   const [ordering, setOrdering] = useState<string | null>(null);
   const [orderingGroups, setOrderingGroups] = useState(false);
-  const groupOf = useMemo(() => new Map(groups.flatMap((group) => group.items.map((item) => [item.id, group.key] as const))), [groups]);
+  // Erased lessons are left out of everything but the Erased filter.
+  const erasedItems = useMemo(
+    () =>
+      groups
+        .flatMap((group) => group.items)
+        .filter((item) => item.erased)
+        .sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })),
+    [groups]
+  );
+  const liveGroups = useMemo(
+    () =>
+      groups.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => !item.erased),
+        orderItems: group.orderItems?.filter((item) => !item.erased),
+      })),
+    [groups]
+  );
+  const groupOf = useMemo(() => new Map(liveGroups.flatMap((group) => group.items.map((item) => [item.id, group.key] as const))), [liveGroups]);
 
-  const all = useMemo(() => groups.flatMap((group) => group.items), [groups]);
+  const all = useMemo(() => liveGroups.flatMap((group) => group.items), [liveGroups]);
   const editedCount = all.filter((item) => item.edited).length;
   const hiddenCount = all.filter((item) => item.hidden).length;
+  const erasedCount = erasedItems.length;
   // A filter whose count has dropped to zero is no longer on offer.
-  const activeFilter: Filter = (filter === 'edited' && editedCount === 0) || (filter === 'hidden' && hiddenCount === 0) ? 'all' : filter;
+  const activeFilter: Filter =
+    (filter === 'edited' && editedCount === 0) || (filter === 'hidden' && hiddenCount === 0) || (filter === 'erased' && erasedCount === 0) ? 'all' : filter;
 
   const passes = (item: BuiltInItem) =>
     matchesQuery(item.title, query) && (activeFilter === 'all' || (activeFilter === 'edited' ? item.edited : item.hidden));
 
   const shownGroups = useMemo(
     () =>
-      groups
-        .map((group) => ({ ...group, items: group.items.filter(passes) }))
+      liveGroups
+        .map((group) => ({ ...group, items: activeFilter === 'erased' ? [] : group.items.filter(passes) }))
         .filter((group) => group.items.length > 0 || (!query.trim() && activeFilter === 'all' && (group.orderItems?.length ?? 0) > 1)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [groups, query, activeFilter]
+    [liveGroups, query, activeFilter]
   );
   const flat = useMemo(
     () => shownGroups.flatMap((group) => group.items).sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' })),
@@ -127,6 +152,33 @@ export function BuiltInSection({
   const chosen = shownIds.filter((id) => picked.has(id));
   const total = all.length;
   const searching = query.trim().length > 0 || activeFilter !== 'all';
+
+  const confirmErase = (ids: string[], title: string) =>
+    confirmDestructive(title, t('eraseConfirm', { count: ids.length }), () => {
+      onSetErased?.(ids, true);
+      setPicked(new Set());
+    });
+
+  // A lesson under the Erased filter: only bringing it back.
+  const erasedRow = (item: BuiltInItem) => (
+    <View key={item.id} style={[s.row, { borderTopColor: colors.divider }]}>
+      {(item.thumb !== undefined || item.icon !== undefined) && <LessonThumb source={item.thumb} icon={item.icon} size={40} />}
+      <View style={s.rowText}>
+        <Text style={[s.rowTitle, { color: colors.text }]} numberOfLines={2}>{item.title}</Text>
+        {!!item.meta && <Text style={[s.rowMeta, { color: colors.muted }]}>{item.meta}</Text>}
+      </View>
+      <View style={s.rowActions}>
+        <Button
+          label={t('bringBack')}
+          icon="restore-from-trash"
+          variant="outline"
+          small
+          onPress={() => onSetErased?.([item.id], false)}
+          accessibilityLabel={`${t('bringBack')}: ${item.title}`}
+        />
+      </View>
+    </View>
+  );
 
   const toggle = (id: string) =>
     setPicked((current) => {
@@ -217,6 +269,9 @@ export function BuiltInSection({
             label={`${item.hidden ? t('showToStudents') : t('hideFromStudents')}: ${item.title}`}
             onPress={() => onSetHidden([item.id], !item.hidden)}
           />
+          {onSetErased && (
+            <IconButton icon="delete-outline" label={`${t('eraseLesson')}: ${item.title}`} onPress={() => confirmErase([item.id], `${t('eraseLesson')}: ${item.title}`)} />
+          )}
         </View>
       )}
     </View>
@@ -249,6 +304,9 @@ export function BuiltInSection({
             <Button label={t('selectAll')} onPress={() => setPicked(new Set(shownIds))} variant="ghost" small disabled={chosen.length === shownIds.length} />
             <Button label={t('bulkHide', { count: chosen.length })} onPress={() => onSetHidden(chosen, true)} variant="outline" small disabled={chosen.length === 0} />
             <Button label={t('bulkShow', { count: chosen.length })} onPress={() => onSetHidden(chosen, false)} variant="outline" small disabled={chosen.length === 0} />
+            {onSetErased && (
+              <Button label={t('bulkErase', { count: chosen.length })} onPress={() => confirmErase(chosen, t('eraseLesson'))} variant="outline" small disabled={chosen.length === 0} />
+            )}
             {onSetOwnerOnly && (
               <>
                 <Button label={t('bulkKeep', { count: chosen.length })} onPress={() => onSetOwnerOnly(chosen, true)} variant="outline" small disabled={chosen.length === 0} />
@@ -282,10 +340,11 @@ export function BuiltInSection({
         </View>
       )}
 
-      {(editedCount > 0 || hiddenCount > 0) && (
+      {(editedCount > 0 || hiddenCount > 0 || erasedCount > 0) && (
         <View style={s.filters}>
           {editedCount > 0 && <FilterToggle label={`${t('editedPill')} (${editedCount})`} active={activeFilter === 'edited'} onPress={() => setFilter(activeFilter === 'edited' ? 'all' : 'edited')} />}
           {hiddenCount > 0 && <FilterToggle label={`${t('hiddenPill')} (${hiddenCount})`} active={activeFilter === 'hidden'} onPress={() => setFilter(activeFilter === 'hidden' ? 'all' : 'hidden')} />}
+          {erasedCount > 0 && <FilterToggle label={`${t('erasedFilter')} (${erasedCount})`} active={activeFilter === 'erased'} onPress={() => setFilter(activeFilter === 'erased' ? 'all' : 'erased')} />}
         </View>
       )}
 
@@ -294,7 +353,12 @@ export function BuiltInSection({
       <InfoNote text={t('namesInFrench')} />
       {onSetOwnerOnly && <InfoNote text={t('keptBackNote')} />}
 
-      {flat.length === 0 ? (
+      {activeFilter === 'erased' ? (
+        <>
+          <InfoNote text={t('erasedNote')} />
+          <Card style={s.listCard}>{erasedItems.filter((item) => matchesQuery(item.title, query)).map(erasedRow)}</Card>
+        </>
+      ) : flat.length === 0 ? (
         <Text style={[s.none, { color: colors.muted }]}>{t('nothingFound')}</Text>
       ) : sort === 'az' ? (
         <Card style={s.listCard}>{flat.map(row)}</Card>

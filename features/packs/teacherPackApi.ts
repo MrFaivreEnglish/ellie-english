@@ -184,6 +184,8 @@ export type AdminStudentRow = {
   totalXp: number | null;
   hidden: boolean;
   blockedName: boolean;
+  // Banned by the owner in Studio, whatever the name.
+  banned: boolean;
 };
 
 // Every student with an account, hidden ones and those with no XP included (owner only).
@@ -204,6 +206,7 @@ export const fetchAdminLeaderboard = async (scope: 'week' | 'year' | 'all'): Pro
         totalXp: student?.totalXp == null ? null : Math.max(0, Math.floor(Number(student.totalXp) || 0)),
         hidden: student?.hidden === true,
         blockedName: student?.blockedName === true,
+        banned: student?.banned === true,
       }))
     : [];
 };
@@ -225,6 +228,10 @@ export const checkStudentName = async (name: string): Promise<string | null> => 
 };
 
 // XP back to 0, the weekly boards included; the student's phone takes it at its next sync.
+export const setStudentBanned = async (userId: string, banned: boolean): Promise<void> => {
+  await postAdmin({ action: 'admin-ban-student', userId, banned });
+};
+
 export const resetStudentXp = async (userId: string): Promise<void> => {
   await postAdmin({ action: 'admin-reset-xp', userId });
 };

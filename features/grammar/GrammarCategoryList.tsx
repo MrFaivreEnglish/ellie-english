@@ -46,13 +46,14 @@ import type { GrammarLesson } from '../../types/lessonTypes';
 import { useDesktopTypographyScale } from '../shared/DesktopTypography';
 import LessonHighlightBadge from '../shared/LessonHighlightBadge';
 import { getLessonHighlightKind, useSeenLessonHighlights, type LessonHighlightKind } from '../shared/lessonHighlights';
+import { getSheetThumbnailUri } from '../shared/lessonSheetThumbnail';
 
 const isRemoteLessonImage = (imageUrl: any) =>
   typeof imageUrl === 'string' && /^https?:\/\//i.test(imageUrl);
 
 const getLessonImageSource = (imageUrl: any) => {
   if (!imageUrl) return null;
-  return typeof imageUrl === 'string' ? { uri: imageUrl } : imageUrl;
+  return typeof imageUrl === 'string' ? { uri: getSheetThumbnailUri(imageUrl) } : imageUrl;
 };
 
 type GrammarLessonRowProps = {
@@ -213,7 +214,7 @@ const GrammarLessonRow = React.memo(({
                 {mixedLessonImageUrls.slice(0, 3).map((imageUrl, index) => (
                   <ExpoImage
                     key={`${imageUrl}-${index}`}
-                    source={{ uri: imageUrl }}
+                    source={{ uri: getSheetThumbnailUri(imageUrl) }}
                     style={[
                       styles.mixedLessonStackImage,
                       {
@@ -1277,7 +1278,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderColor: '#FFFFFF',
     borderRadius: 12,
-    borderWidth: 2.5,
+    borderWidth: 2.5,
     height: 90,
     justifyContent: 'center',
     overflow: 'hidden',

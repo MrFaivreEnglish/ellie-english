@@ -14,6 +14,7 @@ import {
   parseLessonEdits,
   patchVocabularyLesson,
 } from '../features/lessons/builtInEdits';
+import { setErasedFor } from '../features/packs/builtInEditHelpers';
 
 const level = chapterCategories[0];
 const chapter = level.lessons.find((lesson) => !lesson.isCustom && (lesson.appLinks ?? []).some((link) => link.target === 'pronunciation'))!;
@@ -45,6 +46,16 @@ describe('reading edits', () => {
     });
     expect(vocabulary).toEqual({ '31': { thumbnailUrl: 'https://x/t.webp' }, '32': { hidden: true } });
     expect(grammar).toEqual({ '1': { title: 'Present simple, fixed', imageUrl: 'https://x/g.webp' } });
+  });
+
+  it('an erased lesson is always hidden too, and bringing it back shows it again', () => {
+    const { vocabulary, grammar } = parseLessonEdits({ vocabulary: { a: { erased: true } }, grammar: { b: { erased: true, hidden: false } } });
+    expect(vocabulary.a).toEqual({ erased: true, hidden: true });
+    expect(grammar.b).toEqual({ erased: true, hidden: true });
+    const erased = setErasedFor({ a: { title: 'Kept' } } as Record<string, any>, ['a'], true);
+    expect(erased.a).toEqual({ title: 'Kept', erased: true, hidden: true });
+    expect(setErasedFor(erased, ['a'], false).a).toEqual({ title: 'Kept' });
+    expect(setErasedFor({ a: { erased: true, hidden: true } } as Record<string, any>, ['a'], false)).toEqual({});
   });
 
   it('knows when there is nothing', () => {

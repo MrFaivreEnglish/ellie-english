@@ -57,6 +57,7 @@ import { applyVocabularyEdits, orderVocabularyCategories, sortByPosition } from 
 import { useBuiltInEdits } from '../lessons/useBuiltInEdits';
 import { getLessonHighlightKind, useSeenLessonHighlights } from '../shared/lessonHighlights';
 import { freshFontFamily } from '../shared/freshDirection';
+import { getSheetThumbnailUri } from '../shared/lessonSheetThumbnail';
 
 
 // A lesson's own rating (Studio lessons carry one) comes first; the built-in lessons are rated by title.
@@ -202,12 +203,12 @@ const getVocabularyLessonImageSource = (lesson: any) => {
   const rawImage = lesson?.imageUrl ?? lesson?.image;
 
   if (typeof rawImage === 'string' && rawImage.trim().length > 0) {
-    return { uri: rawImage.trim() };
+    return { uri: getSheetThumbnailUri(rawImage.trim()) };
   }
 
   if (rawImage) return rawImage;
 
-  return lesson?.title ? { uri: getLessonImage(lesson.title) } : undefined;
+  return lesson?.title ? { uri: getSheetThumbnailUri(getLessonImage(lesson.title)) } : undefined;
 };
 
 const getVocabularyLessonImageUrl = (lesson: any) => {

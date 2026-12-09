@@ -268,6 +268,10 @@ const parseLessonEdits = (raw: any) => {
   editEntries(raw?.vocabulary).forEach(([id, value]) => {
     const edit: Record<string, unknown> = {};
     if (value?.hidden === true) edit.hidden = true;
+    if (value?.erased === true) {
+      edit.erased = true;
+      edit.hidden = true;
+    }
     if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = limitText(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;
@@ -290,6 +294,10 @@ const parseLessonEdits = (raw: any) => {
   editEntries(raw?.grammar).forEach(([id, value]) => {
     const edit: Record<string, unknown> = {};
     if (value?.hidden === true) edit.hidden = true;
+    if (value?.erased === true) {
+      edit.erased = true;
+      edit.hidden = true;
+    }
     if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = limitText(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;
@@ -781,7 +789,12 @@ Deno.serve(async (request) => {
       };
       let withHidden = true;
       let profiles = await readAll((from, to) =>
-        db.from(PROFILES_TABLE).select('id,username,display_name,xp,hide_from_leaderboard').order('id').range(from, to));
+        db.from(PROFILES_TABLE).select('id,username,display_name,xp,hide_from_leaderboard,banned_at').order('id').range(from, to));
+      // Before the owner_ban migration there is no banned_at column.
+      if (!profiles) {
+        profiles = await readAll((from, to) =>
+          db.from(PROFILES_TABLE).select('id,username,display_name,xp,hide_from_leaderboard').order('id').range(from, to));
+      }
       if (!profiles) {
         withHidden = false;
         profiles = await readAll((from, to) => db.from(PROFILES_TABLE).select('id,username,display_name,xp').order('id').range(from, to));
@@ -809,6 +822,7 @@ Deno.serve(async (request) => {
           totalXp: totalXp(profile),
           hidden: withHidden && profile.hide_from_leaderboard === true,
           blockedName: blocked.has(String(profile.id)),
+          banned: !!profile.banned_at,
         }))
         .sort((a, b) => b.xp - a.xp || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
       return jsonResponse({
@@ -867,6 +881,21 @@ Deno.serve(async (request) => {
       // The app shows the sign-in name until it reloads the profile: keep it the same.
       await db.auth.admin.updateUserById(targetId, { user_metadata: { display_name: name } });
       return jsonResponse({ ok: true, name });
+    }
+
+    if (body.action === 'admin-ban-student') {
+      const targetId = asTrimmedString(body?.userId);
+      if (!/^[0-9a-f-]{36}$/i.test(targetId)) return jsonResponse({ error: 'Unknown student.' }, 400);
+      const now = new Date().toISOString();
+      const { data: changed, error } = await db
+        .from(PROFILES_TABLE)
+        .update({ banned_at: body?.banned === true ? now : null, updated_at: now })
+        .eq('id', targetId)
+        .select('id')
+        .maybeSingle();
+      if (error) return jsonResponse({ error: 'Could not change the ban. Is the owner_ban migration run in Supabase?' }, 500);
+      if (!changed) return jsonResponse({ error: 'Student not found.' }, 404);
+      return jsonResponse({ ok: true });
     }
 
     if (body.action === 'admin-reset-xp') {

@@ -26,12 +26,13 @@
     "deploy": "gh-pages -d dist --nojekyll",
     "ota": "node scripts/mark-lesson-changes.js && npx eas-cli update --channel preview --environment preview --non-interactive --clear-cache",
     "ota:check": "node scripts/mark-lesson-changes.js --check",
-    "images:refresh": "node scripts/refresh-lesson-images.js",
+    "images:refresh": "node scripts/refresh-lesson-images.js && node scripts/lesson-thumbnails.js",
     "images:check": "node scripts/refresh-lesson-images.js --check",
     "promote": "node scripts/promote-live-content.js",
     "promote:check": "node scripts/promote-live-content.js --check",
     "promote:remove": "node scripts/promote-live-content.js --remove",
-    "backup:live": "node scripts/backup-live-content.js"
+    "backup:live": "node scripts/backup-live-content.js",
+    "images:thumbs": "node scripts/lesson-thumbnails.js"
   },
   "overrides": {
     "shell-quote": "^1.8.4",
@@ -82,6 +83,7 @@
     "jest-expo": "~57.0.5",
     "react-refresh": "^0.14.2",
     "react-test-renderer": "^19.2.3",
+    "sharp": "^0.35.6",
     "supabase": "^2.39.2",
     "typescript": "~6.0.3"
   }

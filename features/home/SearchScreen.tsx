@@ -20,6 +20,7 @@ import { getLearnedFlashcardKeysByLesson } from '../vocabulary/flashcardProgress
 import { getLessonThumbnailSource, getSerializableVocabularyLesson } from '../vocabulary/vocabularyUtils';
 import { highlightParts, searchContent } from './searchContent';
 import { addRecentSearch, clearRecentSearches, getRecentSearches } from './recentSearches';
+import { getSheetThumbnailUri } from '../shared/lessonSheetThumbnail';
 
 type ResultFilter = 'all' | 'lessons' | 'words';
 // A few lesson titles to try when the box is empty.
@@ -150,7 +151,7 @@ export default function SearchScreen() {
   const renderLessonRow = (hit: (typeof results.lessons)[number]) => {
     const own = hit.lesson?.imageUrl ?? hit.lesson?.image;
     const thumbnail = hit.type === 'vocabulary'
-      ? getLessonThumbnailSource(hit.lesson) ?? (typeof own === 'string' && own ? { uri: own } : undefined)
+      ? getLessonThumbnailSource(hit.lesson) ?? (typeof own === 'string' && own ? { uri: getSheetThumbnailUri(own) } : undefined)
       : undefined;
 
     return (

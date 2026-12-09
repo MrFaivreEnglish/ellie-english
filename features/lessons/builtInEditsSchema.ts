@@ -32,6 +32,8 @@ export type ChapterEdit = {
 
 export type VocabularyEdit = {
   hidden?: boolean;
+  // Erased by the owner: always hidden as well, and only listed under Studio's Erased filter.
+  erased?: boolean;
   title?: string;
   description?: string;
   imageUrl?: string;
@@ -49,6 +51,8 @@ export type VocabularyEdit = {
 
 export type GrammarEdit = {
   hidden?: boolean;
+  // Erased by the owner: always hidden as well, and only listed under Studio's Erased filter.
+  erased?: boolean;
   // Kept for the original Ellie: a class never shows this lesson.
   ownerOnly?: boolean;
   title?: string;
@@ -148,6 +152,11 @@ export const parseLessonEdits = (raw: any): Pick<BuiltInEdits, 'vocabulary' | 'g
   entriesOf(raw?.vocabulary).forEach(([id, value]) => {
     const edit: VocabularyEdit = {};
     if (value?.hidden === true) edit.hidden = true;
+    // Erased in Studio: students never see it (hidden too), and Studio stops listing it.
+    if (value?.erased === true) {
+      edit.erased = true;
+      edit.hidden = true;
+    }
     if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = text(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;
@@ -170,6 +179,11 @@ export const parseLessonEdits = (raw: any): Pick<BuiltInEdits, 'vocabulary' | 'g
   entriesOf(raw?.grammar).forEach(([id, value]) => {
     const edit: GrammarEdit = {};
     if (value?.hidden === true) edit.hidden = true;
+    // Erased in Studio: students never see it (hidden too), and Studio stops listing it.
+    if (value?.erased === true) {
+      edit.erased = true;
+      edit.hidden = true;
+    }
     if (value?.ownerOnly === true) edit.ownerOnly = true;
     const title = text(value?.title, EDIT_LIMITS.title);
     if (title) edit.title = title;

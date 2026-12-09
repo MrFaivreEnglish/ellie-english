@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image } from 'react-native';
+import { Image as ExpoImage } from 'expo-image';
 
 import type { GrammarLesson } from '../../types/lessonTypes';
 
@@ -50,7 +50,7 @@ export const useGrammarLessonMedia = ({
     let cancelled = false;
 
     mixedImageCards.forEach((card) => {
-      if (!cancelled) Image.prefetch(card.imageUrl).catch(() => {});
+      if (!cancelled) ExpoImage.prefetch(card.imageUrl, 'disk').catch(() => {});
     });
 
     return () => {

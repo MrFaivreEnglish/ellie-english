@@ -13,7 +13,7 @@ import { matchesQuery } from './searchLogic';
 import { grammarIsEdited, moveVisible, splitGrammar, withoutGrammarAppCopies } from './promotedLogic';
 import { promotedGrammarLessons } from '../../content/lessons/promotedGrammar';
 import { buildGrammarCatalog } from '../grammar/customGrammarStorage';
-import { layoutOf, setHiddenFor, setOwnerOnlyFor, setPositions, withoutEmpty } from './builtInEditHelpers';
+import { layoutOf, setErasedFor, setHiddenFor, setOwnerOnlyFor, setPositions, withoutEmpty } from './builtInEditHelpers';
 import { addedGrammarTopics, arrangeGrammarLevels, orderGrammarTopics, topicOrderKey } from '../lessons/builtInEdits';
 import type { RegisterEditor } from './studioEditor';
 import { BuiltInSection, useBuiltInListState, type BuiltInGroup } from './StudioBuiltInList';
@@ -231,6 +231,7 @@ export function GrammarPage({
                 title: copy?.title ?? edit?.title ?? String(lesson.title),
                 meta: meta || undefined,
                 hidden: !!edit?.hidden,
+                erased: !!edit?.erased,
                 edited: !!copy || grammarIsEdited(edit, lesson),
                 ownerOnly: !!edit?.ownerOnly || promotedGrammarIds.has(id),
                 locked: promotedGrammarIds.has(id),
@@ -360,6 +361,7 @@ export function GrammarPage({
         state={listState}
         onAdjust={(id) => setView({ kind: 'adjust', id })}
         onSetHidden={(ids, hidden) => onChange({ builtInEdits: { ...edits, grammar: setHiddenFor(edits.grammar, ids, hidden) }, ...withoutCopies(ids) })}
+        onSetErased={(ids, erased) => onChange({ builtInEdits: { ...edits, grammar: setErasedFor(edits.grammar, ids, erased) }, ...withoutCopies(ids) })}
         onSetOwnerOnly={(ids, ownerOnly) => onChange({ builtInEdits: { ...edits, grammar: setOwnerOnlyFor(edits.grammar, ids, ownerOnly) } })}
         move={{ targets: moveTargets, newLabel: t('newTopicName'), onMove: moveLesson }}
         onReorder={(_key, ids) => onChange({ builtInEdits: { ...edits, grammar: setPositions(edits.grammar, ids) } })}

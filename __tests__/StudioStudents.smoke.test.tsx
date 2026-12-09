@@ -14,16 +14,21 @@ jest.mock('../features/account/accountStorage', () => ({
 }));
 
 const students = [
-  { id: '00000000-0000-0000-0000-000000000001', place: 1, name: 'Zoé', username: 'zoe', xp: 900, totalXp: 900, hidden: false, blockedName: false },
-  { id: '00000000-0000-0000-0000-000000000002', place: 2, name: 'Badname', username: 'badname', xp: 500, totalXp: 500, hidden: false, blockedName: true },
-  { id: '00000000-0000-0000-0000-000000000003', place: 3, name: 'Adam', username: 'adam', xp: 0, totalXp: 0, hidden: false, blockedName: false },
+  { id: '00000000-0000-0000-0000-000000000001', place: 1, name: 'Zoé', username: 'zoe', xp: 900, totalXp: 900, hidden: false, blockedName: false, banned: false },
+  { id: '00000000-0000-0000-0000-000000000002', place: 2, name: 'Badname', username: 'badname', xp: 500, totalXp: 500, hidden: false, blockedName: true, banned: false },
+  { id: '00000000-0000-0000-0000-000000000003', place: 3, name: 'Adam', username: 'adam', xp: 0, totalXp: 0, hidden: false, blockedName: false, banned: false },
 ];
 const mockFetch = jest.fn(() => Promise.resolve(students.map((student) => ({ ...student }))));
 const mockRename = jest.fn((_id: string, name: string) => Promise.resolve(name));
+const mockSetBanned = jest.fn((_id: string, _banned: boolean) => Promise.resolve());
+jest.mock('../features/lessons/admin/adminDialogs', () => ({
+  confirmDestructive: (_title: string, _body: string, run: () => void) => run(),
+}));
 jest.mock('../features/packs/teacherPackApi', () => ({
   fetchAdminLeaderboard: () => mockFetch(),
   renameStudent: (id: string, name: string) => mockRename(id, name),
   resetStudentXp: jest.fn(() => Promise.resolve()),
+  setStudentBanned: (id: string, banned: boolean) => mockSetBanned(id, banned),
   resetStudentPassword: jest.fn(),
   addNameRule: jest.fn(),
   checkStudentName: jest.fn(),
@@ -59,6 +64,22 @@ describe('Studio Students page', () => {
     fireEvent.press(view.getByText('Banned (1)'));
     expect(view.queryByText('Zoé')).toBeNull();
     expect(view.getByText('Badname')).toBeTruthy();
+  });
+
+  it('bans a student, who then counts as banned, and unbans them', async () => {
+    const view = renderPage(<StudentsPage />);
+    await waitFor(() => expect(view.getByText('Zoé')).toBeTruthy());
+    await act(async () => {
+      fireEvent.press(view.getByLabelText('Ban Zoé'));
+    });
+    expect(mockSetBanned).toHaveBeenCalledWith('00000000-0000-0000-0000-000000000001', true);
+    expect(view.getByText('Banned')).toBeTruthy();
+    expect(view.getByText('Banned (2)')).toBeTruthy();
+    await act(async () => {
+      fireEvent.press(view.getByLabelText('Unban Zoé'));
+    });
+    expect(mockSetBanned).toHaveBeenLastCalledWith('00000000-0000-0000-0000-000000000001', false);
+    expect(view.getByText('Banned (1)')).toBeTruthy();
   });
 
   it('renames a student', async () => {

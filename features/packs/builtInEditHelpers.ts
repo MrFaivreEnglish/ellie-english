@@ -24,13 +24,20 @@ export const builtInWordsOf = (lesson: any): Array<{ english: string; french: st
   );
 };
 
+// Erases a set of built-in lessons (hidden from students and gone from Studio's lists) or brings them back, shown again.
+export const setErasedFor = <T extends Record<string, any>>(record: T, ids: string[], erased: boolean): T =>
+  ids.reduce(
+    (next, id) => withoutEmpty(next, id, { ...(next[id] ?? {}), erased: erased ? true : undefined, hidden: erased ? true : undefined }),
+    record
+  );
+
 // Keeps or releases a set of built-in lessons for the original Ellie in one change.
 export const setOwnerOnlyFor = <T extends Record<string, any>>(record: T, ids: string[], ownerOnly: boolean): T =>
   ids.reduce((next, id) => withoutEmpty(next, id, { ...(next[id] ?? {}), ownerOnly: ownerOnly ? true : undefined }), record);
 
 // Has the owner changed anything about this item besides hiding it, or keeping it for the original Ellie?
-export const isEdited = (edit: { hidden?: boolean; ownerOnly?: boolean } | undefined): boolean =>
-  !!edit && Object.entries(edit).some(([key, value]) => key !== 'hidden' && key !== 'ownerOnly' && value !== undefined);
+export const isEdited = (edit: { hidden?: boolean; ownerOnly?: boolean; erased?: boolean } | undefined): boolean =>
+  !!edit && Object.entries(edit).some(([key, value]) => key !== 'hidden' && key !== 'ownerOnly' && key !== 'erased' && value !== undefined);
 
 // Where a lesson is listed and its place there: kept when its content is restored to the original.
 export const layoutOf = (edit: { category?: string; level?: string; topic?: string; position?: number } | undefined) =>

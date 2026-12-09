@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Text from './StudioFontText';
 import { useTheme } from './studioTokens';
-import { fetchAdminLeaderboard, renameStudent, resetStudentXp, type AdminStudentRow } from './teacherPackApi';
+import { fetchAdminLeaderboard, renameStudent, resetStudentXp, setStudentBanned, type AdminStudentRow } from './teacherPackApi';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { useStudioText } from './studioText';
 import { Banner } from './StudioParts';
@@ -17,7 +17,8 @@ type Show = 'all' | 'banned';
 const foldForSearch = (value: string) => value.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 // The owner's list of every student with an account, to look after their names: rename a student, reset their XP,
-// set a new password, and add words to the name filter. Banned students (their saved name is blocked) come first.
+// set a new password, ban them, and add words to the name filter. Banned students (by the owner, or because their
+// saved name is blocked) come first.
 export function StudentsPage() {
   const { colors } = useTheme();
   const { t } = useStudioText();
@@ -46,14 +47,15 @@ export function StudentsPage() {
     void load();
   }, [load]);
 
-  const bannedCount = students?.filter((student) => student.blockedName).length ?? 0;
+  const isBanned = (student: AdminStudentRow) => student.banned || student.blockedName;
+  const bannedCount = students?.filter(isBanned).length ?? 0;
 
   const shown = useMemo(() => {
     const needle = foldForSearch(query.trim());
     return (students ?? [])
-      .filter((student) => show === 'all' || student.blockedName)
+      .filter((student) => show === 'all' || isBanned(student))
       .filter((student) => !needle || foldForSearch(`${student.name} ${student.username}`).includes(needle))
-      .sort((a, b) => Number(b.blockedName) - Number(a.blockedName) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
+      .sort((a, b) => Number(isBanned(b)) - Number(isBanned(a)) || a.name.toLowerCase().localeCompare(b.name.toLowerCase()));
   }, [query, show, students]);
 
   const resetXp = (student: AdminStudentRow) =>
@@ -69,6 +71,23 @@ export function StudentsPage() {
         setIsSaving(false);
       }
     });
+
+  const changeBan = (student: AdminStudentRow, banned: boolean) => {
+    const run = async () => {
+      setIsSaving(true);
+      setError('');
+      try {
+        await setStudentBanned(student.id, banned);
+        setStudents((current) => current?.map((item) => (item.id === student.id ? { ...item, banned } : item)) ?? null);
+      } catch (caught) {
+        setError(caught instanceof Error ? caught.message : t('somethingWrong'));
+      } finally {
+        setIsSaving(false);
+      }
+    };
+    if (banned) confirmDestructive(t('stBan'), t('stConfirmBan', { name: student.name }), run);
+    else void run();
+  };
 
   const saveRename = async () => {
     if (!renaming) return;
@@ -120,7 +139,7 @@ export function StudentsPage() {
                   <View
                     style={s.row}
                     accessible
-                    accessibilityLabel={`${student.name}${student.username ? `, @${student.username}` : ''}, ${student.totalXp != null ? `Level ${getXPLevel(student.totalXp)}, ` : ''}${student.totalXp ?? student.xp} XP${student.blockedName ? `, ${t('lbBlockedName')}` : ''}`}
+                    accessibilityLabel={`${student.name}${student.username ? `, @${student.username}` : ''}, ${student.totalXp != null ? `Level ${getXPLevel(student.totalXp)}, ` : ''}${student.totalXp ?? student.xp} XP${student.banned ? `, ${t('stBannedPill')}` : ''}${student.blockedName ? `, ${t('lbBlockedName')}` : ''}`}
                   >
                     <View style={s.names}>
                       <Text style={[s.name, { color: colors.text }]} numberOfLines={1}>{student.name}</Text>
@@ -128,6 +147,7 @@ export function StudentsPage() {
                         <Text style={[s.username, { color: colors.secondaryText }]} numberOfLines={1}>@{student.username}</Text>
                       )}
                     </View>
+                    {student.banned && <Pill text={t('stBannedPill')} tone="warning" />}
                     {student.blockedName && <Pill text={t('lbBlockedName')} tone="warning" />}
                     {student.totalXp != null && <Pill text={`Lv ${getXPLevel(student.totalXp)}`} />}
                     <Text style={[s.xp, { color: colors.secondaryText }]}>{student.totalXp ?? student.xp} XP</Text>
@@ -170,6 +190,15 @@ export function StudentsPage() {
                             <Text style={[s.linkText, { color: colors.secondaryText }]}>{t('lbResetXp')}</Text>
                           </Pressable>
                         )}
+                        <Pressable
+                          onPress={() => changeBan(student, !student.banned)}
+                          disabled={isSaving}
+                          accessibilityRole="button"
+                          accessibilityLabel={t(student.banned ? 'stUnbanLabel' : 'stBanLabel', { name: student.name })}
+                          style={s.link}
+                        >
+                          <Text style={[s.linkText, { color: student.banned ? colors.link : colors.secondaryText }]}>{t(student.banned ? 'stUnban' : 'stBan')}</Text>
+                        </Pressable>
                       </View>
                     )
                   )}

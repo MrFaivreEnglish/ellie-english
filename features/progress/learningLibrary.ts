@@ -17,6 +17,7 @@ import {
 import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
 import { getMasteredReviewWordCount, getReviewWords, getTodayKey, type ReviewWord } from '../vocabulary/reviewWordsStorage';
 import type { Word } from '../../types/VocabularyTypes';
+import { getSheetThumbnailUri } from '../shared/lessonSheetThumbnail';
 
 // Everything the My words screen shows: what a student has learnt, lesson by lesson, and
 // what is waiting for review. Read-only; it only gathers what other stores already keep.
@@ -77,7 +78,7 @@ const getLearnedWordGroups = async (): Promise<{ groups: LearnedWordGroup[]; tot
       const own = lesson.imageUrl ?? lesson.image;
       lessonInfoByTitle.set(title, {
         lessonWordCount: getLessonWords(lesson).length,
-        thumbnail: getLessonThumbnailSource(lesson) ?? (typeof own === 'string' && own ? { uri: own } : undefined),
+        thumbnail: getLessonThumbnailSource(lesson) ?? (typeof own === 'string' && own ? { uri: getSheetThumbnailUri(own) } : undefined),
       });
     }
     getLessonWords(lesson).forEach((word) => {

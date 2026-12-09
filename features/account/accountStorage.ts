@@ -151,6 +151,20 @@ const nameNotAllowedMessage = (kind: 'Username' | 'Name') => bilingual(
   `${kind === 'Username' ? 'Ce nom d’utilisateur' : 'Ce nom'} n’est pas autorisé. Choisis un nom respectueux.`
 );
 
+// A name can change once a week (supabase/migrations/20261209130000_weekly_name_change.sql). The server sends the
+// time of the next possible change after the code.
+export const nameChangeTooSoonMessage = (rawMessage: string) => {
+  const when = new Date(rawMessage.match(/student_name_change_too_soon:(\S+)/)?.[1] ?? '');
+  if (Number.isNaN(when.getTime())) {
+    return bilingual('You can change your name once a week. Try again later.', 'Tu peux changer de nom une fois par semaine. Réessaie plus tard.');
+  }
+  const format = (locale: string) => when.toLocaleDateString(locale, { weekday: 'long', day: 'numeric', month: 'long' });
+  return bilingual(
+    `You can change your name once a week. Try again on ${format('en-GB')}.`,
+    `Tu peux changer de nom une fois par semaine. Réessaie le ${format('fr-FR')}.`
+  );
+};
+
 // The server list (edited from Studio) decides; the built-in list is used only when the server cannot answer.
 const assertStudentNameIsAllowed = async (value: string, kind: 'Username' | 'Name') => {
   let blocked: boolean | null = null;
@@ -198,6 +212,10 @@ const getReadableAuthError = (error: unknown) => {
 
   if (normalized.includes('student_name_not_allowed')) {
     return nameNotAllowedMessage('Name');
+  }
+
+  if (normalized.includes('student_name_change_too_soon')) {
+    return nameChangeTooSoonMessage(message);
   }
 
   if (normalized.includes('email rate limit')) {
@@ -321,8 +339,8 @@ const assertAccountNotBanned = async (profile: StudentProfile | null) => {
       await getSupabaseClient().auth.signOut();
     } catch {}
     const error: ErrorWithCode = new Error(bilingual(
-      'This account is blocked because its name is not allowed. Ask your teacher.',
-      'Ce compte est bloqué car son nom n’est pas autorisé. Demande à ton professeur.'
+      'This account is blocked. Ask your teacher.',
+      'Ce compte est bloqué. Demande à ton professeur.'
     ));
     error.code = ACCOUNT_BANNED_CODE;
     throw error;

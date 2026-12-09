@@ -17,7 +17,7 @@ Object.keys(lessonThumbnails).forEach(k => {
 
 const cleanLessonTitle = (title: string) => title.replace(/\s*\d+/, '').trim();
 
-const DEFAULT_LESSON_IMAGE_URL = 'https://wretggbpaejzjdilemit.supabase.co/storage/v1/object/public/lesson-images/15274719ab/_default.png';
+const DEFAULT_LESSON_IMAGE_URL = 'https://wretggbpaejzjdilemit.supabase.co/storage/v1/object/public/lesson-images/15274719ab/_default.webp';
 
 
 export const shuffleArray = <T,>(array: T[], random: () => number = Math.random): T[] => {
