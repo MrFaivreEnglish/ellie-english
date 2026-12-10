@@ -42,23 +42,23 @@ export default function VocabRushScreen({ navigation }: any) {
       navigation.goBack();
       return;
     }
-    navigation?.navigate?.('VocabularyList');
+    navigation?.navigate?.('Play');
   };
 
+  // Vocab Rush sits on the root stack, opened from Play, so tabs are reached through MainTabs.
   const handleNavigate = (key: 'grammar' | 'vocabulary' | 'lessons' | 'settings') => {
     if (key === 'vocabulary') {
-      navigation?.navigate?.('VocabularyList');
+      navigation?.navigate?.('MainTabs', { screen: 'Vocabulary', params: { screen: 'VocabularyList' } });
       return;
     }
 
     const tabName = key === 'grammar' ? 'Grammar' : key === 'lessons' ? 'Lessons' : 'Settings';
-    navigation?.getParent?.()?.navigate?.(tabName);
+    navigation?.navigate?.('MainTabs', { screen: tabName });
   };
 
   const handleGoToAccount = (destination?: 'leaderboard') => {
-    const rootNav = navigation?.getParent?.()?.getParent?.();
-    if (destination === 'leaderboard') rootNav?.navigate?.('Leaderboard');
-    else rootNav?.navigate?.('Account', { openAvatarPicker: true });
+    if (destination === 'leaderboard') navigation?.navigate?.('Leaderboard');
+    else navigation?.navigate?.('Account', { openAvatarPicker: true });
   };
 
   if (!fontsLoaded || !words) {

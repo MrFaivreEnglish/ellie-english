@@ -1,5 +1,6 @@
 // A battle: everyone plays the same Matching boards and is ranked on time plus 5 seconds for each wrong match.
-// Opened from a vocabulary lesson ("Battle", to start one and share its code) or from Home (to join with a code).
+// Opened from a vocabulary lesson ("Battle", to start one and share its code) or from Challenges
+// (to join with a code, or to pick a topic and start one).
 // Steps: start (the code to share, then Play) or join (type the code) -> play -> results, which refresh while
 // the battle runs. See battleLogic.ts and supabase/migrations/20261210100000_battles.sql.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -41,6 +42,8 @@ import {
   type BattleGame,
   type BattleResults,
 } from './battleLogic';
+
+type BattleTopic = { lessonTitle: string; words: { english: string; french: string }[] };
 
 type Step =
   | { kind: 'enterCode' }
@@ -139,26 +142,31 @@ export default function BattleScreen() {
   const [typedCode, setTypedCode] = useState(cleanBattleCode(params?.code ?? ''));
   const [results, setResults] = useState<BattleResults | null>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
-  const startedRef = useRef(false);
+  const startedRef = useRef<BattleTopic | null>(null);
 
-  const start = useCallback(async () => {
-    if (!params?.start) return;
+  const start = useCallback(async (topic: BattleTopic) => {
+    triggerSelectionHaptic();
     setStep({ kind: 'busy', label: 'Starting the battle...' });
     try {
-      const code = await createBattle(params.start.lessonTitle, params.start.words, BATTLE_PAIRS_PER_SET);
+      const code = await createBattle(topic.lessonTitle, topic.words, BATTLE_PAIRS_PER_SET);
       const first = await fetchBattleResults(code);
       setResults(first);
       setStep({ kind: 'ready', code, closesAt: first.closesAt, clockOffsetMs: first.clockOffsetMs });
     } catch (error) {
-      setStep({ kind: 'error', message: (error as Error).message || battleErrorMessage(error), retry: () => void start() });
+      setStep({ kind: 'error', message: (error as Error).message || battleErrorMessage(error), retry: () => void start(topic) });
     }
-  }, [params?.start]);
+  }, []);
 
   useEffect(() => {
-    if (!session || startedRef.current || !params?.start) return;
-    startedRef.current = true;
-    void start();
+    if (!session || !params?.start || startedRef.current === params.start) return;
+    startedRef.current = params.start;
+    void start(params.start);
   }, [params?.start, session, start]);
+
+  const openTopicPicker = useCallback(() => {
+    triggerSelectionHaptic();
+    navigation.navigate('BattleTopicPicker', { pickForBattle: true });
+  }, [navigation]);
 
   const join = useCallback(async (code: string) => {
     triggerSelectionHaptic();
@@ -271,33 +279,44 @@ export default function BattleScreen() {
       case 'enterCode': {
         const ready = isCompleteBattleCode(typedCode);
         return (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Join a battle</Text>
-            <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-              Type the code from the player who started it. You get one try, and the clock starts at once.
-            </Text>
-            <TextInput
-              value={typedCode}
-              onChangeText={(value) => setTypedCode(cleanBattleCode(value))}
-              autoCapitalize="characters"
-              autoCorrect={false}
-              maxLength={8}
-              placeholder="CODE"
-              placeholderTextColor={colors.secondaryText}
-              style={[styles.codeInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
-              accessibilityLabel="Battle code"
-              returnKeyType="go"
-              onSubmitEditing={() => ready && void join(typedCode)}
-            />
-            <Pressable
-              onPress={() => void join(typedCode)}
-              disabled={!ready}
-              style={[styles.button, { backgroundColor: BLUE, opacity: ready ? 1 : 0.45 }]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !ready }}
-            >
-              <Text style={styles.buttonText}>Play</Text>
-            </Pressable>
+          <View>
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Join a battle</Text>
+              <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
+                Type the code from the player who started it. You get one try, and the clock starts at once.
+              </Text>
+              <TextInput
+                value={typedCode}
+                onChangeText={(value) => setTypedCode(cleanBattleCode(value))}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                maxLength={8}
+                placeholder="CODE"
+                placeholderTextColor={colors.secondaryText}
+                style={[styles.codeInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
+                accessibilityLabel="Battle code"
+                returnKeyType="go"
+                onSubmitEditing={() => ready && void join(typedCode)}
+              />
+              <Pressable
+                onPress={() => void join(typedCode)}
+                disabled={!ready}
+                style={[styles.button, { backgroundColor: BLUE, opacity: ready ? 1 : 0.45 }]}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !ready }}
+              >
+                <Text style={styles.buttonText}>Play</Text>
+              </Pressable>
+            </View>
+            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>Start a battle</Text>
+              <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
+                Pick a topic, then share the code with your classmates. The battle stays open for 5 minutes.
+              </Text>
+              <Pressable onPress={openTopicPicker} style={[styles.button, { backgroundColor: BLUE }]} accessibilityRole="button">
+                <Text style={styles.buttonText}>Choose a topic</Text>
+              </Pressable>
+            </View>
           </View>
         );
       }
@@ -311,7 +330,7 @@ export default function BattleScreen() {
               </Text>
               <Countdown serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" color={colors.secondaryText} />
               <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-                {params?.start?.lessonTitle}: Matching, same words for everyone. Time + 5 s per wrong match. One try each.
+                {results?.lessonTitle ?? 'Battle'}: Matching, same words for everyone. Time + 5 s per wrong match. One try each.
               </Text>
               <Pressable onPress={() => void join(step.code)} style={[styles.button, { backgroundColor: BLUE }]} accessibilityRole="button">
                 <Text style={styles.buttonText}>Play</Text>

@@ -28,6 +28,7 @@ import ClassWelcomeCard from '../packs/ClassWelcomeCard';
 import { getLearnedFlashcardSummary } from '../vocabulary/flashcardProgressStorage';
 import { getMenuCopy } from '../shared/menuCopy';
 import { useAccount } from '../account/AccountContext';
+import { canSeeChallenges } from '../play/challengesAccess';
 import AccountAvatar from '../account/AccountAvatar';
 import {
   getAccountAvatarColorPreset,
@@ -386,14 +387,14 @@ export default function HomeScreen() {
                 <MaterialIcons name="emoji-events" size={24} color={isDarkMode ? '#FFD166' : '#B7791F'} />
               </TouchableOpacity>
             )}
-            {session && (
+            {canSeeChallenges(session) && (
               <TouchableOpacity
-                onPress={() => navigation.navigate('Battle')}
+                onPress={() => navigation.navigate('Play')}
                 style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
                 accessibilityRole="button"
-                accessibilityLabel="Join a battle with a code"
+                accessibilityLabel="Challenges: Battle, Vocab Rush and My words"
               >
-                <MaterialIcons name="bolt" size={24} color={isDarkMode ? '#7CC4FF' : '#1C7ED6'} />
+                <MaterialIcons name="bolt" size={26} color={isDarkMode ? '#FFA48A' : '#D9603F'} />
               </TouchableOpacity>
             )}
             <TouchableOpacity

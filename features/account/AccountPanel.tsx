@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNavigation } from '@react-navigation/native';
 import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useDesktopTypographyScale } from '../shared/DesktopTypography';
@@ -69,6 +70,7 @@ type MaterialIconName = React.ComponentProps<typeof MaterialIcons>['name'];
 const ACCOUNT_TOUR_SEEN_KEY = '@ellie_account_signed_in_tour_seen';
 
 export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onAvatarSectionLayout }: AccountPanelProps) {
+  const navigation = useNavigation();
 
   const desktopScale = useDesktopTypographyScale();
   const {
@@ -1034,6 +1036,18 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
             </>
           )}
         </TouchableOpacity>
+        {isCreateMode && (
+          <Text style={[styles.privacyNotice, { color: colors.secondaryText }]}>
+            Pas d’e-mail ni de vrai nom demandé. Moins de 15 ans : demande l’accord d’un parent.{' '}
+            <Text
+              style={[styles.privacyLink, { color: colors.primary }]}
+              onPress={() => navigation.navigate('Legal')}
+              accessibilityRole="link"
+            >
+              Confidentialité
+            </Text>
+          </Text>
+        )}
         </View>
       </View>
     </View>
@@ -1041,6 +1055,8 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
 }
 
 const styles = StyleSheet.create({
+  privacyNotice: { marginTop: 10, fontSize: 13, lineHeight: 18, fontWeight: '500', textAlign: 'center' },
+  privacyLink: { fontWeight: '800', textDecorationLine: 'underline' },
   card: {
     marginHorizontal: 16,
     marginVertical: 8,

@@ -32,6 +32,7 @@ import { markLessonHighlightSeen } from '../shared/lessonHighlights';
 import VocabularyCategoryControls from './VocabularyCategoryControls';
 import { useAccount } from '../account/AccountContext';
 import { battleWordsFrom } from '../battle/battleLogic';
+import { canSeeChallenges } from '../play/challengesAccess';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { VocabularyStackParamList, RootStackParamList } from '../../types/navigationTypes';
@@ -743,7 +744,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
       onShuffleFlashcards={shuffleFlashcards}
       flashcardDirectionLabel={flashcardDirectionLabel}
       onToggleFlashcardDirection={handleToggleFlashcardDirection}
-      onStartBattle={accountSession && filteredWords.length >= 2 ? handleStartBattle : undefined}
+      onStartBattle={canSeeChallenges(accountSession) && filteredWords.length >= 2 ? handleStartBattle : undefined}
     />
   );
 

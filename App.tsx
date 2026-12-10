@@ -28,6 +28,9 @@ import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
 import LeaderboardScreen from "./features/leaderboard/LeaderboardScreen";
 import BattleScreen from './features/battle/BattleScreen';
+import PlayScreen from './features/play/PlayScreen';
+import LegalScreen from './features/legal/LegalScreen';
+import OpenSourceLicensesScreen from './features/legal/OpenSourceLicensesScreen';
 import WeekResultsScreen from "./features/leaderboard/WeekResultsScreen";
 import SearchScreen from "./features/home/SearchScreen";
 import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
@@ -191,11 +194,6 @@ function VocabularyStack(): React.JSX.Element {
         component={VocabularyLessonBoundaryScreen}
         options={{ headerShown: false }}
       />
-      <VocabStack.Screen
-        name="VocabRush"
-        component={VocabRushScreen}
-        options={{ headerShown: false }}
-      />
     </VocabStack.Navigator>
   );
 }
@@ -264,15 +262,6 @@ function MainTabNavigator() {
       && activeVocabularyRoute?.params?.backTarget === 'Grammar';
   }, [tabState]);
 
-  const isVocabRushFocused = React.useMemo(() => {
-    const activeTabRoute = tabState?.routes?.[tabState.index ?? 0];
-    if (activeTabRoute?.name !== 'Vocabulary') return false;
-
-    const vocabularyState = activeTabRoute.state;
-    const activeVocabularyRoute = vocabularyState?.routes?.[vocabularyState.index ?? 0];
-
-    return activeVocabularyRoute?.name === 'VocabRush';
-  }, [tabState]);
   const getVisualTabFocus = React.useCallback(
     (routeName: string, focused: boolean) => {
       if (borrowedGrammarVocabularyActive) {
@@ -417,7 +406,6 @@ function MainTabNavigator() {
           // practice sheet (10) so an open sheet can't swallow tab taps, but stay below
           // the lesson lists' selection tray (20), which is meant to cover the tab bar.
           ...(Platform.OS === 'android' ? { elevation: 12, zIndex: 12 } : null),
-          ...(isVocabRushFocused ? { display: 'none' as const } : null),
         },
       })}
     >
@@ -491,6 +479,32 @@ function RootStack() {
         name="FullImageModal"
         component={FullImageScreen}
         options={{ presentation: 'transparentModal', headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="Play"
+        component={PlayScreen}
+        options={{ headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="BattleTopicPicker"
+        component={VocabularyScreen}
+        initialParams={{ pickForBattle: true }}
+        options={{ headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="Legal"
+        component={LegalScreen}
+        options={{ headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="OpenSourceLicenses"
+        component={OpenSourceLicensesScreen}
+        options={{ headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="VocabRush"
+        component={VocabRushScreen}
+        options={{ headerShown: false, gestureEnabled: false }}
       />
       <RootStackNav.Screen
         name="Battle"

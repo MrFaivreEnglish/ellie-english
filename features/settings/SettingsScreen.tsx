@@ -580,6 +580,15 @@ export default function SettingsScreen() {
         </Text>
         <TeacherCreditLine style={[styles.creditsText, { color: colors.secondaryText }]} />
         <Pressable
+          onPress={() => navigation.navigate('Legal')}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Mentions légales et confidentialité"
+          style={styles.legalLink}
+        >
+          <Text style={[styles.legalLinkText, { color: colors.primary }]}>Mentions légales et confidentialité</Text>
+        </Pressable>
+        <Pressable
           onPress={handleAdminVersionPress}
           hitSlop={12}
           accessibilityRole="button"
@@ -864,6 +873,13 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '500',
     lineHeight: 18,
+  },
+  legalLink: { marginTop: 10, alignSelf: 'flex-start' },
+  legalLinkText: {
+    fontFamily: SETTINGS_FONT_FAMILY,
+    fontSize: 13,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
   versionTrigger: {
     fontFamily: SETTINGS_FONT_FAMILY,

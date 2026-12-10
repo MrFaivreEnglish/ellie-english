@@ -119,6 +119,21 @@ describe('BattleScreen', () => {
     expect(screen.getByText('Nobody has joined yet.')).toBeTruthy();
   });
 
+  it('sends the student to the Vocabulary list to pick a topic, then starts the battle on it', async () => {
+    const screen = render(<BattleScreen />);
+    fireEvent.press(screen.getByText('Choose a topic'));
+    expect(mockNavigate).toHaveBeenCalledWith('BattleTopicPicker', { pickForBattle: true });
+
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results());
+    mockParams.current = { start: { lessonTitle: 'Weather', words: game.words } };
+    screen.rerender(<BattleScreen />);
+    await flush();
+
+    expect(mockCreate).toHaveBeenCalledWith('Weather', game.words, 5);
+    expect(screen.getByText('K7QPZ')).toBeTruthy();
+  });
+
   it('explains a refused code', async () => {
     mockJoin.mockRejectedValue(new Error('You have already played this battle: one try each.'));
     const screen = render(<BattleScreen />);

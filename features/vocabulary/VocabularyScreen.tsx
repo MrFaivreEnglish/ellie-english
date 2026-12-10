@@ -10,7 +10,10 @@ import {
   Pressable,
   useWindowDimensions,
 } from 'react-native';
-import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
+import { battleWordsFrom } from '../battle/battleLogic';
+import { useAccount } from '../account/AccountContext';
+import { canSeeChallenges } from '../play/challengesAccess';
 import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -255,6 +258,12 @@ type LessonSection = { title: string; count: number; data: LessonRowItem[] };
 
 export default function VocabularyScreen() {
   const navigation = useNavigation<any>();
+  // The same list, opened from Battle to pick the topic: a tap starts the battle instead of the lesson.
+  const route = useRoute<any>();
+  const pickForBattle = !!route.params?.pickForBattle;
+  // With Challenges, Vocab Rush and My words live there instead of on this page.
+  const { session } = useAccount();
+  const challengesOn = canSeeChallenges(session);
   const { isDarkMode, colors, vocabLessonCardView, updateVocabLessonCardView, isAndroidStatusBarEnabled } = useTheme();
   const appCopy = getMenuCopy();
   const copy = appCopy.vocabulary;
@@ -454,8 +463,14 @@ export default function VocabularyScreen() {
   }, []);
 
   const openVocabularyLesson = useCallback((lesson: any) => {
+    if (pickForBattle) {
+      const words = battleWordsFrom(getLessonWords(lesson));
+      if (words.length < 2) return;
+      navigation.navigate('Battle', { start: { lessonTitle: String(lesson?.title ?? 'Battle'), words } });
+      return;
+    }
     navigation.navigate('VocabularyLesson', { lesson: getSerializableVocabularyLesson(lesson) });
-  }, [navigation]);
+  }, [navigation, pickForBattle]);
 
   const filterLessons = React.useCallback(
     (lessons: any[]) => lessons.filter((lesson: any) => {
@@ -675,7 +690,9 @@ export default function VocabularyScreen() {
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
         ListHeaderComponent={<>
-        <BackButton label={commonCopy.backToHome} onPress={() => navigation.navigate('Home')} />
+        {pickForBattle
+          ? <BackButton onPress={() => navigation.goBack()} />
+          : <BackButton label={commonCopy.backToHome} onPress={() => navigation.navigate('Home')} />}
 
         <View style={styles.headerRow}>
           <Text
@@ -688,15 +705,18 @@ export default function VocabularyScreen() {
             adjustsFontSizeToFit
             minimumFontScale={0.7}
           >
-            {copy.header}
+            {pickForBattle ? 'Choose a topic' : copy.header}
           </Text>
-          <MyWordsPill
-            onPress={() => (navigation as any).getParent?.()?.navigate('MyWords')}
-            iconOnly={isPortraitTight}
-            scale={isScaledLayout ? selectButtonScale : 1}
-            backgroundColor={studySurface.control}
-            borderColor={studySurface.controlBorder}
-          />
+          {!challengesOn && (
+            <MyWordsPill
+              onPress={() => (navigation as any).getParent?.()?.navigate('MyWords')}
+              iconOnly={isPortraitTight}
+              scale={isScaledLayout ? selectButtonScale : 1}
+              backgroundColor={studySurface.control}
+              borderColor={studySurface.controlBorder}
+            />
+          )}
+          {!pickForBattle && (
           <TouchableOpacity
             activeOpacity={0.84}
             onPress={toggleSelectionMode}
@@ -736,7 +756,13 @@ export default function VocabularyScreen() {
               {selectionMode ? copy.cancelSelection : copy.selectLessons}
             </Text>
           </TouchableOpacity>
+          )}
         </View>
+        {pickForBattle && (
+          <Text style={[styles.battlePickHint, { color: colors.secondaryText }]}>
+            Everyone who joins your battle gets the same words from this topic.
+          </Text>
+        )}
 
         <Animated.View
           style={[
@@ -1177,7 +1203,7 @@ export default function VocabularyScreen() {
         </Pressable>
       )}
 
-      {knownWordsAvailable && !selectionMode && (
+      {knownWordsAvailable && !selectionMode && !challengesOn && !pickForBattle && (
         <TouchableOpacity
           onPress={startLearnedMix}
           style={[
@@ -1210,6 +1236,7 @@ export default function VocabularyScreen() {
 }
 
 const styles = StyleSheet.create({
+  battlePickHint: { fontSize: 15, fontWeight: '600', lineHeight: 21, paddingHorizontal: 24, marginTop: -4, marginBottom: 8 },
   container: { flex: 1 },
   desktopContentWrap: {
 
