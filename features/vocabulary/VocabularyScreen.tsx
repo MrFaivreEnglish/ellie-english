@@ -261,7 +261,7 @@ export default function VocabularyScreen() {
   // The same list, opened from Battle to pick the topic: a tap starts the battle instead of the lesson.
   const route = useRoute<any>();
   const pickForBattle = !!route.params?.pickForBattle;
-  // With Challenges, Vocab Rush and My words live there instead of on this page.
+  // With Challenges, Vocab Rush lives there instead of on this page.
   const { session } = useAccount();
   const challengesOn = canSeeChallenges(session);
   const { isDarkMode, colors, vocabLessonCardView, updateVocabLessonCardView, isAndroidStatusBarEnabled } = useTheme();
@@ -286,6 +286,8 @@ export default function VocabularyScreen() {
   const selectButtonScale = 1 + (desktopScale - 1) * 0.5;
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
   const isPortraitTight = windowWidth < NARROW_TRAY_WIDTH;
+  // Phones show My dictionary as its icon and word count only, so it fits beside the title and Select.
+  const dictionaryCompact = windowWidth < 600;
 
   const [customLessons, setCustomLessons] = useState<any[]>([]);
   // null = default Ellie (every bundled lesson); an array = the lessons a joined class picked.
@@ -461,6 +463,10 @@ export default function VocabularyScreen() {
       return next;
     });
   }, []);
+
+  const openDictionary = useCallback(() => {
+    navigation.navigate('MyWords');
+  }, [navigation]);
 
   const openVocabularyLesson = useCallback((lesson: any) => {
     if (pickForBattle) {
@@ -707,10 +713,11 @@ export default function VocabularyScreen() {
           >
             {pickForBattle ? 'Choose a topic' : copy.header}
           </Text>
-          {!challengesOn && (
+          {!pickForBattle && (
             <MyWordsPill
-              onPress={() => (navigation as any).getParent?.()?.navigate('MyWords')}
-              iconOnly={isPortraitTight}
+              onPress={openDictionary}
+              count={learnedMixWords.length}
+              compact={dictionaryCompact}
               scale={isScaledLayout ? selectButtonScale : 1}
               backgroundColor={studySurface.control}
               borderColor={studySurface.controlBorder}
@@ -753,7 +760,7 @@ export default function VocabularyScreen() {
               ]}
               numberOfLines={1}
             >
-              {selectionMode ? copy.cancelSelection : copy.selectLessons}
+              {selectionMode ? copy.cancelSelection : isPortraitTight ? 'Select' : copy.selectLessons}
             </Text>
           </TouchableOpacity>
           )}

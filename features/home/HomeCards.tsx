@@ -41,7 +41,7 @@ export function MilestoneBanner({ milestone, nextMilestone, sampleWords, extraCo
         onPress={onOpen}
         style={styles.bannerBody}
         accessibilityRole="button"
-        accessibilityLabel={`You have learnt ${milestone} words. Open My words`}
+        accessibilityLabel={`You have learnt ${milestone} words. Open My dictionary`}
       >
       <Text style={styles.bannerMedal}>🏅</Text>
       <View style={styles.bannerCopy}>

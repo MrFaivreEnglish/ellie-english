@@ -149,3 +149,46 @@ export const battleErrorMessage = (error: unknown) => {
   }
   return bilingual('Could not reach the battle. Check your connection.', 'Impossible de joindre la battle. Vérifie ta connexion.');
 };
+
+export type BattleStanding = {
+  // 1 for the winner; null until this player has finished.
+  place: number | null;
+  finishedCount: number;
+  playerCount: number;
+  // Players this one is ahead of, among those who have finished.
+  beaten: number;
+  podium: BattlePlayer[];
+  others: BattlePlayer[];
+};
+
+const ordinal = (place: number) => {
+  if (place % 100 >= 11 && place % 100 <= 13) return `${place}th`;
+  return `${place}${({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[place % 10] ?? 'th'}`;
+};
+
+export const battleStanding = (results: BattleResults): BattleStanding => {
+  const finished = results.players
+    .filter((player) => player.finished)
+    .sort((a, b) => (a.scoreMs ?? 0) - (b.scoreMs ?? 0));
+  const stillPlaying = results.players.filter((player) => !player.finished);
+  const myIndex = finished.findIndex((player) => player.isMe);
+  return {
+    place: myIndex >= 0 ? myIndex + 1 : null,
+    finishedCount: finished.length,
+    playerCount: results.players.length,
+    beaten: myIndex >= 0 ? finished.length - myIndex - 1 : 0,
+    podium: finished.slice(0, 3),
+    others: [...finished.slice(3), ...stillPlaying],
+  };
+};
+
+// The big line on the results screen.
+export const battleHeadline = (standing: BattleStanding, stillRunning: boolean) => {
+  if (standing.place == null) return 'Battle results';
+  if (stillRunning) return `${ordinal(standing.place)} so far!`;
+  if (standing.playerCount === 1) return 'You finished!';
+  if (standing.place === 1) return 'You won!';
+  return `${ordinal(standing.place)} place!`;
+};
+
+export { ordinal as battleOrdinal };

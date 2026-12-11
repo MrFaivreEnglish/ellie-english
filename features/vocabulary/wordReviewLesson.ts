@@ -26,7 +26,7 @@ type RootNavigation = {
   navigate: (screen: 'MainTabs', params: RootStackParamList['MainTabs']) => void;
 };
 
-// Back returns to the root screen the review was opened from (Home or My words).
+// Back returns to the root screen the review was opened from (Home or My dictionary).
 export const openWordReview = (
   navigation: RootNavigation,
   words: ReviewWord[],

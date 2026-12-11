@@ -23,12 +23,13 @@ import type { Word } from '../../types/VocabularyTypes';
 import Text from '../shared/ThemedText';
 import BackButton from '../shared/BackButton';
 import { getTopSafeAreaInset } from '../shared/responsiveLayout';
-import { triggerSelectionHaptic, triggerSuccessHaptic } from '../shared/haptics';
+import { triggerSelectionHaptic } from '../shared/haptics';
 import { useTheme } from '../settings/ThemeContext';
 import { useAccount } from '../account/AccountContext';
 import VocabularyMatching from '../vocabulary/VocabularyMatching';
 import { useVocabularyGame } from '../vocabulary/useVocabularyGame';
 import { createBattle, fetchBattleResults, finishBattle, joinBattle } from './battleApi';
+import BattleResultsView from './BattleResultsView';
 import {
   BATTLE_PAIRS_PER_SET,
   BATTLE_REFRESH_MS,
@@ -189,7 +190,6 @@ export default function BattleScreen() {
   }, []);
 
   const handleFinished = useCallback(async (code: string, timeMs: number, mistakes: number) => {
-    triggerSuccessHaptic();
     setStep({ kind: 'results', code });
     try {
       await finishBattle(code, timeMs, mistakes);
@@ -346,18 +346,16 @@ export default function BattleScreen() {
         return <BattleGameView game={step.game} onFinished={(timeMs, mistakes) => void handleFinished(step.game.code, timeMs, mistakes)} />;
       case 'results':
         return (
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>{results?.lessonTitle ?? 'Battle'} · {step.code}</Text>
-            {results ? (
+          <BattleResultsView
+            results={results}
+            code={step.code}
+            error={resultsError}
+            countdown={results ? (
               battleStillRunning(results)
                 ? <Countdown serverTime={results.finishBy} clockOffsetMs={results.clockOffsetMs} label="Results final in" color={colors.secondaryText} />
                 : <Text style={[styles.countdown, { color: colors.secondaryText }]}>Final results</Text>
-            ) : (
-              <ActivityIndicator color={BLUE} accessibilityLabel="Loading the results" />
-            )}
-            {resultsError ? <Text style={[styles.cardBody, { color: colors.dangerText }]}>{resultsError}</Text> : null}
-            {renderPlayers()}
-          </View>
+            ) : null}
+          />
         );
       default:
         return null;

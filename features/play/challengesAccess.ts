@@ -1,5 +1,5 @@
-// Challenges (Battle, Vocab Rush and My words in one place) is tried out on these accounts first.
-// Everyone else keeps the Vocab Rush button and the My words pill on the Vocabulary page.
+// Challenges (Battle and Vocab Rush in one place) is tried out on these accounts first.
+// Everyone else keeps the Vocab Rush button on the Vocabulary page.
 // To open it to every student, make canSeeChallenges return true.
 export const CHALLENGES_TEST_USERNAMES = ['skadouille', 'mrsfaivre'];
 

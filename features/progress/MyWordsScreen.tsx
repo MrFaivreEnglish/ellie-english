@@ -175,7 +175,7 @@ export default function MyWordsScreen() {
     return library.reviewWords.filter((word) => word.dueOn <= todayKey);
   }, [library]);
 
-  const startReview = () => openWordReview(navigation, dueWords, { backLabel: 'Back to My words', backTarget: 'MyWords' });
+  const startReview = () => openWordReview(navigation, dueWords, { backLabel: 'Back to My dictionary', backTarget: 'MyWords' });
   const learnNewWords = () => navigation.navigate('MainTabs', { screen: 'Vocabulary' });
 
   const pageGutter = wide ? 24 : 20;
@@ -422,7 +422,7 @@ export default function MyWordsScreen() {
 
           <View style={[styles.column, { paddingHorizontal: pageGutter }]}>
             <View>
-              <Text style={[styles.title, { color: ink, fontSize: titleSize, lineHeight: titleSize + 6 }]}>My words</Text>
+              <Text style={[styles.title, { color: ink, fontSize: titleSize, lineHeight: titleSize + 6 }]}>My dictionary</Text>
               <Text style={[styles.subtitle, { color: muted }]}>Everything you’ve learnt, in one place.</Text>
             </View>
 

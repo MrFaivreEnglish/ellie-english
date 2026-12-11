@@ -106,7 +106,7 @@ describe('MyWordsScreen', () => {
     await saveLearnedFlashcardKeys(getLessonProgressKey(lesson), new Set([vocabularyWordKey(firstWord), vocabularyWordKey(secondWord)]));
     const { getByText, queryByText, getByLabelText } = await renderScreen();
 
-    expect(getByText('My words')).toBeTruthy();
+    expect(getByText('My dictionary')).toBeTruthy();
     expect(queryByText(firstWord.french)).toBeNull();
 
     fireEvent.press(getByLabelText(`${lesson.title}, 2 words`));
@@ -129,7 +129,7 @@ describe('MyWordsScreen', () => {
     expect(mockOpenWordReview).toHaveBeenCalledWith(
       expect.anything(),
       [expect.objectContaining({ english: thirdWord.english })],
-      { backLabel: 'Back to My words', backTarget: 'MyWords' }
+      { backLabel: 'Back to My dictionary', backTarget: 'MyWords' }
     );
     jest.useRealTimers();
   });

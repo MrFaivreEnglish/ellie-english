@@ -353,6 +353,39 @@ export default function HomeScreen() {
   }, [continueLessonTarget, navigation]);
 
   const isWide = windowWidth >= 720;
+  // The round shortcuts beside the avatar on a wide screen, on their own row on a phone.
+  const headerButtons = (
+    <>
+      {session && (
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Leaderboard')}
+          style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+          accessibilityRole="button"
+          accessibilityLabel="Open the leaderboard"
+        >
+          <MaterialIcons name="emoji-events" size={24} color={isDarkMode ? '#FFD166' : '#B7791F'} />
+        </TouchableOpacity>
+      )}
+      {canSeeChallenges(session) && (
+        <TouchableOpacity
+          onPress={() => navigation.navigate('Play')}
+          style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+          accessibilityRole="button"
+          accessibilityLabel="Challenges: Battle and Vocab Rush"
+        >
+          <MaterialIcons name="bolt" size={26} color={isDarkMode ? '#FFA48A' : '#D9603F'} />
+        </TouchableOpacity>
+      )}
+      <TouchableOpacity
+        onPress={() => navigation.navigate('Search')}
+        style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+        accessibilityRole="button"
+        accessibilityLabel="Search words and lessons"
+      >
+        <MaterialIcons name="search" size={24} color={colors.secondaryText} />
+      </TouchableOpacity>
+    </>
+  );
   const columnPadding = windowWidth >= 480 ? 24 : 16;
 
   return (
@@ -366,6 +399,7 @@ export default function HomeScreen() {
           { paddingHorizontal: columnPadding, paddingTop: homeHeaderTopPadding + 14 },
         ]}
       >
+        {/* On a phone: the greeting and the avatar on one line, the buttons on a row of their own below. */}
         <View style={styles.headerTopRow}>
           <View style={styles.headerCopy}>
             <Text
@@ -377,34 +411,7 @@ export default function HomeScreen() {
             </Text>
           </View>
           <View style={styles.headerRightGroup}>
-            {session && (
-              <TouchableOpacity
-                onPress={() => navigation.navigate('Leaderboard')}
-                style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-                accessibilityRole="button"
-                accessibilityLabel="Open the leaderboard"
-              >
-                <MaterialIcons name="emoji-events" size={24} color={isDarkMode ? '#FFD166' : '#B7791F'} />
-              </TouchableOpacity>
-            )}
-            {canSeeChallenges(session) && (
-              <TouchableOpacity
-                onPress={() => navigation.navigate('Play')}
-                style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-                accessibilityRole="button"
-                accessibilityLabel="Challenges: Battle, Vocab Rush and My words"
-              >
-                <MaterialIcons name="bolt" size={26} color={isDarkMode ? '#FFA48A' : '#D9603F'} />
-              </TouchableOpacity>
-            )}
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Search')}
-              style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
-              accessibilityRole="button"
-              accessibilityLabel="Search words and lessons"
-            >
-              <MaterialIcons name="search" size={24} color={colors.secondaryText} />
-            </TouchableOpacity>
+            {isWide && headerButtons}
             <TouchableOpacity
               onPress={() => navigation.navigate('Account')}
               style={styles.accountPillWrap}
@@ -439,6 +446,7 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </View>
         </View>
+        {!isWide && <View style={styles.headerButtonsRow}>{headerButtons}</View>}
 
         <ClassWelcomeCard />
 
@@ -536,6 +544,7 @@ const styles = StyleSheet.create({
   headerTitle: { fontWeight: '900', fontSize: 40 },
   headerTitleNarrow: { fontSize: 30 },
   headerRightGroup: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  headerButtonsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 12, marginTop: -6 },
   headerSearchButton: {
     width: 48,
     height: 48,

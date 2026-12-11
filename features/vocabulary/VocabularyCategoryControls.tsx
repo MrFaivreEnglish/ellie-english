@@ -124,7 +124,7 @@ export default function VocabularyCategoryControls({
                 minHeight: Math.round(32 * railScale),
                 paddingHorizontal: Math.round(12 * railScale),
               },
-          // Same size as the "Save words" / "Audio Mode" pills on native.
+          // Same size as the "+ Dictionary" / "Audio Mode" pills on native.
           isAndroidLesson && !railMode && {
             height: 36,
             minHeight: 36,
@@ -172,7 +172,7 @@ export default function VocabularyCategoryControls({
           setFlashcardProgressModeEnabled((current) => !current);
         }}
         accessibilityRole="switch"
-        accessibilityLabel={flashcardProgressModeEnabled ? 'Turn off Save Words' : 'Turn on Save Words'}
+        accessibilityLabel={flashcardProgressModeEnabled ? 'Stop adding words to my dictionary' : 'Add words to my dictionary'}
         accessibilityState={{ checked: flashcardProgressModeEnabled }}
         style={[
           styles.progressModeButton,
@@ -239,8 +239,8 @@ export default function VocabularyCategoryControls({
           minimumFontScale={0.82}
         >
           {flashcardProgressModeEnabled
-            ? `Saving · ${learnedFlashcardKeysLoaded ? learnedFlashcardCount : 0}/${filteredWordsCount}`
-            : 'Save words'}
+            ? `Added · ${learnedFlashcardKeysLoaded ? learnedFlashcardCount : 0}/${filteredWordsCount}`
+            : '+ Dictionary'}
         </Text>
       </TouchableOpacity>
     );
@@ -366,7 +366,7 @@ export default function VocabularyCategoryControls({
                 gap: Math.round(7 * railScale),
                 paddingHorizontal: Math.round(12 * railScale),
               },
-          // A bit smaller than "Save words" was first bumped to on native, 40px read as
+          // A bit smaller than "+ Dictionary" was first bumped to on native, 40px read as
           // too large next to the shuffle/direction row below it.
           isAndroidLesson && !railMode && {
             height: 36,
@@ -590,7 +590,7 @@ const styles = StyleSheet.create({
     position: 'relative',
     zIndex: 6,
     // Elevation is only for stacking (the dropdown anchors to this button), the shadow it
-    // cast made this pill look raised next to Audio Mode / Save Words, which have none.
+    // cast made this pill look raised next to Audio Mode / + Dictionary, which have none.
     elevation: 6,
     shadowColor: 'transparent',
     height: 32,

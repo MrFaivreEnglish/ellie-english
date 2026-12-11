@@ -104,7 +104,7 @@ describe('BattleScreen', () => {
     await flush();
     expect(mockFinish).toHaveBeenCalledWith('K7QPZ', 41000, 2);
     expect(screen.getByText('51.0s')).toBeTruthy();
-    expect(screen.getByText('me (you)')).toBeTruthy();
+    expect(screen.getByText('You finished!')).toBeTruthy();
   });
 
   it('starts a battle from a lesson and shows the code to share', async () => {

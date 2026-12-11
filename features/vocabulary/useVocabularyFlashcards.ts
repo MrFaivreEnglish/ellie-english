@@ -210,12 +210,12 @@ export function useVocabularyFlashcards(
       void markPracticeActivityToday(`vocabulary:flashcard-learnt:${lesson.title}:${key}`);
       // Says so each time: otherwise students have no idea the ✓ builds a library.
       const savedInLesson = learnedFlashcardKeys.size + 1;
-      toast('Saved to My words ✓', {
+      toast('Added to My dictionary ✓', {
         id: 'flashcard-saved-word',
         duration: 2500,
         description: savedInLesson === 1
-          ? 'Find every word you save in My words, on Home.'
-          : `${savedInLesson} saved in this lesson. See them all in My words.`,
+          ? 'Find every word you add in My dictionary, at the top of Vocabulary.'
+          : `${savedInLesson} added from this lesson. See them all in My dictionary.`,
       });
     }
 

@@ -19,7 +19,7 @@ import { getMasteredReviewWordCount, getReviewWords, getTodayKey, type ReviewWor
 import type { Word } from '../../types/VocabularyTypes';
 import { getSheetThumbnailUri } from '../shared/lessonSheetThumbnail';
 
-// Everything the My words screen shows: what a student has learnt, lesson by lesson, and
+// Everything the My dictionary screen shows: what a student has learnt, lesson by lesson, and
 // what is waiting for review. Read-only; it only gathers what other stores already keep.
 
 export type LearnedWordGroup = {

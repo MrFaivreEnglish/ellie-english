@@ -44,23 +44,22 @@ describe('PlayScreen', () => {
     mockRushWords.current = [];
   });
 
-  it('opens a battle, Vocab Rush and My words', async () => {
-    mockLibrary.current = { learnedWordCount: 12, reviewWords: [{ english: 'cat', french: 'chat', dueOn: '2000-01-01' }] };
+  it('opens a battle and Vocab Rush, and leaves My dictionary to Vocabulary', async () => {
     mockRushWords.current = new Array(12).fill({ english: 'cat', french: 'chat' });
-    const { getByLabelText, getByText } = await renderPlay();
+    const { getByLabelText, getByText, queryByText } = await renderPlay();
 
-    expect(getByText('12 XP')).toBeTruthy();
-    expect(getByText('1 to review')).toBeTruthy();
+    expect(getByText('up to 12 XP')).toBeTruthy();
+    expect(queryByText('My dictionary')).toBeNull();
 
     fireEvent.press(getByLabelText('Battle'));
-    fireEvent.press(getByLabelText('Vocab Rush, 12 XP'));
-    fireEvent.press(getByLabelText('My words, 1 to review'));
-    expect(mockNavigate.mock.calls.map((call) => call[0])).toEqual(['Battle', 'VocabRush', 'MyWords']);
+    fireEvent.press(getByLabelText('Vocab Rush, up to 12 XP'));
+    expect(mockNavigate.mock.calls.map((call) => call[0])).toEqual(['Battle', 'VocabRush']);
   });
 
-  it('keeps Vocab Rush closed until some words are learnt', async () => {
-    const { getByLabelText } = await renderPlay();
+  it('keeps Vocab Rush locked until some words are learnt', async () => {
+    const { getByLabelText, getByText } = await renderPlay();
 
+    expect(getByText('Learn a few words in Vocabulary first')).toBeTruthy();
     fireEvent.press(getByLabelText('Vocab Rush'));
     expect(mockNavigate).not.toHaveBeenCalled();
   });
