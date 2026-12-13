@@ -631,6 +631,9 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
       <TouchableOpacity
         activeOpacity={1}
         onPress={() => inputRef.current?.focus()}
+        // Only the text box takes keyboard focus, so Tab goes straight from the username to the password.
+        accessible={false}
+        focusable={false}
         style={[
           styles.inputShell,
           {

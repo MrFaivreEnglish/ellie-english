@@ -51,6 +51,10 @@ beforeEach(async () => {
   jest.mocked(AsyncStorage.multiGet).mockImplementation((keys: readonly string[]) =>
     Promise.resolve(keys.map((key) => [key, store[key] ?? null] as [string, string | null]))
   );
+  jest.mocked(AsyncStorage.multiSet).mockImplementation((pairs: ReadonlyArray<readonly [string, string]>) => {
+    pairs.forEach(([key, value]) => { store[key] = value; });
+    return Promise.resolve();
+  });
   jest.mocked(AsyncStorage.multiRemove).mockImplementation((keys: readonly string[]) => {
     keys.forEach((key) => delete store[key]);
     return Promise.resolve();

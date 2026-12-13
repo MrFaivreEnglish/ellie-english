@@ -470,10 +470,11 @@ export const takeOwnerXpReset = async (accountXp: number, resetAt: string) => {
 export type ActivityXpItem = { activityKey: string; amount: number };
 
 /** Whether this activity paid full XP within the spacing window (on any device of the account). */
+// Read on the phone only, for the XP shown after an answer: the lesson's XP is priced again when it
+// is banked (awardActivityXPBatch), after a pull from the account.
 export const hasActivityXpAwardedToday = async (activityKey: string): Promise<boolean> => {
   const key = activityKey.trim();
   if (!key) return false;
-  await pullAccountXpState();
   return (await getActivityKeysPaidRecently()).has(key);
 };
 

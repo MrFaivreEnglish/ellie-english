@@ -99,22 +99,24 @@ export const useGrammarAnswerController = ({
     // same rule as vocabulary instead: full unless paid full in the last few days
     // (FULL_XP_SPACING_DAYS), the replay share otherwise
     // (also for a question met again in this session, e.g. after a Game Mode restart).
-    const [saveMessage, alreadyPaidToday] = await Promise.all([
+    // The success card does not wait for these storage round trips; the next question does.
+    const saved = Promise.all([
       recordGrammarCorrectAnswer(lessonProgressKey, answerProgressKey),
       hasActivityXpAwardedToday(activityKey),
-    ]);
-    const baseXpGain = getGrammarAnswerXP(exerciseMode, isGameMode);
-    const isReplay = alreadyPaidToday || pendingXp.some((item) => item.activityKey === activityKey);
-    const xpGain = isReplay ? Math.round(baseXpGain * REPLAY_XP_FRACTION) : baseXpGain;
+    ]).then(([saveMessage, alreadyPaidToday]) => {
+      const baseXpGain = getGrammarAnswerXP(exerciseMode, isGameMode);
+      const isReplay = alreadyPaidToday || pendingXp.some((item) => item.activityKey === activityKey);
+      const xpGain = isReplay ? Math.round(baseXpGain * REPLAY_XP_FRACTION) : baseXpGain;
 
-    // XP is only persisted to the account once the lesson is actually completed
-    // (see GrammarQuiz's completion effect), not per answer, so quitting mid-lesson
-    // doesn't bank partial XP. grammarSessionXp still accumulates for the in-session display.
-    dispatchSession({
-      type: 'SAVE_CORRECT_ANSWER',
-      saveMessage,
-      xpGain,
-      pending: { activityKey, amount: baseXpGain },
+      // XP is only persisted to the account once the lesson is actually completed
+      // (see GrammarQuiz's completion effect), not per answer, so quitting mid-lesson
+      // doesn't bank partial XP. grammarSessionXp still accumulates for the in-session display.
+      dispatchSession({
+        type: 'SAVE_CORRECT_ANSWER',
+        saveMessage,
+        xpGain,
+        pending: { activityKey, amount: baseXpGain },
+      });
     });
 
     if (isGrammarSpeechEnabled && typeof current.answer === 'string' && current.answer.trim()) {
@@ -129,8 +131,11 @@ export const useGrammarAnswerController = ({
       containerRef,
       fallbackTop,
       fallbackHeight,
-      onHidden: () => dispatchSession({ type: 'FINISH_CORRECT_ANSWER' }),
+      onHidden: () => {
+        void saved.then(() => dispatchSession({ type: 'FINISH_CORRECT_ANSWER' }));
+      },
     });
+    await saved;
   }, [
     activeContentRef,
     containerRef,

@@ -358,8 +358,9 @@ export default function TypingView({
     };
   }, [isListenMode, isFinished, spokenWordText, speakEnglish, stopEnglishSpeech]);
 
-  const renderPromptWord = (fontSize: number, lineHeight: number) => {
+  const renderPromptWord = (fontSize: number, lineHeight: number, listenButtonScale = 1.5) => {
     if (isListenMode) {
+      const listenButtonSize = Math.max(44, Math.round(lineHeight * listenButtonScale));
       return (
         <View style={styles.listenPromptWrap}>
           <Pressable
@@ -369,15 +370,15 @@ export default function TypingView({
             style={({ pressed }) => [
               styles.listenButton,
               {
-                width: Math.round(lineHeight * 1.5),
-                height: Math.round(lineHeight * 1.5),
-                borderRadius: Math.round(lineHeight * 0.75),
+                width: listenButtonSize,
+                height: listenButtonSize,
+                borderRadius: Math.round(listenButtonSize / 2),
                 backgroundColor: theme.primary,
                 opacity: pressed ? 0.8 : 1,
               },
             ]}
           >
-            <MaterialIcons name="volume-up" size={Math.round(fontSize * 0.9)} color="#fff" />
+            <MaterialIcons name="volume-up" size={Math.round(listenButtonSize * 0.5)} color="#fff" />
           </Pressable>
           <Text style={[styles.listenCaption, { color: theme.subText }]}>Listen, then type what you hear</Text>
         </View>
@@ -780,6 +781,8 @@ export default function TypingView({
     // curve (webScale) covers "this device has more room" instead of an isAndroid fork.
     const promptFontSize = scaleValue(keyboardMode ? 28 : 38, webScale);
     const promptLineHeight = scaleValue(keyboardMode ? 34 : 46, webScale);
+    // A phone's sound button stays a comfortable tap, not a big disc above the keyboard.
+    const listenButtonScale = 1.05;
     const contentHorizontalPadding = scaleValue(EXERCISE_MOBILE_HORIZONTAL_PADDING, webScale);
     const contentBottomPadding = scaleValue(keyboardMode ? 44 : shouldReserveKeyboardSpace ? 24 : 16, webScale);
     const answerMarginTop = scaleValue(keyboardMode ? 4 : 12, webScale);
@@ -982,7 +985,7 @@ export default function TypingView({
             ]}
           >
             <View style={styles.writeWordRow}>
-              {renderPromptWord(promptFontSize, promptLineHeight)}
+              {renderPromptWord(promptFontSize, promptLineHeight, listenButtonScale)}
             </View>
             {currentSourceLessonTitle ? (
               <View

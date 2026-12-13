@@ -68,7 +68,9 @@ describe('grouped uploads', () => {
     for (const key of ['q1', 'q2', 'q3', 'q4', 'q5']) await syncProgressItemToCloudIfSignedIn(answer(key));
     expect(mockUpsert).not.toHaveBeenCalled();
 
-    await jest.advanceTimersByTimeAsync(10_000);
+    await jest.advanceTimersByTimeAsync(29_000);
+    expect(mockUpsert).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1_000);
     expect(mockUpsert).toHaveBeenCalledTimes(1);
     expect(mockUpsert.mock.calls[0][0].map((row: any) => row.item_key)).toEqual(['q1', 'q2', 'q3', 'q4', 'q5']);
   });
@@ -87,7 +89,7 @@ describe('grouped uploads', () => {
   });
 
   it('does not wait for ever while answers keep coming', async () => {
-    for (let second = 0; second < 50; second += 5) {
+    for (let second = 0; second < 95; second += 5) {
       await syncProgressItemToCloudIfSignedIn(answer(`q${second}`));
       await jest.advanceTimersByTimeAsync(5_000);
     }

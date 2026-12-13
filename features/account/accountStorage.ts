@@ -936,8 +936,10 @@ export const setLeaderboardHidden = async (hidden: boolean) => {
 // several per XP gain. They wait here and leave together shortly after the last change, when the app
 // goes to the background, and before sign-out. Items are also marked pending, so a batch lost with
 // the app (closed before it left) is sent by the periodic sync next time.
-const UPLOAD_DELAY_MS = 10_000;
-const UPLOAD_MAX_WAIT_MS = 45_000;
+// A batch is up to three requests (answers, XP total, leaderboard days), so it waits for a pause in
+// practice. The leaderboard sends what is waiting before it loads, so it never shows stale XP.
+const UPLOAD_DELAY_MS = 30_000;
+const UPLOAD_MAX_WAIT_MS = 90_000;
 
 type UploadBatch = {
   userId: string;

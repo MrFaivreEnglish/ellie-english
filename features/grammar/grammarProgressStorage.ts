@@ -118,17 +118,18 @@ export const recordGrammarCorrectAnswer = async (
   try {
     const storageKey = getStorageKey(normalizedLessonKey);
     const todayStorageKey = todayKey(GRAMMAR_PROGRESS_TODAY_PREFIX);
-    const allCorrectAnswers = parseStringSet(await AsyncStorage.getItem(storageKey));
-    const todayCorrectAnswers = parseStringSet(await AsyncStorage.getItem(todayStorageKey));
+    const [[, rawAll], [, rawToday]] = await AsyncStorage.multiGet([storageKey, todayStorageKey]);
+    const allCorrectAnswers = parseStringSet(rawAll);
+    const todayCorrectAnswers = parseStringSet(rawToday);
     const todayAnswerKey = `${normalizeLessonKey(normalizedLessonKey)}:${normalizedAnswerKey}`;
     const isNewCorrectAnswer = !allCorrectAnswers.has(normalizedAnswerKey);
 
     allCorrectAnswers.add(normalizedAnswerKey);
     todayCorrectAnswers.add(todayAnswerKey);
 
-    await Promise.all([
-      saveStringSet(storageKey, allCorrectAnswers),
-      saveStringSet(todayStorageKey, todayCorrectAnswers),
+    await AsyncStorage.multiSet([
+      [storageKey, JSON.stringify([...allCorrectAnswers])],
+      [todayStorageKey, JSON.stringify([...todayCorrectAnswers])],
     ]);
     invalidateGrammarProgressCache();
 
