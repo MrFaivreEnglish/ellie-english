@@ -2,6 +2,7 @@ import { battleHeadline, battleOrdinal, battleStanding, type BattlePlayer, type 
 
 const player = (name: string, scoreMs: number | null, isMe = false): BattlePlayer => ({
   isGuest: false,
+  left: false,
   avatarId: null,
   colorId: null,
   name,
@@ -14,6 +15,7 @@ const player = (name: string, scoreMs: number | null, isMe = false): BattlePlaye
 
 const results = (players: BattlePlayer[]): BattleResults => ({
   code: 'K7QPZ',
+  game: 'matching',
   lessonTitle: 'Animals',
   pairCount: 10,
   closesAt: 0,

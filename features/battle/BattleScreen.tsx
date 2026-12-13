@@ -1,6 +1,6 @@
-// A battle: everyone plays the same Matching boards and is ranked on time plus 5 seconds for each wrong match.
-// Opened from a vocabulary lesson ("Battle", to start one and share its code) or from Challenges
-// (to join with a code, or to pick a topic and start one). Without an account, a player joins as a guest
+// A battle: everyone plays the same game (Matching boards, Writing words or Grammar questions) and is ranked on
+// time plus 5 seconds for each mistake. Opened from a vocabulary lesson ("Battle", to start one and share its
+// code) or from Challenges (to join with a code, or to pick a game and a topic and start one). Without an account, a player joins as a guest
 // under a drawn name and avatar (GUEST_BATTLES_OPEN); starting a battle needs an account.
 // Steps: start (the code to share, then Play) or join (type the code) -> play -> results, which refresh while
 // the battle runs. See battleLogic.ts and the battle migrations in supabase/migrations.
@@ -22,10 +22,13 @@ import VocabularyMatching from '../vocabulary/VocabularyMatching';
 import { useVocabularyGame } from '../vocabulary/useVocabularyGame';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { GUEST_BATTLES_OPEN } from '../play/challengesAccess';
-import { BattleRequestError, createBattle, fetchBattleResults, finishBattle, joinBattle, type BattleAs } from './battleApi';
+import { BattleRequestError, createBattle, fetchBattleResults, finishBattle, joinBattle, leaveBattle, type BattleAs } from './battleApi';
 import BattleResultsView from './BattleResultsView';
+import BattleWritingGame from './BattleWritingGame';
+import BattleGrammarGame from './BattleGrammarGame';
 import {
-  BATTLE_CORAL,
+  BATTLE_COLORS,
+  BattleGameHeader,
   ChunkyButton,
   CodeInput,
   CodeTiles,
@@ -33,9 +36,11 @@ import {
   GuestNameCard,
   InfoPill,
   PlayerRow,
+  StartBattleChoices,
   useBattleInk,
 } from './BattleParts';
 import {
+  BATTLE_GAME_INFO,
   BATTLE_PAIRS_PER_SET,
   battleRefreshDelayMs,
   battleResultsSignature,
@@ -44,11 +49,11 @@ import {
   cleanBattleCode,
   isCompleteBattleCode,
   type BattleGame,
+  type BattleGameKind,
   type BattleResults,
+  type BattleTopic,
 } from './battleLogic';
 import { randomGuestIdentity, type GuestIdentity } from './guestIdentity';
-
-type BattleTopic = { lessonTitle: string; words: { english: string; french: string }[] };
 
 type Step =
   | { kind: 'enterCode' }
@@ -71,7 +76,7 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 const reasonOf = (error: unknown) => (error instanceof BattleRequestError ? error.reason : null);
 const messageOf = (error: unknown) => (error as Error)?.message || battleErrorMessage(error);
 
-function BattleGameView({ game, onFinished }: { game: BattleGame; onFinished: (timeMs: number, mistakes: number) => void }) {
+function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished: (timeMs: number, mistakes: number) => void }) {
   const { colors, isDarkMode } = useTheme();
   const { height } = useWindowDimensions();
   const words = useMemo<Word[]>(() => game.words.map((word) => ({ english: word.english, french: word.french })), [game.words]);
@@ -97,19 +102,14 @@ function BattleGameView({ game, onFinished }: { game: BattleGame; onFinished: (t
     onFinished(gameState.timer, matchingMistakeCount);
   }, [gameState.hasCompletedOnce, gameState.timer, matchingMistakeCount, onFinished]);
 
-  const penaltySeconds = matchingMistakeCount * 5;
-
   return (
     <View style={styles.gameWrap}>
-      <Text style={[styles.gameTitle, { color: colors.text }]} numberOfLines={1}>{game.lessonTitle}</Text>
-      <View style={styles.pillRow}>
-        <InfoPill icon="close">
-          {matchingMistakeCount === 0 ? 'No wrong match' : `${matchingMistakeCount} wrong · +${penaltySeconds} s`}
-        </InfoPill>
-        {game.finishBy ? (
-          <CountdownPill serverTime={game.finishBy} clockOffsetMs={game.clockOffsetMs} label="Finish within" urgent icon="timer" />
-        ) : null}
-      </View>
+      <BattleGameHeader
+        title={game.lessonTitle}
+        mistakes={matchingMistakeCount}
+        finishBy={game.finishBy}
+        clockOffsetMs={game.clockOffsetMs}
+      />
       <VocabularyMatching
         gameState={gameState}
         matchingGamePairs={matchingGamePairs}
@@ -153,7 +153,7 @@ export default function BattleScreen() {
     triggerSelectionHaptic();
     setStep({ kind: 'busy', label: 'Starting the battle...' });
     try {
-      const code = await createBattle(topic.lessonTitle, topic.words, BATTLE_PAIRS_PER_SET);
+      const code = await createBattle(topic, BATTLE_PAIRS_PER_SET);
       const first = await fetchBattleResults(code);
       setResults(first);
       setStep({ kind: 'ready', code, closesAt: first.closesAt, clockOffsetMs: first.clockOffsetMs });
@@ -168,9 +168,10 @@ export default function BattleScreen() {
     void start(params.start);
   }, [params?.start, session, start]);
 
-  const openTopicPicker = useCallback(() => {
+  const openTopicPicker = useCallback((game: BattleGameKind) => {
     triggerSelectionHaptic();
-    navigation.navigate('BattleTopicPicker', { pickForBattle: true });
+    if (game === 'grammar') navigation.navigate('BattleGrammarPicker');
+    else navigation.navigate('BattleTopicPicker', { pickForBattle: true, game });
   }, [navigation]);
 
   const join = useCallback(async (code: string) => {
@@ -203,6 +204,15 @@ export default function BattleScreen() {
       }
     }
   }, [battleAs, guestIdentity]);
+
+  // From the code box on Challenges: a signed-in player joins at once (a guest first sees their drawn name).
+  const autoJoinedRef = useRef<string | null>(null);
+  useEffect(() => {
+    const code = cleanBattleCode(params?.code ?? '');
+    if (!params?.join || !session || !isCompleteBattleCode(code) || autoJoinedRef.current === code) return;
+    autoJoinedRef.current = code;
+    void join(code);
+  }, [join, params?.code, params?.join, session]);
 
   // Refreshes that brought nothing new in a row: each one waits a little longer (battleRefreshDelayMs).
   const unchangedRefreshesRef = useRef(0);
@@ -260,12 +270,17 @@ export default function BattleScreen() {
     setStep({ kind: 'enterCode' });
   }, []);
 
-  // Leaving mid-game: the clock keeps running, so ask first.
+  // Leaving mid-game ends the try: no score, and the code cannot start it again. Ask first. The server is told
+  // without waiting for it (a lost request only means the player is shown as playing until their time runs out).
   usePreventRemove(step.kind === 'playing', ({ data }) => {
+    const code = step.kind === 'playing' ? step.game.code : null;
     confirmDestructive(
       'Leave the battle?',
-      'Your clock keeps running. You can come back with the code, but the time counts from when you joined.',
-      () => navigation.dispatch(data.action)
+      'You will not get a score, and you cannot play this battle again.',
+      () => {
+        if (code) void leaveBattle(code, battleAs).catch(() => {});
+        navigation.dispatch(data.action);
+      }
     );
   });
 
@@ -304,7 +319,7 @@ export default function BattleScreen() {
   }, [appActive, isFocused, keepRefreshing, loadResults, watchedCode]);
 
   const card = [styles.card, { backgroundColor: colors.card, borderColor: colors.border }];
-  const hero = [styles.card, styles.hero, { backgroundColor: soft, borderColor: BATTLE_CORAL.fill }];
+  const hero = [styles.card, styles.hero, { backgroundColor: soft, borderColor: BATTLE_COLORS.fill }];
 
   const renderMessage = (icon: keyof typeof MaterialIcons.glyphMap, title: string, body: string, action?: { label: string; onPress: () => void }) => (
     <View style={[card, styles.centred]}>
@@ -360,9 +375,9 @@ export default function BattleScreen() {
           <View style={card}>
             <Text style={[styles.cardTitle, { color: colors.text }]}>Start a battle</Text>
             <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-              Pick a topic, then share the code with your classmates. The battle stays open for 5 minutes.
+              Pick a game and a topic, then share the code with your classmates. The battle stays open for 5 minutes.
             </Text>
-            <ChunkyButton label="Choose a topic" variant="secondary" icon="menu-book" onPress={openTopicPicker} />
+            <StartBattleChoices onPick={openTopicPicker} />
           </View>
         )}
       </View>
@@ -406,7 +421,7 @@ export default function BattleScreen() {
               <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" />
               <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
                 <Text style={[styles.strong, { color: colors.text }]}>{results?.lessonTitle ?? 'Battle'}</Text>
-                {'  ·  Matching, same words for everyone. Time + 5 s per wrong match. One try each.'}
+                {`  ·  ${BATTLE_GAME_INFO[results?.game ?? 'matching'].name}. ${BATTLE_GAME_INFO[results?.game ?? 'matching'].summary} Time + 5 s per ${BATTLE_GAME_INFO[results?.game ?? 'matching'].mistake}. One try each.`}
               </Text>
               <ChunkyButton label="Play" icon="play-arrow" onPress={() => void join(step.code)} style={styles.fullWidth} />
             </View>
@@ -424,7 +439,12 @@ export default function BattleScreen() {
           </View>
         );
       case 'playing':
-        return <BattleGameView game={step.game} onFinished={(timeMs, mistakes) => handleFinished(step.game.code, timeMs, mistakes)} />;
+      {
+        const onFinished = (timeMs: number, mistakes: number) => handleFinished(step.game.code, timeMs, mistakes);
+        if (step.game.game === 'writing') return <BattleWritingGame game={step.game} onFinished={onFinished} />;
+        if (step.game.game === 'grammar') return <BattleGrammarGame game={step.game} onFinished={onFinished} />;
+        return <BattleMatchingGame game={step.game} onFinished={onFinished} />;
+      }
       case 'results':
         return (
           <View>
@@ -473,7 +493,7 @@ export default function BattleScreen() {
         <BackButton onPress={() => navigation.goBack()} />
         {!isPlaying && (
           <View style={styles.titleRow}>
-            <View style={[styles.titleBadge, { backgroundColor: BATTLE_CORAL.fill, boxShadow: `0px 3px 0px ${BATTLE_CORAL.edge}` }]}>
+            <View style={[styles.titleBadge, { backgroundColor: BATTLE_COLORS.fill, boxShadow: `0px 3px 0px ${BATTLE_COLORS.edge}` }]}>
               <MaterialIcons name="bolt" size={24} color="#FFFFFF" />
             </View>
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Battle</Text>
@@ -511,6 +531,4 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   flexButton: { flexGrow: 1, flexBasis: 160 },
   gameWrap: { gap: 6 },
-  gameTitle: { fontSize: 20, fontWeight: '900', marginTop: 6 },
-  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
 });

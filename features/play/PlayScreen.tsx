@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -9,44 +9,29 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 import BackButton from '../shared/BackButton';
 import { useTheme } from '../settings/ThemeContext';
 import { useAccount } from '../account/AccountContext';
-import { DesktopTypographyProvider } from '../shared/DesktopTypography';
-import { getDesktopContentMaxWidth, getTopSafeAreaInset, isDesktopWebWidth } from '../shared/responsiveLayout';
+import { getTopSafeAreaInset } from '../shared/responsiveLayout';
+import { triggerSelectionHaptic } from '../shared/haptics';
 import useReducedMotion from '../shared/useReducedMotion';
 import { getKnownVocabularyWords, MAX_VOCAB_RUSH_WORDS } from '../vocabulary/knownWords';
 import { MAX_XP_PER_PAIR } from '../vocabulary/vocabRush/VocabRushGame';
+import { BATTLE_COLORS, ChunkyButton, CodeInput, StartBattleChoices } from '../battle/BattleParts';
+import { cleanBattleCode, isCompleteBattleCode, type BattleGameKind } from '../battle/battleLogic';
 import { GUEST_BATTLES_OPEN } from './challengesAccess';
 
-type MaterialIconName = React.ComponentProps<typeof MaterialIcons>['name'];
+// Vocab Rush keeps the yellow of its old tile, with dark text on it (white on yellow is hard to read).
+const RUSH = { fill: '#F5B841', edge: '#C98A12', ink: '#3D2A00', badge: '#7A5300' };
 
-// Same chunky tiles as Home: a fill, a darker bottom edge, a sticker in the corner.
-const MODE_COLORS = {
-  battle: { fill: '#FF8F70', edge: '#D9603F', ink: '#B5482A' },
-  rush: { fill: '#F5B841', edge: '#C98A12', ink: '#9A6A0C' },
-} as const;
-
-type Mode = {
-  key: keyof typeof MODE_COLORS;
-  icon: MaterialIconName;
-  title: string;
-  description: string;
-  sticker?: string;
-  disabled?: boolean;
-  onPress: () => void;
-};
-
+// Challenges: a Battle panel (join with a code, or start one on Matching, Writing or Grammar), then the games
+// played alone. The column stays narrow on a computer so nothing stretches across the screen.
 export default function PlayScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors, isAndroidStatusBarEnabled } = useTheme();
   const { session } = useAccount();
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
-  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
-  const desktopContentMaxWidth = getDesktopContentMaxWidth(windowWidth, 'fit', windowHeight);
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
-  const wide = windowWidth >= 700;
-  const pageGutter = wide ? 24 : 16;
 
+  const [code, setCode] = React.useState('');
   const [rushWordCount, setRushWordCount] = React.useState<number | null>(null);
 
   // Reload on focus: words learnt elsewhere change what Vocab Rush can offer.
@@ -66,150 +51,150 @@ export default function PlayScreen() {
 
   const rushXp = Math.min(rushWordCount ?? 0, MAX_VOCAB_RUSH_WORDS) * MAX_XP_PER_PAIR;
   const rushReady = (rushWordCount ?? 0) > 0;
+  const canJoin = !!session || GUEST_BATTLES_OPEN;
+  const codeReady = isCompleteBattleCode(code);
 
-  const modes: (Mode & { action: string })[] = [
-    {
-      key: 'battle',
-      icon: 'groups',
-      title: 'Battle',
-      description: session
-        ? 'Race your classmates on the same words'
-        : GUEST_BATTLES_OPEN ? 'Join your class with a code' : 'Sign in to race your classmates',
-      action: session ? 'Play now' : GUEST_BATTLES_OPEN ? 'Join' : 'Sign in',
-      onPress: () => (session || GUEST_BATTLES_OPEN ? navigation.navigate('Battle') : navigation.navigate('Account')),
-    },
-    {
-      key: 'rush',
-      icon: rushReady ? 'bolt' : 'lock',
-      title: 'Vocab Rush',
-      description: rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first',
-      action: 'Play now',
-      sticker: rushReady ? `up to ${rushXp > 999 ? '999+' : rushXp} XP` : undefined,
-      disabled: !rushReady,
-      onPress: () => navigation.navigate('VocabRush'),
-    },
-  ];
-
-  const tileStyle = (mode: Mode) => ({ pressed }: { pressed: boolean }) => {
-    const { fill, edge } = MODE_COLORS[mode.key];
-    return [
-      styles.tile,
-      {
-        backgroundColor: fill,
-        boxShadow: pressed ? `0px 1px 0px ${edge}` : `0px 5px 0px ${edge}`,
-        transform: [{ translateY: pressed && !reducedMotion ? 4 : 0 }],
-        opacity: mode.disabled ? 0.7 : 1,
-      },
-    ];
+  const join = () => {
+    if (!codeReady) return;
+    triggerSelectionHaptic();
+    navigation.navigate('Battle', { code, join: true });
+    setCode('');
   };
 
-  const renderSticker = (mode: Mode) =>
-    mode.sticker ? (
-      <View style={[styles.sticker, { backgroundColor: MODE_COLORS[mode.key].edge }]}>
-        <Text style={styles.stickerText} numberOfLines={1}>{mode.sticker}</Text>
-      </View>
-    ) : null;
+  const startBattle = (game: BattleGameKind) => {
+    triggerSelectionHaptic();
+    if (game === 'grammar') navigation.navigate('BattleGrammarPicker');
+    else navigation.navigate('BattleTopicPicker', { pickForBattle: true, game });
+  };
 
   return (
-    <DesktopTypographyProvider mode="fit">
-      <ScrollView
-        style={[styles.container, { backgroundColor: colors.background }]}
-        contentContainerStyle={{ paddingTop: topContentInset, paddingBottom: insets.bottom + 40 }}
-      >
-        <View style={[styles.contentWrap, isDesktopWeb && { maxWidth: desktopContentMaxWidth }]}>
-          <BackButton onPress={() => navigation.goBack()} />
+    <ScrollView
+      style={[styles.container, { backgroundColor: colors.background }]}
+      contentContainerStyle={{ paddingTop: topContentInset, paddingBottom: insets.bottom + 40 }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.column}>
+        <BackButton onPress={() => navigation.goBack()} />
 
-          <View style={[styles.column, { paddingHorizontal: pageGutter }]}>
-            <View>
-              <Text style={[styles.title, { color: colors.text, fontSize: wide ? 40 : 32 }]} accessibilityRole="header">
-                Challenges
-              </Text>
-              <Text style={[styles.subtitle, { color: colors.secondaryText }]}>Test what you know, alone or against your class.</Text>
+        <View style={styles.heading}>
+          <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Challenges</Text>
+          <Text style={[styles.subtitle, { color: colors.secondaryText }]}>Race your class, or beat your own best.</Text>
+        </View>
+
+        <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.panelBand, { backgroundColor: BATTLE_COLORS.button }]}>
+            <View style={styles.bandIcon}>
+              <MaterialIcons name="groups" size={26} color="#FFFFFF" />
             </View>
+            <View style={styles.bandCopy}>
+              <Text style={styles.bandTitle} accessibilityRole="header">Battle</Text>
+              <Text style={styles.bandLine}>Same questions for everyone, one try each.</Text>
+            </View>
+          </View>
 
-            {modes.map((mode) => (
-              <View key={mode.key}>
-                <Pressable
-                  onPress={mode.onPress}
-                  disabled={mode.disabled}
-                  accessibilityRole="button"
-                  accessibilityLabel={mode.sticker ? `${mode.title}, ${mode.sticker}` : mode.title}
-                  accessibilityHint={mode.description}
-                  accessibilityState={{ disabled: !!mode.disabled }}
-                  android_ripple={{ color: 'rgba(255,255,255,0.26)' }}
-                  style={tileStyle(mode)}
-                >
-                  <View style={[styles.decorCircle, styles.decorCircleBig]} />
-                  <View style={[styles.decorCircle, styles.decorCircleSmall]} />
-                  <View style={styles.battleRow}>
-                    <View style={styles.battleCopy}>
-                      <Text style={styles.battleTitle}>{mode.title}</Text>
-                      <Text style={styles.battleDescription}>{mode.description}</Text>
-                      {!mode.disabled && (
-                        <View style={styles.playPill}>
-                          <Text style={[styles.playPillText, { color: MODE_COLORS[mode.key].ink }]}>{mode.action}</Text>
-                          <MaterialIcons name="arrow-forward" size={16} color={MODE_COLORS[mode.key].ink} />
-                        </View>
-                      )}
-                    </View>
-                    <View style={[styles.iconBubble, styles.iconBubbleBig]}>
-                      <MaterialIcons name={mode.icon} size={38} color="#FFFFFF" />
-                    </View>
-                  </View>
-                </Pressable>
-                {renderSticker(mode)}
+          <View style={styles.panelBody}>
+            {canJoin ? (
+              <>
+                <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>Got a code?</Text>
+                <CodeInput value={code} onChange={(value) => setCode(cleanBattleCode(value))} onSubmit={join} />
+                <ChunkyButton label="Join" icon="login" onPress={join} disabled={!codeReady} />
+              </>
+            ) : null}
+
+            {session ? (
+              <>
+                <Text style={[styles.sectionLabel, styles.sectionGap, { color: colors.secondaryText }]}>Start a battle</Text>
+                <StartBattleChoices onPick={startBattle} />
+              </>
+            ) : (
+              <View style={[styles.signIn, canJoin && styles.sectionGap]}>
+                <Text style={[styles.signInText, { color: colors.secondaryText }]}>
+                  {canJoin ? 'Sign in to start your own battles.' : 'Sign in to race your classmates.'}
+                </Text>
+                <ChunkyButton label="Sign in" variant="secondary" icon="person" onPress={() => navigation.navigate('Account')} />
               </View>
-            ))}
+            )}
           </View>
         </View>
-      </ScrollView>
-    </DesktopTypographyProvider>
+
+        <Text style={[styles.sectionLabel, styles.soloLabel, { color: colors.secondaryText }]}>On your own</Text>
+        <Pressable
+          onPress={() => navigation.navigate('VocabRush')}
+          disabled={!rushReady}
+          accessibilityRole="button"
+          accessibilityLabel={rushReady ? `Vocab Rush, up to ${rushXp} XP` : 'Vocab Rush'}
+          accessibilityHint={rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
+          accessibilityState={{ disabled: !rushReady }}
+          style={({ pressed }) => [
+            styles.rush,
+            {
+              backgroundColor: RUSH.fill,
+              boxShadow: pressed ? `0px 1px 0px ${RUSH.edge}` : `0px 4px 0px ${RUSH.edge}`,
+              transform: [{ translateY: pressed && !reducedMotion ? 3 : 0 }],
+              opacity: rushReady ? 1 : 0.7,
+            },
+          ]}
+        >
+          <View style={styles.rushIcon}>
+            <MaterialIcons name={rushReady ? 'bolt' : 'lock'} size={28} color={RUSH.ink} />
+          </View>
+          <View style={styles.bandCopy}>
+            <View style={styles.rushTitleRow}>
+              <Text style={[styles.rushTitle, { color: RUSH.ink }]}>Vocab Rush</Text>
+              {rushReady ? (
+                <View style={[styles.xpBadge, { backgroundColor: RUSH.badge }]}>
+                  <Text style={styles.xpText} numberOfLines={1}>{`up to ${rushXp > 999 ? '999+' : rushXp} XP`}</Text>
+                </View>
+              ) : null}
+            </View>
+            <Text style={[styles.rushLine, { color: RUSH.ink }]}>
+              {rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
+            </Text>
+          </View>
+          {rushReady ? <MaterialIcons name="chevron-right" size={28} color={RUSH.ink} /> : null}
+        </Pressable>
+      </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  contentWrap: { width: '100%', alignSelf: 'center' },
-  column: { gap: 16 },
-  title: { fontWeight: '900' },
+  column: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 16 },
+  heading: { marginTop: 4, marginBottom: 16 },
+  title: { fontWeight: '900', fontSize: 34 },
   subtitle: { fontWeight: '600', fontSize: 16, lineHeight: 22, marginTop: 2 },
-  tile: { borderRadius: 22, marginBottom: 5, overflow: 'hidden' },
-  decorCircle: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.16)' },
-  decorCircleBig: { width: 130, height: 130, borderRadius: 65, right: -30, top: -40 },
-  decorCircleSmall: { width: 54, height: 54, borderRadius: 27, left: -16, bottom: -22 },
-  battleRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16, paddingHorizontal: 18 },
-  battleCopy: { flex: 1, gap: 4, alignItems: 'flex-start' },
-  battleTitle: { color: '#FFFFFF', fontWeight: '900', fontSize: 23, lineHeight: 28 },
-  battleDescription: { color: '#FFFFFF', fontWeight: '700', fontSize: 14, lineHeight: 19 },
-  playPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 999,
-    paddingHorizontal: 13,
-    paddingVertical: 6,
-    marginTop: 5,
-  },
-  playPillText: { fontWeight: '900', fontSize: 14 },
-  iconBubble: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+  panel: { borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
+  panelBand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
+  bandIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
     backgroundColor: 'rgba(255,255,255,0.24)',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBubbleBig: { width: 68, height: 68, borderRadius: 34 },
-  sticker: {
-    position: 'absolute',
-    top: -11,
-    right: 10,
-    borderRadius: 999,
-    borderWidth: 2,
-    borderColor: '#FFFFFF',
-    paddingHorizontal: 10,
-    paddingVertical: 3,
+  bandCopy: { flex: 1, minWidth: 0 },
+  bandTitle: { color: '#FFFFFF', fontWeight: '900', fontSize: 23, lineHeight: 28 },
+  bandLine: { color: '#FFFFFF', fontWeight: '700', fontSize: 14, lineHeight: 19 },
+  panelBody: { padding: 16, gap: 10 },
+  sectionLabel: { fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8 },
+  sectionGap: { marginTop: 10 },
+  signIn: { gap: 10 },
+  signInText: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  soloLabel: { marginTop: 24, marginBottom: 10 },
+  rush: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, paddingVertical: 16, paddingHorizontal: 16, marginBottom: 4 },
+  rushIcon: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: 'rgba(255,255,255,0.4)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  stickerText: { color: '#FFFFFF', fontWeight: '900', fontSize: 13, letterSpacing: 0.3 },
+  rushTitleRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 },
+  rushTitle: { fontWeight: '900', fontSize: 21, lineHeight: 26 },
+  rushLine: { fontWeight: '700', fontSize: 14, lineHeight: 19, marginTop: 2 },
+  xpBadge: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 2 },
+  xpText: { color: '#FFFFFF', fontWeight: '900', fontSize: 12, letterSpacing: 0.3 },
 });

@@ -639,7 +639,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     setSheetEntered(false);
     const rootNav = navigation.getParent?.()?.getParent?.();
     (rootNav?.navigate as any)?.('Battle', {
-      start: { lessonTitle: String(lesson?.title ?? 'Battle'), words: battleWordsFrom(filteredWords) },
+      start: { game: 'matching', lessonTitle: String(lesson?.title ?? 'Battle'), words: battleWordsFrom(filteredWords) },
     });
   }, [filteredWords, lesson?.title, navigation]);
 

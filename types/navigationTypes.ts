@@ -2,6 +2,7 @@ import type { NavigatorScreenParams } from '@react-navigation/native';
 import type { ImageSourcePropType } from 'react-native';
 import type { GrammarLesson, VocabularyLesson } from './lessonTypes';
 import type { WeekResults } from '../features/leaderboard/weekResultsLogic';
+import type { BattleTopic } from '../features/battle/battleLogic';
 
 
 
@@ -20,12 +21,15 @@ export type RootStackParamList = {
   AdminLessonPreview: undefined;
   Play: undefined;
   Legal: undefined;
-  // The Vocabulary list, where tapping a topic starts a battle on it.
-  BattleTopicPicker: { pickForBattle: true };
+  // The Vocabulary list, where tapping a topic starts a Matching or Writing battle on it.
+  BattleTopicPicker: { pickForBattle: true; game?: 'matching' | 'writing' };
+  // The Grammar list, where tapping a lesson starts a Grammar battle on it.
+  BattleGrammarPicker: undefined;
   OpenSourceLicenses: undefined;
   VocabRush: undefined;
-  // start: a battle on these words (from a lesson); otherwise the screen asks for a code (code: filled in).
-  Battle: { start?: { lessonTitle: string; words: { english: string; french: string }[] }; code?: string } | undefined;
+  // start: a battle on this topic (from a lesson or a picker); otherwise the screen asks for a code (code: filled
+  // in; join: and joins it straight away, for a signed-in player).
+  Battle: { start?: BattleTopic; code?: string; join?: boolean } | undefined;
 };
 
 

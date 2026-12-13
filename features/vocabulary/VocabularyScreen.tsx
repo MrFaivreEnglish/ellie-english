@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
-import { battleWordsFrom } from '../battle/battleLogic';
+import { battleWordsFrom, pickWritingWords } from '../battle/battleLogic';
 import { useAccount } from '../account/AccountContext';
 import { canSeeChallenges } from '../play/challengesAccess';
 import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
@@ -261,6 +261,7 @@ export default function VocabularyScreen() {
   // The same list, opened from Battle to pick the topic: a tap starts the battle instead of the lesson.
   const route = useRoute<any>();
   const pickForBattle = !!route.params?.pickForBattle;
+  const battleGame: 'matching' | 'writing' = route.params?.game === 'writing' ? 'writing' : 'matching';
   // With Challenges, Vocab Rush lives there instead of on this page.
   const { session } = useAccount();
   const challengesOn = canSeeChallenges(session);
@@ -470,13 +471,14 @@ export default function VocabularyScreen() {
 
   const openVocabularyLesson = useCallback((lesson: any) => {
     if (pickForBattle) {
-      const words = battleWordsFrom(getLessonWords(lesson));
-      if (words.length < 2) return;
-      navigation.navigate('Battle', { start: { lessonTitle: String(lesson?.title ?? 'Battle'), words } });
+      const allWords = battleWordsFrom(getLessonWords(lesson));
+      if (allWords.length < 2) return;
+      const words = battleGame === 'writing' ? pickWritingWords(allWords) : allWords;
+      navigation.navigate('Battle', { start: { game: battleGame, lessonTitle: String(lesson?.title ?? 'Battle'), words } });
       return;
     }
     navigation.navigate('VocabularyLesson', { lesson: getSerializableVocabularyLesson(lesson) });
-  }, [navigation, pickForBattle]);
+  }, [battleGame, navigation, pickForBattle]);
 
   const filterLessons = React.useCallback(
     (lessons: any[]) => lessons.filter((lesson: any) => {
@@ -767,7 +769,9 @@ export default function VocabularyScreen() {
         </View>
         {pickForBattle && (
           <Text style={[styles.battlePickHint, { color: colors.secondaryText }]}>
-            Everyone who joins your battle gets the same words from this topic.
+            {battleGame === 'writing'
+              ? 'Everyone who joins your Writing battle types the same words from this topic, 15 at most.'
+              : 'Everyone who joins your battle gets the same words from this topic.'}
           </Text>
         )}
 

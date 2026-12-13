@@ -122,7 +122,7 @@ export default function BattleResultsView({ results, code, error, countdown }: P
   }
 
   const headline = battleHeadline(standing, stillRunning);
-  const waitingFor = standing.playerCount - standing.finishedCount;
+  const waitingFor = results.players.filter((player) => !player.finished && !player.left).length;
 
   const renderPodiumColumn = (player: BattlePlayer | undefined, columnPlace: number) => {
     if (!player) return <View key={columnPlace} style={styles.podiumColumn} />;

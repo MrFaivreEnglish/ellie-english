@@ -373,7 +373,7 @@ export default function HomeScreen() {
           accessibilityRole="button"
           accessibilityLabel="Challenges: Battle and Vocab Rush"
         >
-          <MaterialIcons name="bolt" size={26} color={isDarkMode ? '#FFA48A' : '#D9603F'} />
+          <MaterialIcons name="bolt" size={26} color={isDarkMode ? '#F59BBE' : '#C2306A'} />
         </TouchableOpacity>
       )}
       <TouchableOpacity

@@ -28,6 +28,7 @@ import AccountScreen from "./features/account/AccountScreen";
 import MyWordsScreen from "./features/progress/MyWordsScreen";
 import LeaderboardScreen from "./features/leaderboard/LeaderboardScreen";
 import BattleScreen from './features/battle/BattleScreen';
+import BattleGrammarPicker from './features/battle/BattleGrammarPicker';
 import PlayScreen from './features/play/PlayScreen';
 import LegalScreen from './features/legal/LegalScreen';
 import OpenSourceLicensesScreen from './features/legal/OpenSourceLicensesScreen';
@@ -483,6 +484,11 @@ function RootStack() {
       <RootStackNav.Screen
         name="Play"
         component={PlayScreen}
+        options={{ headerShown: false }}
+      />
+      <RootStackNav.Screen
+        name="BattleGrammarPicker"
+        component={BattleGrammarPicker}
         options={{ headerShown: false }}
       />
       <RootStackNav.Screen

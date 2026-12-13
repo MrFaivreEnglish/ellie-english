@@ -189,6 +189,16 @@ const buildCorrectAnswers = (
   return Array.from(new Set([...baseAnswers, ...altAnswers].filter(Boolean)));
 };
 
+// The lenient check, as in Typing without strict mode: what a battle uses, so everyone is held to the same rule.
+export const typedAnswerMatches = (typed: string, word: Pick<Word, 'english' | 'alternatives'>) =>
+  buildCorrectAnswers(word.english, normalizeLenientAnswer, true, word.alternatives).includes(normalizeLenientAnswer(typed));
+
+// One or two letters off (Almost): still wrong, but worth saying.
+export const typedAnswerIsClose = (typed: string, word: Pick<Word, 'english' | 'alternatives'>) => {
+  const user = normalizeLenientAnswer(typed);
+  return [word.english, ...(word.alternatives ?? [])].some((answer) => isCloseMatch(user, normalizeLenientAnswer(answer)));
+};
+
 const shuffleArray = <T,>(items: T[]) => {
   const copy = [...items];
 

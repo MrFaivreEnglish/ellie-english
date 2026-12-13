@@ -1,6 +1,15 @@
-// Battles (supabase/migrations/20261210100000_battles.sql): everyone plays the same Matching boards, ranked on
-// time plus 5 seconds for each wrong match. Pure helpers, so they can be tested without the server.
+// Battles (supabase/migrations/20261210100000_battles.sql, then 20261214100000_battle_games.sql): everyone
+// plays the same game (Matching boards, Writing words or Grammar questions), ranked on time plus 5 seconds for
+// each mistake. Pure helpers, so they can be tested without the server.
 import { bilingual } from '../shared/bilingual';
+import {
+  isFillExercise,
+  isReorderExercise,
+  isTranslateExercise,
+  getQuestionsForMode,
+  type Exercise,
+  type ExerciseMode,
+} from '../grammar/grammarExercises/GrammarExerciseUtils';
 
 export const BATTLE_PAIRS_PER_SET = 5;
 export const BATTLE_MAX_WORDS = 60;
@@ -17,14 +26,56 @@ export const battleRefreshDelayMs = (unchangedRefreshes: number) =>
 
 // What the results screen shows, to tell whether a refresh brought anything new.
 export const battleResultsSignature = (results: BattleResults) =>
-  results.players.map((player) => `${player.name}:${player.finished ? player.scoreMs : '-'}`).join('|');
+  results.players.map((player) => `${player.name}:${player.finished ? player.scoreMs : player.left ? 'left' : '-'}`).join('|');
 
 export type BattleWord = { english: string; french: string };
 
-export type BattleGame = {
-  code: string;
+export type BattleGameKind = 'matching' | 'writing' | 'grammar';
+export const BATTLE_GAMES: BattleGameKind[] = ['matching', 'writing', 'grammar'];
+// A Writing battle types this many words, a Grammar one answers this many questions: about two minutes.
+export const BATTLE_WRITING_WORDS = 15;
+export const BATTLE_GRAMMAR_QUESTIONS = 10;
+
+export const asBattleGameKind = (value: unknown): BattleGameKind =>
+  BATTLE_GAMES.includes(value as BattleGameKind) ? (value as BattleGameKind) : 'matching';
+
+// What a battle is about, on the screens: name, what a mistake is, what the players get.
+export const BATTLE_GAME_INFO: Record<BattleGameKind, { name: string; icon: string; mistake: string; summary: string }> = {
+  matching: {
+    name: 'Matching',
+    icon: 'extension',
+    mistake: 'wrong match',
+    summary: 'Match the pairs. Same words for everyone.',
+  },
+  writing: {
+    name: 'Writing',
+    icon: 'keyboard',
+    mistake: 'wrong answer',
+    summary: 'Type the English for each word. Same words for everyone.',
+  },
+  grammar: {
+    name: 'Grammar',
+    icon: 'spellcheck',
+    mistake: 'wrong answer',
+    summary: 'Answer the questions. Same questions for everyone.',
+  },
+};
+
+// What the creator sends to start a battle.
+export type BattleTopic = {
+  game: BattleGameKind;
   lessonTitle: string;
   words: BattleWord[];
+  exercises?: Exercise[];
+};
+
+export type BattleGame = {
+  code: string;
+  game: BattleGameKind;
+  lessonTitle: string;
+  words: BattleWord[];
+  // A Grammar battle's questions, ready to play in this order.
+  exercises: Exercise[];
   seed: number;
   pairsPerSet: number;
   closesAt: number;
@@ -47,6 +98,8 @@ export type BattlePlayer = {
   colorId: string | null;
   isMe: boolean;
   finished: boolean;
+  // Left mid-game: no score, and the battle no longer waits for them.
+  left: boolean;
   timeMs: number | null;
   mistakes: number | null;
   scoreMs: number | null;
@@ -54,7 +107,9 @@ export type BattlePlayer = {
 
 export type BattleResults = {
   code: string;
+  game: BattleGameKind;
   lessonTitle: string;
+  // Pairs, words or questions.
   pairCount: number;
   closesAt: number;
   finishBy: number;
@@ -75,6 +130,60 @@ export const battleWordsFrom = (words: { english?: unknown; french?: unknown }[]
     .filter((word) => word.english && word.french)
     .slice(0, BATTLE_MAX_WORDS);
 
+// Writing: a dozen of the topic's words, drawn on the creator's phone, then stored for everyone.
+export const pickWritingWords = (words: BattleWord[], random: () => number = Math.random): BattleWord[] => {
+  const pool = [...words];
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, BATTLE_WRITING_WORDS);
+};
+
+// The mode the grammar screen plays a question in.
+export const battleExerciseMode = (exercise: Exercise): ExerciseMode => {
+  if (isTranslateExercise(exercise)) return 'translate';
+  if (isReorderExercise(exercise)) return 'reorder';
+  if (exercise.type === 'fill' && isFillExercise(exercise)) return 'fill';
+  return 'quiz';
+};
+
+// Grammar: up to 10 of the lesson's questions, mixed modes, each prepared as its mode plays it (options
+// shuffled, a word bank for Translate), so every player gets the very same question. Modes the lesson turns
+// off are left out, and so is a mode the lesson has no question for.
+export const pickGrammarExercises = (
+  exercises: Exercise[],
+  availableModes: Partial<Record<ExerciseMode, boolean>> | undefined,
+  random: () => number = Math.random
+): Exercise[] => {
+  const pool = exercises.filter((exercise) => {
+    if (!exercise || typeof exercise.question !== 'string' || !exercise.question.trim()) return false;
+    if (typeof exercise.answer !== 'string' && typeof exercise.answer !== 'boolean') return false;
+    const mode = battleExerciseMode(exercise);
+    if (availableModes?.[mode] === false) return false;
+    if (mode === 'quiz') return typeof exercise.answer === 'boolean' || (exercise.options?.length ?? 0) >= 2;
+    return true;
+  });
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(random() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, BATTLE_GRAMMAR_QUESTIONS).map((exercise) => {
+    const [prepared] = getQuestionsForMode([exercise], battleExerciseMode(exercise), 1);
+    const { sourceLesson: _source, distractors: _distractors, ...rest } = prepared ?? exercise;
+    return rest;
+  });
+};
+
+const parseExercises = (value: unknown): Exercise[] =>
+  (Array.isArray(value) ? value : []).filter(
+    (item): item is Exercise =>
+      !!item &&
+      typeof item === 'object' &&
+      typeof (item as Exercise).question === 'string' &&
+      (typeof (item as Exercise).answer === 'string' || typeof (item as Exercise).answer === 'boolean')
+  );
+
 export const battleScoreMs = (timeMs: number, mistakes: number) => timeMs + mistakes * BATTLE_MISTAKE_PENALTY_MS;
 
 const toTime = (value: unknown) => {
@@ -94,10 +203,15 @@ const clockOffset = (serverNow: unknown, phoneNow: number) => {
 export const parseBattleGame = (data: unknown, phoneNow = Date.now()): BattleGame | null => {
   const record = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
   if (!record || typeof record.code !== 'string') return null;
+  const game = asBattleGameKind(record.game);
   const words = Array.isArray(record.words) ? battleWordsFrom(record.words as BattleWord[]) : [];
-  if (words.length < 2 || typeof record.seed !== 'number') return null;
+  const exercises = game === 'grammar' ? parseExercises(record.exercises) : [];
+  if (typeof record.seed !== 'number') return null;
+  if (game === 'grammar' ? exercises.length < 2 : words.length < 2) return null;
   return {
     code: record.code,
+    game,
+    exercises,
     lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
     words,
     seed: record.seed,
@@ -123,6 +237,7 @@ export const parseBattleResults = (data: unknown, phoneNow = Date.now()): Battle
       colorId: textOrNull(player.colorId),
       isMe: player.isMe === true,
       finished: player.finished === true,
+      left: player.left === true && player.finished !== true,
       timeMs: toNumberOrNull(player.timeMs),
       mistakes: toNumberOrNull(player.mistakes),
       scoreMs: toNumberOrNull(player.scoreMs),
@@ -130,6 +245,7 @@ export const parseBattleResults = (data: unknown, phoneNow = Date.now()): Battle
   });
   return {
     code: record.code,
+    game: asBattleGameKind(record.game),
     lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
     pairCount: typeof record.pairCount === 'number' ? record.pairCount : 0,
     closesAt: toTime(record.closesAt),
@@ -157,17 +273,20 @@ export const formatBattleTime = (ms: number) => {
 // Results keep refreshing while someone could still finish.
 export const battleStillRunning = (results: BattleResults, phoneNow = Date.now()) =>
   secondsUntil(results.finishBy, results.clockOffsetMs, phoneNow) > 0 &&
-  results.players.some((player) => !player.finished);
+  results.players.some((player) => !player.finished && !player.left);
 
 const BATTLE_ERRORS: Record<string, string> = {
   battle_sign_in: bilingual('Sign in to play battles.', 'Connecte-toi pour jouer aux battles.'),
   battle_banned: bilingual('This account is blocked. Ask your teacher.', 'Ce compte est bloqué. Demande à ton professeur.'),
   battle_too_many: bilingual('You have started a lot of battles. Try again in an hour.', 'Tu as lancé beaucoup de battles. Réessaie dans une heure.'),
   battle_no_words: bilingual('This lesson has no words to battle on.', 'Cette leçon n’a pas de mots pour une battle.'),
+  battle_no_exercises: bilingual('This lesson has no questions to battle on.', 'Cette leçon n’a pas de questions pour une battle.'),
+  battle_unknown_game: bilingual('Update Ellie to play this battle.', 'Mets Ellie à jour pour jouer cette battle.'),
   battle_not_found: bilingual('No battle with this code. Check the code.', 'Aucune battle avec ce code. Vérifie le code.'),
   battle_already_played: bilingual('You have already played this battle: one try each.', 'Tu as déjà joué cette battle : un essai chacun.'),
   battle_closed: bilingual('This battle is over.', 'Cette battle est terminée.'),
   battle_not_joined: bilingual('Join the battle with its code first.', 'Rejoins d’abord la battle avec son code.'),
+  battle_left: bilingual('You left this battle, so you cannot play it again.', 'Tu as quitté cette battle, tu ne peux plus la rejouer.'),
   battle_full: bilingual('This battle is full.', 'Cette battle est complète.'),
   battle_guest_cannot_start: bilingual('Sign in to start a battle. Without an account, you can join one.', 'Connecte-toi pour lancer une battle. Sans compte, tu peux en rejoindre une.'),
   battle_guest_name: bilingual('Pick a name with the dice, then try again.', 'Tire un nom avec le dé, puis réessaie.'),
@@ -210,7 +329,8 @@ export const battleStanding = (results: BattleResults): BattleStanding => {
   const finished = results.players
     .filter((player) => player.finished)
     .sort((a, b) => (a.scoreMs ?? 0) - (b.scoreMs ?? 0));
-  const stillPlaying = results.players.filter((player) => !player.finished);
+  const stillPlaying = results.players.filter((player) => !player.finished && !player.left);
+  const left = results.players.filter((player) => player.left);
   const myIndex = finished.findIndex((player) => player.isMe);
   return {
     place: myIndex >= 0 ? myIndex + 1 : null,
@@ -218,7 +338,7 @@ export const battleStanding = (results: BattleResults): BattleStanding => {
     playerCount: results.players.length,
     beaten: myIndex >= 0 ? finished.length - myIndex - 1 : 0,
     podium: finished.slice(0, 3),
-    others: [...finished.slice(3), ...stillPlaying],
+    others: [...finished.slice(3), ...stillPlaying, ...left],
   };
 };
 

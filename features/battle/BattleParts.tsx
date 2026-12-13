@@ -1,4 +1,4 @@
-// The pieces the battle screens are built from, in the coral of the Battle tile on Challenges: chunky
+// The pieces the battle screens are built from, in the raspberry of the Battle panel on Challenges: chunky
 // buttons, the code as five tiles (to read out or to type), the guest's drawn name, a player row and the
 // countdowns. Players show their avatar: an account's own, a guest's drawn one.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -9,25 +9,34 @@ import useReducedMotion from '../shared/useReducedMotion';
 import { triggerSelectionHaptic } from '../shared/haptics';
 import { useTheme } from '../settings/ThemeContext';
 import AccountAvatar from '../account/AccountAvatar';
-import { BATTLE_CODE_LENGTH, formatBattleTime, formatCountdown, secondsUntil, type BattlePlayer } from './battleLogic';
+import {
+  BATTLE_CODE_LENGTH,
+  BATTLE_GAMES,
+  formatBattleTime,
+  formatCountdown,
+  secondsUntil,
+  type BattleGameKind,
+  type BattlePlayer,
+} from './battleLogic';
 import { randomGuestIdentity, type GuestIdentity } from './guestIdentity';
 
-export const BATTLE_CORAL = {
-  fill: '#FF8F70',
-  // Buttons: white text on this passes contrast (4.5:1); the paler fill does not.
-  button: '#D9603F',
-  edge: '#B5482A',
-  soft: '#FFEDE6',
-  softDark: '#3A221A',
-  ink: '#B5482A',
-  inkDark: '#FFA48A',
+// Battle raspberry: a pink no other part of the app uses, clearly apart from the red of a wrong answer.
+export const BATTLE_COLORS = {
+  fill: '#E0457B',
+  // Buttons and the Challenges band: white text on these passes contrast (4.5:1); the paler fill does not.
+  button: '#C2306A',
+  edge: '#9C1F52',
+  soft: '#FDE4EE',
+  softDark: '#3D1426',
+  ink: '#A8245C',
+  inkDark: '#F59BBE',
 };
 
 export const useBattleInk = () => {
   const { isDarkMode } = useTheme();
   return {
-    ink: isDarkMode ? BATTLE_CORAL.inkDark : BATTLE_CORAL.ink,
-    soft: isDarkMode ? BATTLE_CORAL.softDark : BATTLE_CORAL.soft,
+    ink: isDarkMode ? BATTLE_COLORS.inkDark : BATTLE_COLORS.ink,
+    soft: isDarkMode ? BATTLE_COLORS.softDark : BATTLE_COLORS.soft,
   };
 };
 
@@ -52,8 +61,8 @@ export function ChunkyButton({
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const primary = variant === 'primary';
-  const fill = primary ? BATTLE_CORAL.button : colors.card;
-  const edge = primary ? BATTLE_CORAL.edge : colors.border;
+  const fill = primary ? BATTLE_COLORS.button : colors.card;
+  const edge = primary ? BATTLE_COLORS.edge : colors.border;
   const textColour = primary ? '#FFFFFF' : colors.text;
   return (
     <Pressable
@@ -87,7 +96,7 @@ export function CodeTiles({ code }: { code: string }) {
   return (
     <View style={styles.tiles} accessible accessibilityLabel={`Code ${code.split('').join(' ')}`}>
       {code.split('').map((char, index) => (
-        <View key={index} style={[styles.tile, { backgroundColor: colors.card, boxShadow: `0px 4px 0px ${BATTLE_CORAL.fill}` }]}>
+        <View key={index} style={[styles.tile, { backgroundColor: colors.card, boxShadow: `0px 4px 0px ${BATTLE_COLORS.fill}` }]}>
           <Text style={[styles.tileChar, { color: ink }]} selectable>{char}</Text>
         </View>
       ))}
@@ -115,8 +124,8 @@ export function CodeInput({ value, onChange, onSubmit }: { value: string; onChan
               styles.tile,
               {
                 backgroundColor: colors.card,
-                borderColor: active ? ink : char ? BATTLE_CORAL.fill : colors.border,
-                boxShadow: `0px 4px 0px ${char ? BATTLE_CORAL.fill : colors.border}`,
+                borderColor: active ? ink : char ? BATTLE_COLORS.fill : colors.border,
+                boxShadow: `0px 4px 0px ${char ? BATTLE_COLORS.fill : colors.border}`,
               },
             ]}
             pointerEvents="none"
@@ -215,7 +224,7 @@ export function PlayerRow({ player, place }: { player: BattlePlayer; place: numb
       accessible
       accessibilityLabel={player.finished
         ? `${place}. ${player.name}${player.isMe ? ' (you)' : ''}, ${formatBattleTime(player.scoreMs ?? 0)}`
-        : `${player.name}${player.isMe ? ' (you)' : ''}, still playing`}
+        : `${player.name}${player.isMe ? ' (you)' : ''}, ${player.left ? 'left the battle' : 'still playing'}`}
     >
       <Text style={[styles.place, { color: colors.secondaryText }]}>{place ? `${place}` : ''}</Text>
       <AccountAvatar avatarId={player.avatarId} colorId={player.colorId} size={38} />
@@ -232,9 +241,14 @@ export function PlayerRow({ player, place }: { player: BattlePlayer; place: numb
             {formatBattleTime(player.timeMs ?? 0)} + {player.mistakes ?? 0} wrong
           </Text>
         </View>
+      ) : player.left ? (
+        <View style={styles.playingPill}>
+          <MaterialIcons name="logout" size={14} color={colors.secondaryText} />
+          <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>left</Text>
+        </View>
       ) : (
         <View style={styles.playingPill}>
-          <View style={[styles.playingDot, { backgroundColor: BATTLE_CORAL.fill }]} />
+          <View style={[styles.playingDot, { backgroundColor: BATTLE_COLORS.fill }]} />
           <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>playing</Text>
         </View>
       )}
@@ -293,7 +307,91 @@ export function InfoPill({ icon, children }: { icon: keyof typeof MaterialIcons.
   );
 }
 
+// Above every battle game: the topic, how far along, the mistakes so far (each one costs 5 seconds) and the
+// player's own countdown.
+export function BattleGameHeader({
+  title,
+  progress,
+  mistakes,
+  finishBy,
+  clockOffsetMs,
+}: {
+  title: string;
+  progress?: string;
+  mistakes: number;
+  finishBy: number;
+  clockOffsetMs: number;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.gameHeader}>
+      <Text style={[styles.gameTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
+      <View style={styles.gamePills}>
+        {progress ? <InfoPill icon="flag">{progress}</InfoPill> : null}
+        <InfoPill icon="close">{mistakes === 0 ? 'No mistake' : `${mistakes} wrong · +${mistakes * 5} s`}</InfoPill>
+        {finishBy ? <CountdownPill serverTime={finishBy} clockOffsetMs={clockOffsetMs} label="Finish within" urgent icon="timer" /> : null}
+      </View>
+    </View>
+  );
+}
+
+// The three games a battle can be: one row each, to start a battle on it.
+const START_CHOICES: Record<BattleGameKind, { title: string; line: string; icon: keyof typeof MaterialIcons.glyphMap }> = {
+  matching: { title: 'Matching', line: 'Match words and translations', icon: 'extension' },
+  writing: { title: 'Writing', line: 'Type the English words', icon: 'keyboard' },
+  grammar: { title: 'Grammar', line: 'Answer grammar questions', icon: 'spellcheck' },
+};
+
+export function StartBattleChoices({ onPick }: { onPick: (game: BattleGameKind) => void }) {
+  const { colors } = useTheme();
+  const { ink, soft } = useBattleInk();
+  const reducedMotion = useReducedMotion();
+  return (
+    <View style={styles.choices}>
+      {BATTLE_GAMES.map((game) => {
+        const choice = START_CHOICES[game];
+        return (
+          <Pressable
+            key={game}
+            onPress={() => onPick(game)}
+            accessibilityRole="button"
+            accessibilityLabel={`Start a ${choice.title} battle`}
+            accessibilityHint={choice.line}
+            style={({ pressed }) => [
+              styles.choice,
+              {
+                backgroundColor: colors.card,
+                borderColor: colors.border,
+                boxShadow: pressed ? `0px 1px 0px ${colors.border}` : `0px 3px 0px ${colors.border}`,
+                transform: [{ translateY: pressed && !reducedMotion ? 2 : 0 }],
+              },
+            ]}
+          >
+            <View style={[styles.choiceIcon, { backgroundColor: soft }]}>
+              <MaterialIcons name={choice.icon} size={22} color={ink} />
+            </View>
+            <View style={styles.choiceCopy}>
+              <Text style={[styles.choiceTitle, { color: colors.text }]}>{choice.title}</Text>
+              <Text style={[styles.choiceLine, { color: colors.secondaryText }]}>{choice.line}</Text>
+            </View>
+            <MaterialIcons name="chevron-right" size={24} color={colors.secondaryText} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  choices: { gap: 10 },
+  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 3 },
+  choiceIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  choiceCopy: { flex: 1, minWidth: 0 },
+  choiceTitle: { fontSize: 17, fontWeight: '900' },
+  choiceLine: { fontSize: 14, fontWeight: '600' },
+  gameHeader: { gap: 6 },
+  gameTitle: { fontSize: 20, fontWeight: '900', marginTop: 6 },
+  gamePills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
   button: {
     flexDirection: 'row',
     alignItems: 'center',

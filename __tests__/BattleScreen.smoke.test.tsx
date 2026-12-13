@@ -7,6 +7,10 @@ const mockCreate = jest.fn();
 const mockJoin = jest.fn();
 const mockFinish = jest.fn((..._args: unknown[]) => Promise.resolve());
 const mockResults = jest.fn();
+const mockLeave = jest.fn((..._args: unknown[]) => Promise.resolve());
+const mockPreventRemove = jest.fn();
+const mockDispatch = jest.fn();
+const mockConfirm = jest.fn();
 
 jest.mock('../features/account/AccountContext', () => ({
   useAccount: () => ({ isConfigured: true, session: mockSession.current }),
@@ -24,6 +28,11 @@ jest.mock('../features/battle/battleApi', () => ({
   joinBattle: (...args: unknown[]) => mockJoin(...args),
   finishBattle: (...args: unknown[]) => mockFinish(...args),
   fetchBattleResults: (...args: unknown[]) => mockResults(...args),
+  leaveBattle: (...args: unknown[]) => mockLeave(...args),
+}));
+
+jest.mock('../features/lessons/admin/adminDialogs', () => ({
+  confirmDestructive: (...args: unknown[]) => mockConfirm(...args),
 }));
 
 // The board itself is tested with the lesson; here a stand-in that finishes the game when pressed.
@@ -57,9 +66,9 @@ jest.mock('../features/play/challengesAccess', () => ({
 }));
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), dispatch: mockDispatch }),
   useRoute: () => ({ params: mockParams.current }),
-  usePreventRemove: jest.fn(),
+  usePreventRemove: (...args: unknown[]) => mockPreventRemove(...args),
   useIsFocused: () => true,
 }));
 
@@ -124,30 +133,97 @@ describe('BattleScreen', () => {
   });
 
   it('starts a battle from a lesson and shows the code to share', async () => {
-    mockParams.current = { start: { lessonTitle: 'Animals', words: game.words } };
+    mockParams.current = { start: { game: 'matching', lessonTitle: 'Animals', words: game.words } };
     mockCreate.mockResolvedValue('K7QPZ');
     mockResults.mockResolvedValue(results());
     const screen = render(<BattleScreen />);
     await flush();
 
-    expect(mockCreate).toHaveBeenCalledWith('Animals', game.words, 5);
+    expect(mockCreate).toHaveBeenCalledWith({ game: 'matching', lessonTitle: 'Animals', words: game.words }, 5);
     expect(screen.getByLabelText('Code K 7 Q P Z')).toBeTruthy();
     expect(screen.getByText('Nobody has joined yet.')).toBeTruthy();
   });
 
-  it('sends the student to the Vocabulary list to pick a topic, then starts the battle on it', async () => {
+  it('sends the student to the right list to pick a topic for each game, then starts the battle on it', async () => {
     const screen = render(<BattleScreen />);
-    fireEvent.press(screen.getByText('Choose a topic'));
-    expect(mockNavigate).toHaveBeenCalledWith('BattleTopicPicker', { pickForBattle: true });
+    fireEvent.press(screen.getByLabelText('Start a Matching battle'));
+    expect(mockNavigate).toHaveBeenCalledWith('BattleTopicPicker', { pickForBattle: true, game: 'matching' });
+    fireEvent.press(screen.getByLabelText('Start a Writing battle'));
+    expect(mockNavigate).toHaveBeenCalledWith('BattleTopicPicker', { pickForBattle: true, game: 'writing' });
+    fireEvent.press(screen.getByLabelText('Start a Grammar battle'));
+    expect(mockNavigate).toHaveBeenCalledWith('BattleGrammarPicker');
 
     mockCreate.mockResolvedValue('K7QPZ');
     mockResults.mockResolvedValue(results());
-    mockParams.current = { start: { lessonTitle: 'Weather', words: game.words } };
+    const topic = { game: 'writing', lessonTitle: 'Weather', words: game.words };
+    mockParams.current = { start: topic };
     screen.rerender(<BattleScreen />);
     await flush();
 
-    expect(mockCreate).toHaveBeenCalledWith('Weather', game.words, 5);
+    expect(mockCreate).toHaveBeenCalledWith(topic, 5);
     expect(screen.getByLabelText('Code K 7 Q P Z')).toBeTruthy();
+  });
+
+  it('ends the try when a player confirms leaving mid-game: the server is told, then the screen closes', async () => {
+    mockJoin.mockResolvedValue(game);
+    mockParams.current = { code: 'K7QPZ', join: true };
+    render(<BattleScreen />);
+    await flush();
+
+    const [preventing, onLeave] = mockPreventRemove.mock.calls[mockPreventRemove.mock.calls.length - 1];
+    expect(preventing).toBe(true);
+    const action = { type: 'GO_BACK' };
+    onLeave({ data: { action } });
+    const [title, message, confirm] = mockConfirm.mock.calls[0];
+    expect(title).toBe('Leave the battle?');
+    expect(message).toContain('not get a score');
+    expect(mockLeave).not.toHaveBeenCalled();
+
+    confirm();
+    expect(mockLeave).toHaveBeenCalledWith('K7QPZ', expect.objectContaining({ guest: false }));
+    expect(mockDispatch).toHaveBeenCalledWith(action);
+  });
+
+  it('joins straight away with the code typed on Challenges', async () => {
+    mockJoin.mockResolvedValue(game);
+    mockParams.current = { code: 'K7QPZ', join: true };
+    const screen = render(<BattleScreen />);
+    await flush();
+
+    expect(mockJoin).toHaveBeenCalledWith('K7QPZ', expect.objectContaining({ guest: false }));
+    expect(screen.getByTestId('matching-board')).toBeTruthy();
+  });
+
+  it('plays a Writing battle: the French word, typed answers, and a mistake for each wrong one', async () => {
+    const onFinish = jest.fn();
+    mockJoin.mockResolvedValue({ ...game, game: 'writing' });
+    mockResults.mockResolvedValue(results());
+    mockFinish.mockImplementation(async (...args: unknown[]) => onFinish(...args));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+
+    jest.useFakeTimers();
+    try {
+      for (let round = 0; round < game.words.length; round += 1) {
+        const prompt = game.words.find((word) => screen.queryByText(word.french));
+        expect(prompt).toBeTruthy();
+        const input = screen.getByLabelText(`English for ${prompt!.french}`);
+        if (round === 0) {
+          fireEvent.changeText(input, 'zebra');
+          fireEvent.press(screen.getByText('Check'));
+          expect(screen.getByText('1 · +5s')).toBeTruthy();
+        }
+        fireEvent.changeText(input, `The ${prompt!.english.toUpperCase()}`);
+        fireEvent.press(screen.getByText('Check'));
+        await act(async () => { jest.advanceTimersByTime(500); });
+      }
+    } finally {
+      jest.useRealTimers();
+    }
+    await flush();
+    expect(onFinish).toHaveBeenCalledWith('K7QPZ', expect.any(Number), 1, expect.objectContaining({ guest: false }));
   });
 
   it('sends the result again when the connection drops, and offers a button when it never gets through', async () => {

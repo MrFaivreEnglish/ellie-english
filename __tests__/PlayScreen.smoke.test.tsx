@@ -44,16 +44,26 @@ describe('PlayScreen', () => {
     mockRushWords.current = [];
   });
 
-  it('opens a battle and Vocab Rush, and leaves My dictionary to Vocabulary', async () => {
+  it('joins a battle with a code, starts one on each game, opens Vocab Rush, and leaves My dictionary to Vocabulary', async () => {
     mockRushWords.current = new Array(12).fill({ english: 'cat', french: 'chat' });
     const { getByLabelText, getByText, queryByText } = await renderPlay();
 
     expect(getByText('up to 12 XP')).toBeTruthy();
     expect(queryByText('My dictionary')).toBeNull();
 
-    fireEvent.press(getByLabelText('Battle'));
+    fireEvent.press(getByText('Join'));
+    expect(mockNavigate).not.toHaveBeenCalled();
+    fireEvent.changeText(getByLabelText('Battle code'), 'k7qpz');
+    fireEvent.press(getByText('Join'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('Battle', { code: 'K7QPZ', join: true });
+
+    fireEvent.press(getByLabelText('Start a Writing battle'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('BattleTopicPicker', { pickForBattle: true, game: 'writing' });
+    fireEvent.press(getByLabelText('Start a Grammar battle'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('BattleGrammarPicker');
+
     fireEvent.press(getByLabelText('Vocab Rush, up to 12 XP'));
-    expect(mockNavigate.mock.calls.map((call) => call[0])).toEqual(['Battle', 'VocabRush']);
+    expect(mockNavigate).toHaveBeenLastCalledWith('VocabRush');
   });
 
   it('keeps Vocab Rush locked until some words are learnt', async () => {
@@ -66,10 +76,11 @@ describe('PlayScreen', () => {
 
   it('asks a signed-out student to sign in before a battle', async () => {
     mockSession.current = null;
-    const { getByLabelText, getByText } = await renderPlay();
+    const { getByText, queryByLabelText } = await renderPlay();
 
-    expect(getByText('Sign in to race your classmates')).toBeTruthy();
-    fireEvent.press(getByLabelText('Battle'));
+    expect(getByText('Sign in to race your classmates.')).toBeTruthy();
+    expect(queryByLabelText('Battle code')).toBeNull();
+    fireEvent.press(getByText('Sign in'));
     expect(mockNavigate).toHaveBeenCalledWith('Account');
   });
 });

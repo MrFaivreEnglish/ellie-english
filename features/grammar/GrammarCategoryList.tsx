@@ -366,8 +366,9 @@ const subColors = [
   '#92c490ff',
 ];
 
-const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) => void }> =
-({ onSelectLesson }) => {
+// pickForBattle: the same list, opened from Battle to pick the lesson a Grammar battle is played on.
+const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) => void; pickForBattle?: boolean }> =
+({ onSelectLesson, pickForBattle = false }) => {
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
@@ -644,7 +645,7 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
       ]}
       ListHeaderComponent={(
         <>
-          <BackButton label={commonCopy.backToHome} onPress={() => navigation.goBack()} />
+          <BackButton label={pickForBattle ? undefined : commonCopy.backToHome} onPress={() => navigation.goBack()} />
 
           <View style={styles.headerRow}>
             <Text
@@ -657,8 +658,9 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
               adjustsFontSizeToFit
               minimumFontScale={0.7}
             >
-              {copy.header}
+              {pickForBattle ? 'Choose a topic' : copy.header}
             </Text>
+            {!pickForBattle && (
             <TouchableOpacity
               activeOpacity={0.84}
               onPress={toggleSelectionMode}
@@ -698,7 +700,13 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
                 {selectionMode ? copy.cancelSelection : copy.selectLessons}
               </Text>
             </TouchableOpacity>
+            )}
           </View>
+          {pickForBattle && (
+            <Text style={[styles.battlePickHint, { color: colors.secondaryText }]}>
+              Everyone who joins your battle answers the same questions from this lesson, 10 at most.
+            </Text>
+          )}
 
           <Animated.View
             style={[
@@ -1060,6 +1068,7 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
 export default GrammarCategoryList;
 
 const styles = StyleSheet.create({
+  battlePickHint: { fontSize: 15, fontWeight: '600', lineHeight: 21, paddingHorizontal: 24, marginTop: -4, marginBottom: 8 },
   groupHighlightBadge: { alignSelf: 'flex-start', marginTop: 4 },
   screen: {
     flex: 1,

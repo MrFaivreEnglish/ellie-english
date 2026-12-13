@@ -1,5 +1,5 @@
 // The four battle functions in Supabase (supabase/migrations/20261210100000_battles.sql, then
-// 20261213100000_battle_guests_and_fairness.sql). One request each: create, join, finish, and the results,
+// 20261213100000_battle_guests_and_fairness.sql and 20261214100000_battle_games.sql). One request each: create, join, finish, and the results,
 // which the battle screen refreshes while the battle runs.
 //
 // A player without an account plays as a guest: no Supabase account, only a random code this phone makes once
@@ -14,7 +14,7 @@ import {
   parseBattleResults,
   type BattleGame,
   type BattleResults,
-  type BattleWord,
+  type BattleTopic,
 } from './battleLogic';
 import type { GuestIdentity } from './guestIdentity';
 
@@ -71,12 +71,18 @@ const call = async (name: string, args: Record<string, unknown>, as: BattleAs = 
   return data as unknown;
 };
 
-export const createBattle = async (lessonTitle: string, words: BattleWord[], pairsPerSet: number): Promise<string> => {
-  const data = (await call('create_battle', {
-    p_lesson_title: lessonTitle,
-    p_words: words,
+export const createBattle = async (topic: BattleTopic, pairsPerSet: number): Promise<string> => {
+  // A Matching battle sends what the first server version took, so it also starts before the games migration.
+  const args: Record<string, unknown> = {
+    p_lesson_title: topic.lessonTitle,
+    p_words: topic.words,
     p_pairs_per_set: pairsPerSet,
-  })) as { code?: unknown } | null;
+  };
+  if (topic.game !== 'matching') {
+    args.p_game = topic.game;
+    args.p_exercises = topic.game === 'grammar' ? topic.exercises ?? [] : null;
+  }
+  const data = (await call('create_battle', args)) as { code?: unknown } | null;
   if (typeof data?.code !== 'string') throw new Error(battleErrorMessage(null));
   return data.code;
 };
@@ -95,6 +101,11 @@ export const joinBattle = async (code: string, as: BattleAs & { guestAs?: GuestI
 
 export const finishBattle = async (code: string, timeMs: number, mistakes: number, as: BattleAs = {}): Promise<void> => {
   await call('finish_battle', { p_code: code, p_time_ms: Math.round(timeMs), p_mistakes: mistakes }, as);
+};
+
+// Leaving mid-game: the try ends here, with no score.
+export const leaveBattle = async (code: string, as: BattleAs = {}): Promise<void> => {
+  await call('leave_battle', { p_code: code }, as);
 };
 
 export const fetchBattleResults = async (code: string, as: BattleAs = {}): Promise<BattleResults> => {
