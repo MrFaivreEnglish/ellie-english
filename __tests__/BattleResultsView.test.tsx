@@ -11,6 +11,9 @@ jest.mock('../features/shared/soundEffects', () => ({
 }));
 
 const player = (name: string, scoreMs: number | null, isMe = false): BattlePlayer => ({
+  isGuest: false,
+  avatarId: null,
+  colorId: null,
   name,
   isMe,
   finished: scoreMs != null,

@@ -1,0 +1,83 @@
+const mockStore = new Map<string, string>();
+const mockRpc = jest.fn();
+
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  getItem: jest.fn(async (key: string) => mockStore.get(key) ?? null),
+  setItem: jest.fn(async (key: string, value: string) => {
+    mockStore.set(key, value);
+  }),
+}));
+
+jest.mock('../features/account/accountStorage', () => ({
+  getSupabaseClient: () => ({ rpc: mockRpc }),
+}));
+
+const loadApi = () => {
+  let api: typeof import('../features/battle/battleApi');
+  jest.isolateModules(() => {
+    api = require('../features/battle/battleApi');
+  });
+  return api!;
+};
+
+beforeEach(() => {
+  mockStore.clear();
+  mockRpc.mockReset();
+});
+
+test('a guest code is 32 characters the server accepts', () => {
+  const { makeGuestToken } = loadApi();
+  const token = makeGuestToken();
+  expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+  expect(makeGuestToken()).not.toBe(token);
+});
+
+test('the same random numbers give the same code', () => {
+  const { makeGuestToken } = loadApi();
+  const steps = () => {
+    let n = 0;
+    return () => ((n += 0.37) % 1);
+  };
+  expect(makeGuestToken(steps())).toBe(makeGuestToken(steps()));
+});
+
+test('the phone keeps its code between launches', async () => {
+  const first = await loadApi().getGuestToken();
+  const second = await loadApi().getGuestToken();
+  expect(second).toBe(first);
+});
+
+test('a damaged stored code is replaced', async () => {
+  mockStore.set('@ellie_battle_guest_token_v1', 'short');
+  const token = await loadApi().getGuestToken();
+  expect(token).toMatch(/^[A-Za-z0-9_-]{32}$/);
+  expect(mockStore.get('@ellie_battle_guest_token_v1')).toBe(token);
+});
+
+test('guests send their code, name and avatar; accounts send neither', async () => {
+  const api = loadApi();
+  mockRpc.mockResolvedValue({ data: null, error: null });
+  await api.finishBattle('K7QPZ', 1234.4, 2, { guest: true });
+  const token = await api.getGuestToken();
+  expect(mockRpc).toHaveBeenLastCalledWith('finish_battle', { p_code: 'K7QPZ', p_time_ms: 1234, p_mistakes: 2, p_guest_token: token });
+
+  await api.finishBattle('K7QPZ', 1000, 0);
+  expect(mockRpc).toHaveBeenLastCalledWith('finish_battle', { p_code: 'K7QPZ', p_time_ms: 1000, p_mistakes: 0 });
+
+  await expect(
+    api.joinBattle('K7QPZ', { guest: true, guestAs: { name: 'Brave Otter', avatarId: 'a', colorId: 'c' } })
+  ).rejects.toThrow();
+  expect(mockRpc).toHaveBeenLastCalledWith('join_battle', {
+    p_code: 'K7QPZ',
+    p_guest_name: 'Brave Otter',
+    p_guest_avatar: 'a',
+    p_guest_color: 'c',
+    p_guest_token: token,
+  });
+});
+
+test('server errors keep their reason', async () => {
+  const api = loadApi();
+  mockRpc.mockResolvedValue({ data: null, error: { message: 'battle_name_taken' } });
+  await expect(api.fetchBattleResults('K7QPZ', { guest: true })).rejects.toMatchObject({ reason: 'battle_name_taken' });
+});

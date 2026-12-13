@@ -6,9 +6,10 @@ import {
   cloudItemId,
   getPendingCloudUploads,
   markCloudUploadPending,
-  markFullCloudUploadToday,
+  isFullUploadRecent,
+  markFullCloudUploadDone,
   pickPendingItems,
-  wasFullCloudUploadToday,
+  wasFullCloudUploadThisWeek,
 } from '../features/account/pendingCloudUploads';
 
 const store: Record<string, string> = {};
@@ -55,9 +56,19 @@ describe('what still has to reach the account online', () => {
     expect(pickPendingItems(items, pending)).toEqual([{ type: 'grammar_correct', itemKey: 'a' }]);
   });
 
-  it('does one full copy a day', async () => {
-    expect(await wasFullCloudUploadToday()).toBe(false);
-    await markFullCloudUploadToday();
-    expect(await wasFullCloudUploadToday()).toBe(true);
+  it('does one full copy a week', async () => {
+    expect(await wasFullCloudUploadThisWeek()).toBe(false);
+    await markFullCloudUploadDone();
+    expect(await wasFullCloudUploadThisWeek()).toBe(true);
+  });
+
+  it('counts a full copy as recent for 7 days', () => {
+    expect(isFullUploadRecent('2026-12-13', '2026-12-13')).toBe(true);
+    expect(isFullUploadRecent('2026-12-07', '2026-12-13')).toBe(true);
+    expect(isFullUploadRecent('2026-12-06', '2026-12-13')).toBe(false);
+    expect(isFullUploadRecent('2026-11-28', '2026-12-03')).toBe(true);
+    expect(isFullUploadRecent('2026-12-20', '2026-12-13')).toBe(false);
+    expect(isFullUploadRecent(null, '2026-12-13')).toBe(false);
+    expect(isFullUploadRecent('nonsense', '2026-12-13')).toBe(false);
   });
 });

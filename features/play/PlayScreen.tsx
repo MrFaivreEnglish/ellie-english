@@ -14,6 +14,7 @@ import { getDesktopContentMaxWidth, getTopSafeAreaInset, isDesktopWebWidth } fro
 import useReducedMotion from '../shared/useReducedMotion';
 import { getKnownVocabularyWords, MAX_VOCAB_RUSH_WORDS } from '../vocabulary/knownWords';
 import { MAX_XP_PER_PAIR } from '../vocabulary/vocabRush/VocabRushGame';
+import { GUEST_BATTLES_OPEN } from './challengesAccess';
 
 type MaterialIconName = React.ComponentProps<typeof MaterialIcons>['name'];
 
@@ -71,9 +72,11 @@ export default function PlayScreen() {
       key: 'battle',
       icon: 'groups',
       title: 'Battle',
-      description: session ? 'Race your classmates on the same words' : 'Sign in to race your classmates',
-      action: session ? 'Play now' : 'Sign in',
-      onPress: () => (session ? navigation.navigate('Battle') : navigation.navigate('Account')),
+      description: session
+        ? 'Race your classmates on the same words'
+        : GUEST_BATTLES_OPEN ? 'Join your class with a code' : 'Sign in to race your classmates',
+      action: session ? 'Play now' : GUEST_BATTLES_OPEN ? 'Join' : 'Sign in',
+      onPress: () => (session || GUEST_BATTLES_OPEN ? navigation.navigate('Battle') : navigation.navigate('Account')),
     },
     {
       key: 'rush',

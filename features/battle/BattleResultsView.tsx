@@ -8,6 +8,8 @@ import useReducedMotion from '../shared/useReducedMotion';
 import { triggerSuccessHaptic } from '../shared/haptics';
 import { BEST_SUCCESS_SOUND, BIG_SUCCESS_SOUND, restartSoundEffect, SOUND_EFFECT_OPTIONS } from '../shared/soundEffects';
 import { useTheme } from '../settings/ThemeContext';
+import AccountAvatar from '../account/AccountAvatar';
+import { PlayerRow } from './BattleParts';
 import {
   battleHeadline,
   battleOrdinal,
@@ -67,7 +69,6 @@ function Confetti({ value }: { value: Animated.Value }) {
   );
 }
 
-const initialOf = (name: string) => (Array.from(name.trim())[0] ?? '?').toUpperCase();
 
 type Props = {
   results: BattleResults | null;
@@ -133,8 +134,8 @@ export default function BattleResultsView({ results, code, error, countdown }: P
         accessible
         accessibilityLabel={`${battleOrdinal(columnPlace)}: ${player.name}${player.isMe ? ' (you)' : ''}, ${formatBattleTime(player.scoreMs ?? 0)}`}
       >
-        <View style={[styles.podiumAvatar, { backgroundColor: colours.fill, borderColor: player.isMe ? colors.text : '#FFFFFF' }]}>
-          <Text style={styles.podiumInitial}>{initialOf(player.name)}</Text>
+        <View style={[styles.podiumAvatar, { borderColor: player.isMe ? colors.text : colours.fill }]}>
+          <AccountAvatar avatarId={player.avatarId} colorId={player.colorId} size={columnPlace === 1 ? 50 : 44} />
         </View>
         <Text style={[styles.podiumName, { color: colors.text }]} numberOfLines={1}>
           {player.isMe ? 'You' : player.name}
@@ -216,25 +217,9 @@ export default function BattleResultsView({ results, code, error, countdown }: P
       {standing.others.length > 0 ? (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           {standing.others.map((player, index) => {
+            // Finished players come first, after the three on the podium.
             const rowPlace = player.finished ? 4 + index : null;
-            return (
-              <View
-                key={`${player.name}-${index}`}
-                style={[styles.row, { borderColor: colors.border }, player.isMe && { backgroundColor: colors.primarySoft }]}
-                accessible
-                accessibilityLabel={rowPlace
-                  ? `${rowPlace}. ${player.name}, ${formatBattleTime(player.scoreMs ?? 0)}`
-                  : `${player.name}, still playing`}
-              >
-                <Text style={[styles.rowPlace, { color: colors.text }]}>{rowPlace ? `${rowPlace}.` : '...'}</Text>
-                <Text style={[styles.rowName, { color: colors.text }]} numberOfLines={1}>
-                  {player.name}{player.isMe ? ' (you)' : ''}
-                </Text>
-                <Text style={[styles.rowScore, { color: player.finished ? colors.text : colors.secondaryText }]}>
-                  {player.finished ? formatBattleTime(player.scoreMs ?? 0) : 'playing'}
-                </Text>
-              </View>
-            );
+            return <PlayerRow key={`${player.name}-${index}`} player={player} place={rowPlace} />;
           })}
         </View>
       ) : null}
@@ -268,16 +253,8 @@ const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: 18, padding: 16, marginBottom: 14, overflow: 'hidden' },
   podium: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10 },
   podiumColumn: { flex: 1, alignItems: 'center', gap: 2 },
-  podiumAvatar: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    borderWidth: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 2,
-  },
-  podiumInitial: { color: '#FFFFFF', fontSize: 20, fontWeight: '900' },
+  // A ring around the avatar in the medal's colour (the player's text colour for "you").
+  podiumAvatar: { borderWidth: 3, borderRadius: 22, padding: 2, marginBottom: 2 },
   podiumName: { fontSize: 15, fontWeight: '800', maxWidth: '100%' },
   podiumTime: { fontSize: 13, fontWeight: '700', marginBottom: 6 },
   podiumBlock: {
@@ -288,8 +265,4 @@ const styles = StyleSheet.create({
     paddingTop: 8,
   },
   podiumPlace: { color: '#FFFFFF', fontSize: 30, fontWeight: '900' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 8, borderTopWidth: 1, borderRadius: 10 },
-  rowPlace: { width: 30, fontSize: 16, fontWeight: '800' },
-  rowName: { flex: 1, fontSize: 16, fontWeight: '700' },
-  rowScore: { fontSize: 16, fontWeight: '800' },
 });

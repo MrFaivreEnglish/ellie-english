@@ -1,6 +1,9 @@
 import { battleHeadline, battleOrdinal, battleStanding, type BattlePlayer, type BattleResults } from '../features/battle/battleLogic';
 
 const player = (name: string, scoreMs: number | null, isMe = false): BattlePlayer => ({
+  isGuest: false,
+  avatarId: null,
+  colorId: null,
   name,
   isMe,
   finished: scoreMs != null,

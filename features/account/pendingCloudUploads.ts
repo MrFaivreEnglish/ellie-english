@@ -67,17 +67,34 @@ const todayKey = () => {
   return `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, '0')}-${`${now.getDate()}`.padStart(2, '0')}`;
 };
 
-// One full copy a day stays as a safety net, in case an item was changed without going
-// through the per-item upload.
-export const wasFullCloudUploadToday = async () => {
+// One full copy a week stays as a safety net, in case an item was changed without going through the
+// grouped upload (failed uploads are already retried from the pending list). Weekly rather than daily, to
+// keep Supabase usage low: it is the largest upload a phone makes.
+export const FULL_UPLOAD_EVERY_DAYS = 7;
+
+const dayNumber = (key: string) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return null;
+  return Math.round(new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).getTime() / 86_400_000);
+};
+
+export const isFullUploadRecent = (lastKey: string | null, today = todayKey()) => {
+  const last = lastKey ? dayNumber(lastKey) : null;
+  const now = dayNumber(today);
+  if (last == null || now == null) return false;
+  const age = now - last;
+  return age >= 0 && age < FULL_UPLOAD_EVERY_DAYS;
+};
+
+export const wasFullCloudUploadThisWeek = async () => {
   try {
-    return (await AsyncStorage.getItem(FULL_UPLOAD_KEY)) === todayKey();
+    return isFullUploadRecent(await AsyncStorage.getItem(FULL_UPLOAD_KEY));
   } catch {
     return false;
   }
 };
 
-export const markFullCloudUploadToday = async () => {
+export const markFullCloudUploadDone = async () => {
   try {
     await AsyncStorage.setItem(FULL_UPLOAD_KEY, todayKey());
   } catch {}

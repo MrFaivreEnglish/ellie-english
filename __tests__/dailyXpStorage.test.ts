@@ -6,6 +6,8 @@ jest.mock('../features/account/accountStorage', () => ({
   syncXPToCloudIfSignedIn: jest.fn(() => Promise.resolve()),
   queueCloudUploadJobIfSignedIn: jest.fn((_key: string, job: () => Promise<unknown>) => job()),
   upsertDailyXpIfSignedIn: (days: Array<{ day: string; xp: number }>) => mockUpsertDailyXp(days),
+  getSignedInAccountIdIfSignedIn: jest.fn(() => Promise.resolve('me-id')),
+  forgetLeaderboardCache: jest.fn(),
 }));
 
 import {
@@ -125,6 +127,25 @@ describe('copying to the cloud', () => {
     expect(mockUpsertDailyXp).not.toHaveBeenCalled();
   });
 
+  it('does not send the same days twice, but sends them again once they change', async () => {
+    await recordDailyXp(10, 'grammar');
+    await syncDailyXpToCloud();
+    await syncDailyXpToCloud();
+    expect(mockUpsertDailyXp).toHaveBeenCalledTimes(1);
+
+    await recordDailyXp(5, 'grammar');
+    await syncDailyXpToCloud();
+    expect(mockUpsertDailyXp).toHaveBeenCalledTimes(2);
+  });
+
+  it('tries again next time when an upload failed', async () => {
+    await recordDailyXp(10, 'grammar');
+    mockUpsertDailyXp.mockRejectedValueOnce(new Error('offline'));
+    await syncDailyXpToCloud();
+    await syncDailyXpToCloud();
+    expect(mockUpsertDailyXp).toHaveBeenCalledTimes(2);
+  });
+
   it('never throws when the upload fails', async () => {
     await recordDailyXp(10, 'grammar');
     mockUpsertDailyXp.mockRejectedValueOnce(new Error('offline'));
@@ -141,7 +162,7 @@ describe('earning XP feeds the log', () => {
     await addXP(20, 'bonus');
     const today = Object.values(await getDailyXpLog())[0];
     expect(today).toMatchObject({ total: 20, bonus: 20 });
-    await Promise.resolve();
+    for (let i = 0; i < 10; i += 1) await Promise.resolve();
     expect(mockUpsertDailyXp).toHaveBeenCalled();
   });
 

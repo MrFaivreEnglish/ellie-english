@@ -108,7 +108,7 @@ export const uploadTeacherImage = async (file: File, maxSide: number): Promise<s
   // Browsers without WebP encoding hand back PNG; originals kept as-is may also be JPEG.
   const mime = UPLOAD_MIMES.includes(blob.type) ? blob.type : 'image/png';
   const path = buildTeacherImagePath(userId, mime);
-  const { error } = await client.storage.from(TEACHER_IMAGE_BUCKET).upload(path, blob, { contentType: mime, upsert: false });
+  const { error } = await client.storage.from(TEACHER_IMAGE_BUCKET).upload(path, blob, { contentType: mime, upsert: false, cacheControl: '31536000' });
   if (error) throw new Error(friendlyUploadError(error.message));
   return publicTeacherImageUrl(path);
 };

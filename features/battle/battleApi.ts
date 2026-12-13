@@ -1,7 +1,14 @@
-// The four battle functions in Supabase (supabase/migrations/20261210100000_battles.sql). One request each:
-// create, join, finish, and the results, which the battle screen refreshes every 10 seconds while it runs.
+// The four battle functions in Supabase (supabase/migrations/20261210100000_battles.sql, then
+// 20261213100000_battle_guests_and_fairness.sql). One request each: create, join, finish, and the results,
+// which the battle screen refreshes while the battle runs.
+//
+// A player without an account plays as a guest: no Supabase account, only a random code this phone makes once
+// and keeps (getGuestToken). The server knows the guest by that code within one battle, and forgets it with
+// the battle. Requests go out with the app's public key, like any signed-out request.
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getSupabaseClient } from '../account/accountStorage';
 import {
+  battleErrorCode,
   battleErrorMessage,
   parseBattleGame,
   parseBattleResults,
@@ -9,10 +16,58 @@ import {
   type BattleResults,
   type BattleWord,
 } from './battleLogic';
+import type { GuestIdentity } from './guestIdentity';
 
-const call = async (name: string, args: Record<string, unknown>) => {
-  const { data, error } = await getSupabaseClient().rpc(name, args);
-  if (error) throw new Error(battleErrorMessage(error));
+const GUEST_TOKEN_KEY = '@ellie_battle_guest_token_v1';
+
+// The message is ready to show; reason is the server's code (battle_closed, ...), null when it was not reached.
+export class BattleRequestError extends Error {
+  reason: string | null;
+  constructor(message: string, reason: string | null) {
+    super(message);
+    this.reason = reason;
+  }
+}
+
+export type BattleAs = { guest?: boolean };
+
+const TOKEN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+
+// 32 characters of 6 bits: 192 random bits. The phone's secure random numbers when it has them; otherwise
+// Math.random, which is enough for a code nobody else ever sees and that only matters within one battle.
+export const makeGuestToken = (random: () => number = Math.random) => {
+  const bytes = new Uint8Array(32);
+  const cryptoApi = (globalThis as { crypto?: { getRandomValues?: (array: Uint8Array) => Uint8Array } }).crypto;
+  if (random === Math.random && typeof cryptoApi?.getRandomValues === 'function') {
+    cryptoApi.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i += 1) bytes[i] = Math.floor(random() * 256);
+  }
+  return Array.from(bytes, (byte) => TOKEN_ALPHABET[byte % 64]).join('');
+};
+
+let guestToken: string | null = null;
+
+export const getGuestToken = async () => {
+  if (guestToken) return guestToken;
+  try {
+    const stored = await AsyncStorage.getItem(GUEST_TOKEN_KEY);
+    if (stored && /^[A-Za-z0-9_-]{32,128}$/.test(stored)) {
+      guestToken = stored;
+      return stored;
+    }
+  } catch {}
+  guestToken = makeGuestToken();
+  try {
+    await AsyncStorage.setItem(GUEST_TOKEN_KEY, guestToken);
+  } catch {}
+  return guestToken;
+};
+
+const call = async (name: string, args: Record<string, unknown>, as: BattleAs = {}) => {
+  const fullArgs = as.guest ? { ...args, p_guest_token: await getGuestToken() } : args;
+  const { data, error } = await getSupabaseClient().rpc(name, fullArgs);
+  if (error) throw new BattleRequestError(battleErrorMessage(error), battleErrorCode(error));
   return data as unknown;
 };
 
@@ -26,18 +81,24 @@ export const createBattle = async (lessonTitle: string, words: BattleWord[], pai
   return data.code;
 };
 
-export const joinBattle = async (code: string): Promise<BattleGame> => {
-  const game = parseBattleGame(await call('join_battle', { p_code: code }));
+export const joinBattle = async (code: string, as: BattleAs & { guestAs?: GuestIdentity } = {}): Promise<BattleGame> => {
+  const args: Record<string, unknown> = { p_code: code };
+  if (as.guest) {
+    args.p_guest_name = as.guestAs?.name ?? null;
+    args.p_guest_avatar = as.guestAs?.avatarId ?? null;
+    args.p_guest_color = as.guestAs?.colorId ?? null;
+  }
+  const game = parseBattleGame(await call('join_battle', args, as));
   if (!game) throw new Error(battleErrorMessage(null));
   return game;
 };
 
-export const finishBattle = async (code: string, timeMs: number, mistakes: number): Promise<void> => {
-  await call('finish_battle', { p_code: code, p_time_ms: Math.round(timeMs), p_mistakes: mistakes });
+export const finishBattle = async (code: string, timeMs: number, mistakes: number, as: BattleAs = {}): Promise<void> => {
+  await call('finish_battle', { p_code: code, p_time_ms: Math.round(timeMs), p_mistakes: mistakes }, as);
 };
 
-export const fetchBattleResults = async (code: string): Promise<BattleResults> => {
-  const results = parseBattleResults(await call('battle_results', { p_code: code }));
+export const fetchBattleResults = async (code: string, as: BattleAs = {}): Promise<BattleResults> => {
+  const results = parseBattleResults(await call('battle_results', { p_code: code }, as));
   if (!results) throw new Error(battleErrorMessage(null));
   return results;
 };

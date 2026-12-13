@@ -431,17 +431,20 @@ const mapProgressRow = (row: StudentProgressRow): CloudProgressItem | null => {
   };
 };
 
-export const fetchCloudProgressItems = async (): Promise<CloudProgressItem[]> => {
+// Every progress item of the account, or with since only those uploaded after it (see progressPullStorage).
+export const fetchCloudProgressItems = async (options: { since?: string | null } = {}): Promise<CloudProgressItem[]> => {
   const authSession = await getActiveAuthSession();
 
   if (!authSession) {
     throw new Error(NOT_SIGNED_IN_MESSAGE);
   }
 
-  const { data, error } = await getSupabaseClient()
+  let query = getSupabaseClient()
     .from(PROGRESS_TABLE)
     .select('user_id, type, item_key, value, updated_at')
     .eq('user_id', authSession.user.id);
+  if (options.since) query = query.gt('updated_at', options.since);
+  const { data, error } = await query;
 
   if (error) {
     throw new Error(getReadableAuthError(error));
@@ -805,12 +808,22 @@ const isMissingLeaderboardSetup = (error: unknown) => {
 };
 
 // Returns the raw answer; features/leaderboard/leaderboardLogic.ts (parseLeaderboard) reads it.
-export const fetchLeaderboard = async (scope: 'week' | 'year' | 'all'): Promise<unknown> => {
+// A board asked for again within 90 seconds (switching tabs, coming back to the screen) is not fetched again,
+// unless this phone has sent XP since, which would move the student on it.
+const LEADERBOARD_CACHE_MS = 90_000;
+const leaderboardCache = new Map<string, { at: number; data: unknown }>();
+export const forgetLeaderboardCache = () => leaderboardCache.clear();
+
+export const fetchLeaderboard = async (scope: 'week' | 'year' | 'all', now = Date.now()): Promise<unknown> => {
   const authSession = await getActiveAuthSession();
 
   if (!authSession) {
     throw new Error(NOT_SIGNED_IN_MESSAGE);
   }
+
+  const cacheKey = `${authSession.user.id}:${scope}`;
+  const cachedBoard = leaderboardCache.get(cacheKey);
+  if (cachedBoard && now - cachedBoard.at < LEADERBOARD_CACHE_MS) return cachedBoard.data;
 
   const { data, error } = await getSupabaseClient().rpc(LEADERBOARD_RPC, { p_scope: scope });
 
@@ -824,6 +837,7 @@ export const fetchLeaderboard = async (scope: 'week' | 'year' | 'all'): Promise<
     throw new Error(getReadableAuthError(error));
   }
 
+  leaderboardCache.set(cacheKey, { at: now, data });
   return data;
 };
 
@@ -960,6 +974,7 @@ export const flushQueuedCloudUploads = async (): Promise<void> => {
   const batch = uploadBatch;
   uploadBatch = null;
   if (!batch) return;
+  forgetLeaderboardCache();
 
   uploadInFlight = (async () => {
     try {
@@ -1093,6 +1108,15 @@ export const acknowledgeXpReset = async (resetAt: string) => {
   }
 };
 
+const XP_STATE_RPC = 'get_my_xp_state';
+let xpStateRpcMissing = false;
+
+// PostgREST's answer when a function does not exist (yet) on the server.
+export const isMissingFunctionError = (error: unknown) => {
+  const value = error as { code?: unknown; message?: unknown } | null;
+  return value?.code === 'PGRST202' || /could not find the function/i.test(String(value?.message ?? ''));
+};
+
 // The account's XP total and today's XP record (taper, replay discount), read just before XP
 // is given so every device builds on the same figures. Null when nobody is signed in, the local
 // progress belongs to someone else, or the network does not answer in time (stay on local).
@@ -1109,6 +1133,31 @@ export const fetchAccountXpStateIfSignedIn = async (
 
     const supabase = getSupabaseClient();
     const userId = authSession.user.id;
+
+    // One request (get_my_xp_state, 20261213120000_lighter_requests.sql); the two-query way below is kept
+    // for a server where that migration has not run yet.
+    if (!xpStateRpcMissing) {
+      const call = supabase.rpc(XP_STATE_RPC, { p_day_key: xpDayKey });
+      const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs));
+      const answer = await Promise.race([call, timeout]);
+      if (!answer) return null;
+      if (!answer.error) {
+        const state = (answer.data ?? {}) as {
+          xp?: unknown;
+          xpResetAt?: string | null;
+          xpResetSeen?: string | null;
+          dayItem?: StudentProgressRow | null;
+        };
+        return {
+          xp: normalizeXP(state.xp),
+          xpDayItem: state.dayItem ? mapProgressRow({ ...state.dayItem, user_id: userId }) : null,
+          pendingXpResetAt: pendingXpReset({ xp_reset_at: state.xpResetAt ?? null, xp_reset_seen: state.xpResetSeen ?? null }),
+        };
+      }
+      if (!isMissingFunctionError(answer.error)) return null;
+      xpStateRpcMissing = true;
+    }
+
     const fetchBoth = Promise.all([
       supabase.from(PROFILE_TABLE).select('*').eq('id', userId).maybeSingle<StudentProfile>(),
       supabase

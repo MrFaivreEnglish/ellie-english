@@ -21,9 +21,22 @@ export const saveSeenResultsWeek = async (accountId: string, weekStart: string) 
   } catch {}
 };
 
-// Results are frozen once a week closes, so one answer per account and week is enough for the
-// whole app run (Home asks on opening, the leaderboard asks for its "Last week" row).
-let cached: { accountId: string; askedOn: string; results: WeekResults | null } | null = null;
+// Results are frozen once a week closes, so one answer per account and day is enough (Home asks on opening,
+// the leaderboard asks for its "Last week" row). It is kept on the phone too, so opening the app again the
+// same day does not ask again.
+type CachedWeekResults = { accountId: string; askedOn: string; results: WeekResults | null };
+let cached: CachedWeekResults | null = null;
+const storedKey = (accountId: string) => `@ellie_week_results_answer_v1_${accountId}`;
+
+const readStored = async (accountId: string): Promise<CachedWeekResults | null> => {
+  try {
+    const raw = await AsyncStorage.getItem(storedKey(accountId));
+    const value = raw ? JSON.parse(raw) : null;
+    return value && value.accountId === accountId && typeof value.askedOn === 'string' ? value : null;
+  } catch {
+    return null;
+  }
+};
 
 const todayKey = () => {
   const now = new Date();
@@ -32,10 +45,18 @@ const todayKey = () => {
 
 export const loadWeekResults = async (accountId: string): Promise<WeekResults | null> => {
   if (cached && cached.accountId === accountId && cached.askedOn === todayKey()) return cached.results;
+  const stored = await readStored(accountId);
+  if (stored && stored.askedOn === todayKey()) {
+    cached = stored;
+    return stored.results;
+  }
   // Late XP from the end of last week reaches the server before the week is frozen.
   await syncDailyXpToCloud();
   const results = parseWeekResults(await fetchWeekResults());
   cached = { accountId, askedOn: todayKey(), results };
+  try {
+    await AsyncStorage.setItem(storedKey(accountId), JSON.stringify(cached));
+  } catch {}
   return results;
 };
 

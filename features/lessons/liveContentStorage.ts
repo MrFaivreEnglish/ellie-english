@@ -143,38 +143,55 @@ const cacheSnapshot = async (snapshot: LiveContentSnapshot, packCode: string | n
   } catch {}
 };
 
-// A class pack is fetched by join code through get_class_pack, so codes cannot be listed.
-export const fetchPackByCode = async (code: string): Promise<(LiveContentSnapshot & { name: string }) | null> => {
-  if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured on this build.');
-
-  const response = await fetch(`${supabaseUrl}/rest/v1/rpc/get_class_pack`, {
+const postClassPack = (body: Record<string, unknown>) =>
+  fetch(`${supabaseUrl}/rest/v1/rpc/get_class_pack`, {
     method: 'POST',
     headers: {
       apikey: supabaseAnonKey,
       Authorization: `Bearer ${supabaseAnonKey}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ p_code: normalizePackCode(code) }),
+    body: JSON.stringify(body),
   });
+
+// A class pack is fetched by join code through get_class_pack, so codes cannot be listed. With the copy the
+// phone already has (known), the server answers without the lessons when they did not change, and that copy
+// is given back (20261213120000_lighter_requests.sql).
+export const fetchPackByCode = async (
+  code: string,
+  known: LiveContentSnapshot | null = null
+): Promise<(LiveContentSnapshot & { name: string }) | null> => {
+  if (!supabaseUrl || !supabaseAnonKey) throw new Error('Supabase is not configured on this build.');
+
+  const p_code = normalizePackCode(code);
+  let response = await postClassPack(known ? { p_code, p_known_version: known.version } : { p_code });
+  // A server without that migration does not know p_known_version: ask the old way.
+  if (known && response.status === 404) response = await postClassPack({ p_code });
   if (!response.ok) throw new Error(`Class lookup failed (${response.status})`);
 
   const row = await response.json();
+  const name = typeof row?.name === 'string' ? row.name : '';
+  if (known && row?.unchanged === true && Number(row?.version) === known.version) return { ...known, name };
   const snapshot = normalizeSnapshot(row);
   if (!snapshot) return null;
-  return { ...snapshot, name: typeof row?.name === 'string' ? row.name : '' };
+  return { ...snapshot, name };
 };
 
+// The phone sends the version it has, so an unchanged answer is a few bytes rather than every lesson.
 const fetchRemoteSnapshot = async (packCode: string | null): Promise<LiveContentSnapshot | null> => {
   if (!supabaseUrl || !supabaseAnonKey) return null;
+  const known = await readCachedSnapshot(packCode);
   if (packCode) {
-    const pack = await fetchPackByCode(packCode);
+    const pack = await fetchPackByCode(packCode, known);
     // Keep the teacher's name current: if they rename themselves, students see it on the next refresh.
     if (pack) AsyncStorage.setItem(ACTIVE_PACK_NAME_KEY, pack.name).catch(() => {});
     return pack;
   }
 
+  // Only a row with another version comes back: none means the copy on the phone is current.
+  const changedOnly = known ? `&version=neq.${known.version}` : '';
   const response = await fetch(
-    `${supabaseUrl}/rest/v1/published_admin_content?id=eq.live&select=version,payload,published_at`,
+    `${supabaseUrl}/rest/v1/published_admin_content?id=eq.live${changedOnly}&select=version,payload,published_at`,
     {
       headers: {
         apikey: supabaseAnonKey,
@@ -186,6 +203,7 @@ const fetchRemoteSnapshot = async (packCode: string | null): Promise<LiveContent
   if (!response.ok) throw new Error(`Live content fetch failed (${response.status})`);
 
   const rows = await response.json() as any[];
+  if (known && (!Array.isArray(rows) || rows.length === 0)) return known;
   return normalizeSnapshot(rows[0]);
 };
 

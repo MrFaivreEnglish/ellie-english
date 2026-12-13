@@ -28,7 +28,7 @@ import ClassWelcomeCard from '../packs/ClassWelcomeCard';
 import { getLearnedFlashcardSummary } from '../vocabulary/flashcardProgressStorage';
 import { getMenuCopy } from '../shared/menuCopy';
 import { useAccount } from '../account/AccountContext';
-import { canSeeChallenges } from '../play/challengesAccess';
+import { canOpenChallengesPage } from '../play/challengesAccess';
 import AccountAvatar from '../account/AccountAvatar';
 import {
   getAccountAvatarColorPreset,
@@ -366,7 +366,7 @@ export default function HomeScreen() {
           <MaterialIcons name="emoji-events" size={24} color={isDarkMode ? '#FFD166' : '#B7791F'} />
         </TouchableOpacity>
       )}
-      {canSeeChallenges(session) && (
+      {canOpenChallengesPage(session) && (
         <TouchableOpacity
           onPress={() => navigation.navigate('Play')}
           style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}

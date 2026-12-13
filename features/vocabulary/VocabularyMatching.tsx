@@ -47,6 +47,8 @@ interface MatchingProps {
   bestTimeForActiveCategory?: number | null;
   matchingSessionXp?: number;
   lastMatchingXpGain?: number;
+  // A battle gives no XP, so it hides the XP figure.
+  showXp?: boolean;
   refillOnMatch?: boolean;
   belowTitleContent?: React.ReactNode;
   availableHeight?: number;
@@ -68,6 +70,7 @@ export default function VocabularyMatching({
   modeToggle = null,
   bestTimeForActiveCategory,
   matchingSessionXp = 0,
+  showXp = true,
   refillOnMatch = false,
   belowTitleContent,
   availableHeight,
@@ -624,13 +627,15 @@ export default function VocabularyMatching({
                   {bestTimeForActiveCategory != null ? formatTime(bestTimeForActiveCategory) : '--'}
                 </Text>
               </View>
-              <View style={[styles.matchMetricDivider, { backgroundColor: tileBorderNeutral }]} />
+              {showXp && <View style={[styles.matchMetricDivider, { backgroundColor: tileBorderNeutral }]} />}
             </>
           )}
-          <View style={styles.matchMetricCol}>
-            <Text style={[styles.matchMetricLabel, { fontSize: matchMetricLabelFontSize }, { color: metricLabelColor }]}>XP</Text>
-            <Text style={[styles.matchMetricValue, { fontSize: matchMetricValueFontSize, lineHeight: matchMetricValueLineHeight }, { color: metricNeutralValueColor }]}>{matchingSessionXp}</Text>
-          </View>
+          {showXp && (
+            <View style={styles.matchMetricCol}>
+              <Text style={[styles.matchMetricLabel, { fontSize: matchMetricLabelFontSize }, { color: metricLabelColor }]}>XP</Text>
+              <Text style={[styles.matchMetricValue, { fontSize: matchMetricValueFontSize, lineHeight: matchMetricValueLineHeight }, { color: metricNeutralValueColor }]}>{matchingSessionXp}</Text>
+            </View>
+          )}
         </View>
         {modeToggle && (
           <ModeToggleChip

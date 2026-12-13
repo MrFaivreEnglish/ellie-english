@@ -3,6 +3,8 @@ import path from 'path';
 
 import {
   battleErrorMessage,
+  battleRefreshDelayMs,
+  battleResultsSignature,
   battleScoreMs,
   battleStillRunning,
   battleWordsFrom,
@@ -94,10 +96,12 @@ describe('reading the server', () => {
       seed: 123,
       pairsPerSet: 5,
       closesAt: '2026-12-10T10:05:00Z',
+      finishBy: '2026-12-10T10:05:30Z',
       now: '2026-12-10T10:00:02Z',
     }, now);
     expect(game).toMatchObject({ code: 'K7QPZ', seed: 123, clockOffsetMs: 2000 });
     expect(secondsUntil(game!.closesAt, game!.clockOffsetMs, now)).toBe(298);
+    expect(secondsUntil(game!.finishBy, game!.clockOffsetMs, now)).toBe(328);
   });
 
   it('refuses a game without words', () => {
@@ -135,5 +139,20 @@ describe('the battle functions', () => {
       expect(migration).toContain(`revoke all on function public.${fn} from public, anon;`);
       expect(migration).toContain(`grant execute on function public.${fn} to authenticated;`);
     });
+  });
+});
+
+describe('battle results refresh', () => {
+  it('waits 10 seconds, then 5 more each time nothing changed, up to 30', () => {
+    expect([0, 1, 2, 3, 4, 5, 20].map(battleRefreshDelayMs)).toEqual([10000, 15000, 20000, 25000, 30000, 30000, 30000]);
+  });
+
+  it('notices a player finishing, not a refresh that brings the same results', () => {
+    const results = (finished: boolean) => parseBattleResults({
+      code: 'K7QPZ',
+      players: [{ name: 'Léa', finished, timeMs: finished ? 40000 : null, mistakes: finished ? 0 : null, scoreMs: finished ? 40000 : null }],
+    })!;
+    expect(battleResultsSignature(results(false))).toBe(battleResultsSignature(results(false)));
+    expect(battleResultsSignature(results(true))).not.toBe(battleResultsSignature(results(false)));
   });
 });

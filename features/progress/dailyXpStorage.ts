@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { upsertDailyXpIfSignedIn } from '../account/accountStorage';
+import { forgetLeaderboardCache, getSignedInAccountIdIfSignedIn, upsertDailyXpIfSignedIn } from '../account/accountStorage';
 import { emptySourceTotals, type SourceTotals, type XpSourceId } from '../leaderboard/leaderboardLogic';
 import { getCurrentWeekKeys, toDateKey } from './dailyGoal';
 
@@ -142,16 +142,28 @@ export const getRecentDailyXp = async (now = new Date()): Promise<Array<{ day: s
 // Copies the recent days to Supabase. Safe to call as often as you like (a day's total is simply
 // written again) and silent when nobody is signed in or the network is down: the next call, or
 // opening the leaderboard, catches up.
+// What was last sent for which account: the same days again are not sent (opening the weekly board or
+// Home's week results would otherwise send them each time).
+const DAILY_XP_SENT_KEY = '@ellie_daily_xp_sent_v1';
+
 export const syncDailyXpToCloud = async () => {
   try {
     const days = await getRecentDailyXp();
     if (days.length === 0) return;
-    await upsertDailyXpIfSignedIn(days);
+    const accountId = await getSignedInAccountIdIfSignedIn();
+    if (!accountId) return;
+    const signature = `${accountId}|${JSON.stringify(days)}`;
+    if ((await AsyncStorage.getItem(DAILY_XP_SENT_KEY)) === signature) return;
+    const sent = await upsertDailyXpIfSignedIn(days);
+    if (sent == null) return;
+    await AsyncStorage.setItem(DAILY_XP_SENT_KEY, signature);
+    forgetLeaderboardCache();
   } catch {}
 };
 
 export const clearDailyXpLog = async () => {
   try {
     await AsyncStorage.removeItem(DAILY_XP_KEY);
+    await AsyncStorage.removeItem(DAILY_XP_SENT_KEY);
   } catch {}
 };

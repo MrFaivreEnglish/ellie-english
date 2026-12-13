@@ -1,20 +1,12 @@
 // A battle: everyone plays the same Matching boards and is ranked on time plus 5 seconds for each wrong match.
 // Opened from a vocabulary lesson ("Battle", to start one and share its code) or from Challenges
-// (to join with a code, or to pick a topic and start one).
+// (to join with a code, or to pick a topic and start one). Without an account, a player joins as a guest
+// under a drawn name and avatar (GUEST_BATTLES_OPEN); starting a battle needs an account.
 // Steps: start (the code to share, then Play) or join (type the code) -> play -> results, which refresh while
-// the battle runs. See battleLogic.ts and supabase/migrations/20261210100000_battles.sql.
+// the battle runs. See battleLogic.ts and the battle migrations in supabase/migrations.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-  useWindowDimensions,
-} from 'react-native';
-import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
+import { ActivityIndicator, AppState, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useIsFocused, useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -28,21 +20,33 @@ import { useTheme } from '../settings/ThemeContext';
 import { useAccount } from '../account/AccountContext';
 import VocabularyMatching from '../vocabulary/VocabularyMatching';
 import { useVocabularyGame } from '../vocabulary/useVocabularyGame';
-import { createBattle, fetchBattleResults, finishBattle, joinBattle } from './battleApi';
+import { confirmDestructive } from '../lessons/admin/adminDialogs';
+import { GUEST_BATTLES_OPEN } from '../play/challengesAccess';
+import { BattleRequestError, createBattle, fetchBattleResults, finishBattle, joinBattle, type BattleAs } from './battleApi';
 import BattleResultsView from './BattleResultsView';
 import {
+  BATTLE_CORAL,
+  ChunkyButton,
+  CodeInput,
+  CodeTiles,
+  CountdownPill,
+  GuestNameCard,
+  InfoPill,
+  PlayerRow,
+  useBattleInk,
+} from './BattleParts';
+import {
   BATTLE_PAIRS_PER_SET,
-  BATTLE_REFRESH_MS,
+  battleRefreshDelayMs,
+  battleResultsSignature,
   battleErrorMessage,
   battleStillRunning,
   cleanBattleCode,
-  formatBattleTime,
-  formatCountdown,
   isCompleteBattleCode,
-  secondsUntil,
   type BattleGame,
   type BattleResults,
 } from './battleLogic';
+import { randomGuestIdentity, type GuestIdentity } from './guestIdentity';
 
 type BattleTopic = { lessonTitle: string; words: { english: string; french: string }[] };
 
@@ -54,39 +58,29 @@ type Step =
   | { kind: 'results'; code: string }
   | { kind: 'error'; message: string; retry?: () => void };
 
-const BLUE = '#1C7ED6';
+type FinishedResult = { code: string; timeMs: number; mistakes: number };
 
-// Seconds left, refreshed every second while shown.
-const useSecondsLeft = (serverTime: number, clockOffsetMs: number) => {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return secondsUntil(serverTime, clockOffsetMs, now);
-};
+// A result that does not reach the server is sent again: 3 tries, 1.5 s then 3 s apart.
+const FINISH_TRIES = 3;
+const FINISH_RETRY_MS = 1500;
+// A guest whose drawn name is taken in this battle draws again, this many times.
+const NAME_TRIES = 3;
 
-function Countdown({ serverTime, clockOffsetMs, label, color }: { serverTime: number; clockOffsetMs: number; label: string; color: string }) {
-  const seconds = useSecondsLeft(serverTime, clockOffsetMs);
-  return (
-    <Text style={[styles.countdown, { color }]} accessibilityLiveRegion="polite">
-      {seconds > 0 ? `${label} ${formatCountdown(seconds)}` : 'Closed'}
-    </Text>
-  );
-}
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+// The server's reason for refusing, or null when it was not reached.
+const reasonOf = (error: unknown) => (error instanceof BattleRequestError ? error.reason : null);
+const messageOf = (error: unknown) => (error as Error)?.message || battleErrorMessage(error);
 
 function BattleGameView({ game, onFinished }: { game: BattleGame; onFinished: (timeMs: number, mistakes: number) => void }) {
   const { colors, isDarkMode } = useTheme();
   const { height } = useWindowDimensions();
   const words = useMemo<Word[]>(() => game.words.map((word) => ({ english: word.english, french: word.french })), [game.words]);
+  // Battles give no XP: the pairs' pending XP is never committed, and the board hides the XP figure.
   const {
     gameState,
     matchingGamePairs,
     initializeGameSet,
     handleCardPress,
-    commitPendingMatchingXp,
-    matchingSessionXp,
-    lastMatchingXpGain,
     matchingMistakeCount,
   } = useVocabularyGame(words, true, true, `battle-${game.code}`, false, false, game.pairsPerSet, game.seed);
   const reportedRef = useRef(false);
@@ -100,17 +94,22 @@ function BattleGameView({ game, onFinished }: { game: BattleGame; onFinished: (t
   useEffect(() => {
     if (!gameState.hasCompletedOnce || reportedRef.current) return;
     reportedRef.current = true;
-    // The usual Matching XP, the same as playing the lesson; winning adds none.
-    void commitPendingMatchingXp();
     onFinished(gameState.timer, matchingMistakeCount);
-  }, [commitPendingMatchingXp, gameState.hasCompletedOnce, gameState.timer, matchingMistakeCount, onFinished]);
+  }, [gameState.hasCompletedOnce, gameState.timer, matchingMistakeCount, onFinished]);
+
+  const penaltySeconds = matchingMistakeCount * 5;
 
   return (
     <View style={styles.gameWrap}>
       <Text style={[styles.gameTitle, { color: colors.text }]} numberOfLines={1}>{game.lessonTitle}</Text>
-      <Text style={[styles.gameHint, { color: colors.secondaryText }]}>
-        Wrong matches: {matchingMistakeCount} (+5 s each)
-      </Text>
+      <View style={styles.pillRow}>
+        <InfoPill icon="close">
+          {matchingMistakeCount === 0 ? 'No wrong match' : `${matchingMistakeCount} wrong · +${penaltySeconds} s`}
+        </InfoPill>
+        {game.finishBy ? (
+          <CountdownPill serverTime={game.finishBy} clockOffsetMs={game.clockOffsetMs} label="Finish within" urgent icon="timer" />
+        ) : null}
+      </View>
       <VocabularyMatching
         gameState={gameState}
         matchingGamePairs={matchingGamePairs}
@@ -119,9 +118,8 @@ function BattleGameView({ game, onFinished }: { game: BattleGame; onFinished: (t
         isDarkMode={isDarkMode}
         words={words}
         timerMode
-        matchingSessionXp={matchingSessionXp}
-        lastMatchingXpGain={lastMatchingXpGain}
-        availableHeight={Math.max(320, height - 260)}
+        showXp={false}
+        availableHeight={Math.max(320, height - 250)}
         pairsPerSet={game.pairsPerSet}
       />
     </View>
@@ -134,15 +132,21 @@ export default function BattleScreen() {
   const params = route.params;
   const insets = useSafeAreaInsets();
   const { colors, isAndroidStatusBarEnabled } = useTheme();
+  const { ink, soft } = useBattleInk();
   const { session, isConfigured } = useAccount();
   const topInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
+  const isGuest = !session;
+  const battleAs = useMemo<BattleAs>(() => ({ guest: isGuest }), [isGuest]);
 
   const [step, setStep] = useState<Step>(() =>
     params?.start ? { kind: 'busy', label: 'Starting the battle...' } : { kind: 'enterCode' }
   );
   const [typedCode, setTypedCode] = useState(cleanBattleCode(params?.code ?? ''));
+  const [guestIdentity, setGuestIdentity] = useState<GuestIdentity>(() => randomGuestIdentity());
   const [results, setResults] = useState<BattleResults | null>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
+  const [sendError, setSendError] = useState<string | null>(null);
+  const [unsentResult, setUnsentResult] = useState<FinishedResult | null>(null);
   const startedRef = useRef<BattleTopic | null>(null);
 
   const start = useCallback(async (topic: BattleTopic) => {
@@ -154,7 +158,7 @@ export default function BattleScreen() {
       setResults(first);
       setStep({ kind: 'ready', code, closesAt: first.closesAt, clockOffsetMs: first.clockOffsetMs });
     } catch (error) {
-      setStep({ kind: 'error', message: (error as Error).message || battleErrorMessage(error), retry: () => void start(topic) });
+      setStep({ kind: 'error', message: messageOf(error), retry: () => void start(topic) });
     }
   }, []);
 
@@ -172,190 +176,284 @@ export default function BattleScreen() {
   const join = useCallback(async (code: string) => {
     triggerSelectionHaptic();
     setStep({ kind: 'busy', label: 'Joining...' });
-    try {
-      const game = await joinBattle(code);
-      setStep({ kind: 'playing', game });
-    } catch (error) {
-      setStep({ kind: 'error', message: (error as Error).message || battleErrorMessage(error) });
+    let identity = guestIdentity;
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        const game = await joinBattle(code, { ...battleAs, guestAs: identity });
+        // Back in a battle joined before: the guest keeps the name they had.
+        if (game.guestName) {
+          setGuestIdentity({
+            name: game.guestName,
+            avatarId: game.guestAvatarId ?? identity.avatarId,
+            colorId: game.guestColorId ?? identity.colorId,
+          });
+        }
+        setStep({ kind: 'playing', game });
+        return;
+      } catch (error) {
+        if (reasonOf(error) === 'battle_name_taken' && attempt < NAME_TRIES) {
+          identity = randomGuestIdentity(identity);
+          setGuestIdentity(identity);
+          continue;
+        }
+        // Joining again is safe (the server gives the same game back), so a lost connection can be retried.
+        const unreached = reasonOf(error) == null;
+        setStep({ kind: 'error', message: messageOf(error), retry: unreached ? () => void join(code) : undefined });
+        return;
+      }
     }
-  }, []);
+  }, [battleAs, guestIdentity]);
+
+  // Refreshes that brought nothing new in a row: each one waits a little longer (battleRefreshDelayMs).
+  const unchangedRefreshesRef = useRef(0);
+  const resultsSignatureRef = useRef('');
 
   const loadResults = useCallback(async (code: string) => {
     try {
-      setResults(await fetchBattleResults(code));
+      const fresh = await fetchBattleResults(code, battleAs);
+      const signature = battleResultsSignature(fresh);
+      unchangedRefreshesRef.current = signature === resultsSignatureRef.current ? unchangedRefreshesRef.current + 1 : 0;
+      resultsSignatureRef.current = signature;
+      setResults(fresh);
       setResultsError(null);
     } catch (error) {
-      setResultsError((error as Error).message || battleErrorMessage(error));
+      setResultsError(messageOf(error));
     }
+  }, [battleAs]);
+
+  // Sends the result, trying again when the server could not be reached; the server takes it until the
+  // player's 5 minutes are up. If every try fails, the result is kept for the "Send my result again" button.
+  const sendResult = useCallback(async (result: FinishedResult) => {
+    setSendError(null);
+    setUnsentResult(null);
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        await finishBattle(result.code, result.timeMs, result.mistakes, battleAs);
+        break;
+      } catch (error) {
+        const reason = reasonOf(error);
+        // An earlier try got there, only its answer was lost.
+        if (reason === 'battle_already_played') break;
+        if (reason != null || attempt >= FINISH_TRIES) {
+          setSendError(messageOf(error));
+          if (reason == null) setUnsentResult(result);
+          break;
+        }
+        await wait(FINISH_RETRY_MS * attempt);
+      }
+    }
+    await loadResults(result.code);
+  }, [battleAs, loadResults]);
+
+  const handleFinished = useCallback((code: string, timeMs: number, mistakes: number) => {
+    setStep({ kind: 'results', code });
+    void sendResult({ code, timeMs, mistakes });
+  }, [sendResult]);
+
+  const playAnother = useCallback(() => {
+    triggerSelectionHaptic();
+    setResults(null);
+    setResultsError(null);
+    setSendError(null);
+    setUnsentResult(null);
+    setTypedCode('');
+    setStep({ kind: 'enterCode' });
   }, []);
 
-  const handleFinished = useCallback(async (code: string, timeMs: number, mistakes: number) => {
-    setStep({ kind: 'results', code });
-    try {
-      await finishBattle(code, timeMs, mistakes);
-    } catch (error) {
-      setResultsError((error as Error).message || battleErrorMessage(error));
-    }
-    await loadResults(code);
-  }, [loadResults]);
+  // Leaving mid-game: the clock keeps running, so ask first.
+  usePreventRemove(step.kind === 'playing', ({ data }) => {
+    confirmDestructive(
+      'Leave the battle?',
+      'Your clock keeps running. You can come back with the code, but the time counts from when you joined.',
+      () => navigation.dispatch(data.action)
+    );
+  });
 
-  // Results refresh while someone could still finish, on the start screen and after playing.
+  // Results refresh while someone could still finish, on the start screen and after playing, but only while
+  // this screen is shown and the app is open, and more slowly while nothing changes (few Supabase requests).
+  const isFocused = useIsFocused();
+  const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
+    return () => subscription.remove();
+  }, []);
+  const resultsRef = useRef(results);
+  resultsRef.current = results;
+
   const watchedCode = step.kind === 'ready' || step.kind === 'results' ? step.code : null;
   const keepRefreshing = watchedCode != null && (results == null || battleStillRunning(results));
   useEffect(() => {
-    if (!watchedCode || !keepRefreshing) return undefined;
-    const id = setInterval(() => void loadResults(watchedCode), BATTLE_REFRESH_MS);
-    return () => clearInterval(id);
-  }, [keepRefreshing, loadResults, watchedCode]);
+    if (!watchedCode || !keepRefreshing || !isFocused || !appActive) return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let stopped = false;
+    // Back on the screen: catch up at the normal pace.
+    unchangedRefreshesRef.current = 0;
+    const schedule = () => {
+      timer = setTimeout(async () => {
+        const latest = resultsRef.current;
+        if (stopped || (latest && !battleStillRunning(latest))) return;
+        await loadResults(watchedCode);
+        if (!stopped) schedule();
+      }, battleRefreshDelayMs(unchangedRefreshesRef.current));
+    };
+    schedule();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [appActive, isFocused, keepRefreshing, loadResults, watchedCode]);
 
-  const renderCard = (title: string, body: string, action?: { label: string; onPress: () => void }) => (
-    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.cardTitle, { color: colors.text }]}>{title}</Text>
-      <Text style={[styles.cardBody, { color: colors.secondaryText }]}>{body}</Text>
-      {action ? (
-        <Pressable onPress={action.onPress} style={[styles.button, { backgroundColor: BLUE }]} accessibilityRole="button">
-          <Text style={styles.buttonText}>{action.label}</Text>
-        </Pressable>
-      ) : null}
+  const card = [styles.card, { backgroundColor: colors.card, borderColor: colors.border }];
+  const hero = [styles.card, styles.hero, { backgroundColor: soft, borderColor: BATTLE_CORAL.fill }];
+
+  const renderMessage = (icon: keyof typeof MaterialIcons.glyphMap, title: string, body: string, action?: { label: string; onPress: () => void }) => (
+    <View style={[card, styles.centred]}>
+      <View style={[styles.messageIcon, { backgroundColor: soft }]}>
+        <MaterialIcons name={icon} size={30} color={ink} />
+      </View>
+      <Text style={[styles.cardTitle, styles.centredText, { color: colors.text }]}>{title}</Text>
+      <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>{body}</Text>
+      {action ? <ChunkyButton label={action.label} onPress={action.onPress} style={styles.fullWidth} /> : null}
     </View>
   );
 
   const renderPlayers = () => {
     if (!results) return null;
     if (results.players.length === 0) {
-      return <Text style={[styles.cardBody, { color: colors.secondaryText }]}>Nobody has joined yet.</Text>;
+      return (
+        <View style={styles.emptyPlayers}>
+          <ActivityIndicator color={ink} size="small" />
+          <Text style={[styles.cardBody, { color: colors.secondaryText }]}>Nobody has joined yet.</Text>
+        </View>
+      );
     }
     let place = 0;
     return results.players.map((player, index) => {
       if (player.finished) place += 1;
-      return (
-        <View
-          key={`${player.name}-${index}`}
-          style={[
-            styles.row,
-            { borderColor: colors.border },
-            player.isMe && { backgroundColor: colors.primarySoft },
-          ]}
-          accessible
-          accessibilityLabel={player.finished
-            ? `${place}. ${player.name}, ${formatBattleTime(player.scoreMs ?? 0)}`
-            : `${player.name}, still playing`}
-        >
-          <Text style={[styles.place, { color: colors.text }]}>{player.finished ? `${place}.` : '...'}</Text>
-          <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-            {player.name}{player.isMe ? ' (you)' : ''}
-          </Text>
-          {player.finished ? (
-            <View style={styles.scoreBox}>
-              <Text style={[styles.score, { color: colors.text }]}>{formatBattleTime(player.scoreMs ?? 0)}</Text>
-              <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>
-                {formatBattleTime(player.timeMs ?? 0)} + {player.mistakes ?? 0} wrong
-              </Text>
-            </View>
-          ) : (
-            <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>playing</Text>
-          )}
-        </View>
-      );
+      return <PlayerRow key={`${player.name}-${index}`} player={player} place={player.finished ? place : null} />;
     });
   };
 
+  const renderJoin = () => {
+    const ready = isCompleteBattleCode(typedCode);
+    const submit = () => ready && void join(typedCode);
+    return (
+      <View>
+        <View style={hero}>
+          <Text style={[styles.heroTitle, { color: ink }]}>Join a battle</Text>
+          <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
+            Type the code from the player who started it. One try, and the clock starts at once.
+          </Text>
+          <CodeInput value={typedCode} onChange={(value) => setTypedCode(cleanBattleCode(value))} onSubmit={submit} />
+          {isGuest ? <GuestNameCard identity={guestIdentity} onChange={setGuestIdentity} /> : null}
+          <ChunkyButton label="Play" icon="play-arrow" onPress={submit} disabled={!ready} style={styles.fullWidth} />
+        </View>
+        {isGuest ? (
+          <View style={card}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Start your own battle</Text>
+            <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
+              Sign in to start battles and keep your name and avatar. Guests can join only.
+            </Text>
+            <ChunkyButton label="Sign in" variant="secondary" icon="login" onPress={() => navigation.navigate('Account')} />
+          </View>
+        ) : (
+          <View style={card}>
+            <Text style={[styles.cardTitle, { color: colors.text }]}>Start a battle</Text>
+            <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
+              Pick a topic, then share the code with your classmates. The battle stays open for 5 minutes.
+            </Text>
+            <ChunkyButton label="Choose a topic" variant="secondary" icon="menu-book" onPress={openTopicPicker} />
+          </View>
+        )}
+      </View>
+    );
+  };
+
   const renderContent = () => {
-    if (!isConfigured || !session) {
-      return renderCard(
-        'Sign in to battle',
+    if (!isConfigured) {
+      return renderMessage('cloud-off', 'Battles are not open', 'Battles need the Ellie server, which this version does not reach.');
+    }
+    // Without an account: joining as a guest, once guests are open. Starting always needs an account.
+    if (!session && (!GUEST_BATTLES_OPEN || params?.start)) {
+      return renderMessage(
+        'login',
+        params?.start ? 'Sign in to start a battle' : 'Sign in to battle',
         'Battles are played with your Ellie account, so everyone can see who won.',
-        isConfigured ? { label: 'Sign in', onPress: () => navigation.navigate('Account') } : undefined
+        { label: 'Sign in', onPress: () => navigation.navigate('Account') }
       );
     }
 
     switch (step.kind) {
       case 'busy':
-        return <ActivityIndicator style={styles.loading} color={BLUE} accessibilityLabel={step.label} />;
-      case 'error':
-        return renderCard('Battle', step.message, step.retry
-          ? { label: 'Try again', onPress: step.retry }
-          : { label: 'Enter a code', onPress: () => setStep({ kind: 'enterCode' }) });
-      case 'enterCode': {
-        const ready = isCompleteBattleCode(typedCode);
         return (
-          <View>
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Join a battle</Text>
-              <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-                Type the code from the player who started it. You get one try, and the clock starts at once.
-              </Text>
-              <TextInput
-                value={typedCode}
-                onChangeText={(value) => setTypedCode(cleanBattleCode(value))}
-                autoCapitalize="characters"
-                autoCorrect={false}
-                maxLength={8}
-                placeholder="CODE"
-                placeholderTextColor={colors.secondaryText}
-                style={[styles.codeInput, { color: colors.text, borderColor: colors.border, backgroundColor: colors.background }]}
-                accessibilityLabel="Battle code"
-                returnKeyType="go"
-                onSubmitEditing={() => ready && void join(typedCode)}
-              />
-              <Pressable
-                onPress={() => void join(typedCode)}
-                disabled={!ready}
-                style={[styles.button, { backgroundColor: BLUE, opacity: ready ? 1 : 0.45 }]}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: !ready }}
-              >
-                <Text style={styles.buttonText}>Play</Text>
-              </Pressable>
-            </View>
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Start a battle</Text>
-              <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-                Pick a topic, then share the code with your classmates. The battle stays open for 5 minutes.
-              </Text>
-              <Pressable onPress={openTopicPicker} style={[styles.button, { backgroundColor: BLUE }]} accessibilityRole="button">
-                <Text style={styles.buttonText}>Choose a topic</Text>
-              </Pressable>
-            </View>
+          <View style={styles.busy}>
+            <ActivityIndicator color={ink} size="large" />
+            <Text style={[styles.cardBody, { color: colors.secondaryText }]} accessibilityLiveRegion="polite">{step.label}</Text>
           </View>
         );
-      }
+      case 'error':
+        return renderMessage('error-outline', 'Battle', step.message, step.retry
+          ? { label: 'Try again', onPress: step.retry }
+          : { label: 'Enter a code', onPress: () => setStep({ kind: 'enterCode' }) });
+      case 'enterCode':
+        return renderJoin();
       case 'ready':
         return (
           <View>
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardBody, { color: colors.secondaryText }]}>Share this code</Text>
-              <Text style={[styles.code, { color: colors.text }]} accessibilityLabel={`Code ${step.code.split('').join(' ')}`} selectable>
-                {step.code}
+            <View style={hero}>
+              <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>Share this code</Text>
+              <CodeTiles code={step.code} />
+              <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" />
+              <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
+                <Text style={[styles.strong, { color: colors.text }]}>{results?.lessonTitle ?? 'Battle'}</Text>
+                {'  ·  Matching, same words for everyone. Time + 5 s per wrong match. One try each.'}
               </Text>
-              <Countdown serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" color={colors.secondaryText} />
-              <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-                {results?.lessonTitle ?? 'Battle'}: Matching, same words for everyone. Time + 5 s per wrong match. One try each.
-              </Text>
-              <Pressable onPress={() => void join(step.code)} style={[styles.button, { backgroundColor: BLUE }]} accessibilityRole="button">
-                <Text style={styles.buttonText}>Play</Text>
-              </Pressable>
+              <ChunkyButton label="Play" icon="play-arrow" onPress={() => void join(step.code)} style={styles.fullWidth} />
             </View>
-            <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Text style={[styles.cardTitle, { color: colors.text }]}>Players</Text>
+            <View style={card}>
+              <View style={styles.cardHeader}>
+                <Text style={[styles.cardTitle, { color: colors.text }]}>Players</Text>
+                {results && results.players.length > 0 ? (
+                  <View style={[styles.countBadge, { backgroundColor: soft }]}>
+                    <Text style={[styles.countText, { color: ink }]}>{results.players.length}</Text>
+                  </View>
+                ) : null}
+              </View>
               {renderPlayers()}
             </View>
           </View>
         );
       case 'playing':
-        return <BattleGameView game={step.game} onFinished={(timeMs, mistakes) => void handleFinished(step.game.code, timeMs, mistakes)} />;
+        return <BattleGameView game={step.game} onFinished={(timeMs, mistakes) => handleFinished(step.game.code, timeMs, mistakes)} />;
       case 'results':
         return (
-          <BattleResultsView
-            results={results}
-            code={step.code}
-            error={resultsError}
-            countdown={results ? (
-              battleStillRunning(results)
-                ? <Countdown serverTime={results.finishBy} clockOffsetMs={results.clockOffsetMs} label="Results final in" color={colors.secondaryText} />
-                : <Text style={[styles.countdown, { color: colors.secondaryText }]}>Final results</Text>
+          <View>
+            {unsentResult ? (
+              <ChunkyButton
+                label="Send my result again"
+                icon="refresh"
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  void sendResult(unsentResult);
+                }}
+                style={styles.resendButton}
+              />
             ) : null}
-          />
+            <BattleResultsView
+              results={results}
+              code={step.code}
+              error={sendError ?? resultsError}
+              countdown={results ? (
+                battleStillRunning(results)
+                  ? <CountdownPill serverTime={results.finishBy} clockOffsetMs={results.clockOffsetMs} label="Results final in" closedLabel="Final results" />
+                  : <InfoPill icon="check-circle">Final results</InfoPill>
+              ) : null}
+            />
+            <View style={styles.actions}>
+              <ChunkyButton label="Another battle" variant="secondary" icon="bolt" onPress={playAnother} style={styles.flexButton} />
+              <ChunkyButton label="Done" onPress={() => navigation.goBack()} style={styles.flexButton} />
+            </View>
+          </View>
         );
       default:
         return null;
@@ -375,7 +473,9 @@ export default function BattleScreen() {
         <BackButton onPress={() => navigation.goBack()} />
         {!isPlaying && (
           <View style={styles.titleRow}>
-            <MaterialIcons name="bolt" size={28} color={BLUE} />
+            <View style={[styles.titleBadge, { backgroundColor: BATTLE_CORAL.fill, boxShadow: `0px 3px 0px ${BATTLE_CORAL.edge}` }]}>
+              <MaterialIcons name="bolt" size={24} color="#FFFFFF" />
+            </View>
             <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Battle</Text>
           </View>
         )}
@@ -387,33 +487,30 @@ export default function BattleScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  wrap: { width: '100%', maxWidth: 720, alignSelf: 'center', paddingHorizontal: 16 },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8, marginBottom: 14 },
-  title: { fontSize: 30, fontWeight: '800' },
-  loading: { marginTop: 48 },
-  card: { borderWidth: 1, borderRadius: 18, padding: 18, marginBottom: 14, gap: 10 },
-  cardTitle: { fontSize: 20, fontWeight: '800' },
+  wrap: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 16 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 8, marginBottom: 16 },
+  titleBadge: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 30, fontWeight: '900' },
+  busy: { alignItems: 'center', gap: 12, marginTop: 56 },
+  card: { borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 14, gap: 12 },
+  hero: { borderWidth: 2, alignItems: 'stretch' },
+  heroTitle: { fontSize: 24, fontWeight: '900', textAlign: 'center' },
+  heroLabel: { fontSize: 14, fontWeight: '800', textAlign: 'center', textTransform: 'uppercase', letterSpacing: 1 },
+  centred: { alignItems: 'center' },
+  centredText: { textAlign: 'center' },
+  fullWidth: { alignSelf: 'stretch' },
+  messageIcon: { width: 60, height: 60, borderRadius: 30, alignItems: 'center', justifyContent: 'center' },
+  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardTitle: { fontSize: 20, fontWeight: '900' },
   cardBody: { fontSize: 15, lineHeight: 21 },
-  code: { fontSize: 48, fontWeight: '900', letterSpacing: 8, textAlign: 'center', marginVertical: 4 },
-  codeInput: {
-    borderWidth: 1,
-    borderRadius: 14,
-    fontSize: 32,
-    fontWeight: '800',
-    letterSpacing: 8,
-    textAlign: 'center',
-    paddingVertical: 12,
-  },
-  countdown: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  button: { borderRadius: 14, paddingVertical: 14, alignItems: 'center', marginTop: 4 },
-  buttonText: { color: '#FFFFFF', fontSize: 17, fontWeight: '800' },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 8, borderTopWidth: 1, borderRadius: 10 },
-  place: { width: 30, fontSize: 16, fontWeight: '800' },
-  name: { flex: 1, fontSize: 16, fontWeight: '700' },
-  scoreBox: { alignItems: 'flex-end' },
-  score: { fontSize: 16, fontWeight: '800' },
-  scoreDetail: { fontSize: 12 },
-  gameWrap: { gap: 4 },
-  gameTitle: { fontSize: 20, fontWeight: '800', marginTop: 6 },
-  gameHint: { fontSize: 13, marginBottom: 6 },
+  strong: { fontWeight: '900' },
+  countBadge: { borderRadius: 999, minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
+  countText: { fontSize: 14, fontWeight: '900' },
+  emptyPlayers: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  resendButton: { marginBottom: 14 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  flexButton: { flexGrow: 1, flexBasis: 160 },
+  gameWrap: { gap: 6 },
+  gameTitle: { fontSize: 20, fontWeight: '900', marginTop: 6 },
+  pillRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
 });

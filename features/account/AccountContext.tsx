@@ -31,11 +31,12 @@ import {
   clearPendingCloudUploads,
   cloudItemId,
   getPendingCloudUploads,
-  markFullCloudUploadToday,
+  markFullCloudUploadDone,
   pickPendingItems,
-  wasFullCloudUploadToday,
+  wasFullCloudUploadThisWeek,
 } from './pendingCloudUploads';
 import { ACCOUNT_PREFERENCES_CLOUD_KEY } from './accountPreferencesStorage';
+import { getProgressPullSince, markProgressPulled } from './progressPullStorage';
 import {
   clearLocalStudentProgress,
   getLocalStudentProgressCloudItems,
@@ -193,9 +194,14 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     let progressSyncFailed = false;
     const localProgressOwner = await getLocalProgressOwner();
     const canMergeLocalProgress = localProgressOwner === nextSession.user.id;
+    // Reopening the app on this phone's own account: only what was uploaded since the last pull
+    // (progressPullStorage). Sign-in, another account's phone and the first launch of a day get everything.
+    const pullSince = onLaunch && canMergeLocalProgress ? await getProgressPullSince(nextSession.user.id) : null;
+    const pullStartedAt = Date.now();
 
     try {
-      cloudProgressItems = await fetchCloudProgressItems();
+      cloudProgressItems = await fetchCloudProgressItems({ since: pullSince });
+      await markProgressPulled(nextSession.user.id, pullStartedAt, pullSince == null);
     } catch {
       progressSyncFailed = true;
     }
@@ -228,16 +234,16 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
       mergedProgress = await mergeCloudStudentProgressItems(cloudProgressItems);
 
       try {
-        // Opening the app again the same day: today's full copy is already online, and anything
+        // Opening the app again within the week: this week's full copy is already online, and anything
         // changed since either uploaded itself or is pending, so there is nothing to send again.
         const alreadyOnline =
-          onLaunch && (await wasFullCloudUploadToday()) && (await getPendingCloudUploads()).size === 0;
+          onLaunch && (await wasFullCloudUploadThisWeek()) && (await getPendingCloudUploads()).size === 0;
         if (!alreadyOnline) {
           const localProgressItems = await getLocalStudentProgressCloudItems();
           await upsertCloudProgressItems(localProgressItems);
-          // Everything is online now: nothing is pending, and today's full copy is done.
+          // Everything is online now: nothing is pending, and this week's full copy is done.
           await clearAllPendingCloudUploads();
-          await markFullCloudUploadToday();
+          await markFullCloudUploadDone();
         }
       } catch {
         progressSyncFailed = true;
@@ -264,7 +270,9 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
         applyAccountPreferences(cloudPreferences);
         setAccountAvatarId(cloudPreferences.accountAvatarId);
         setAccountAvatarColorId(cloudPreferences.accountAvatarColorId);
-      } else {
+      } else if (pullSince == null && !progressSyncFailed) {
+        // A full pull without preferences: the account has none online yet. (A partial pull just means
+        // they did not change.)
         await upsertCloudProgressItems(await getAccountPreferencesCloudItems(nextSession.user.id));
       }
     } catch {
@@ -471,11 +479,11 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
 
     try {
       // Changes leave in grouped uploads; send what is waiting, then what failed to upload
-      // (see pendingCloudUploads), plus one full copy a day, or after a failed sync, as a
+      // (see pendingCloudUploads), plus one full copy a week, or after a failed sync, as a
       // safety net.
       await flushQueuedCloudUploads();
       const pending = await getPendingCloudUploads();
-      const needsFullUpload = syncStatusRef.current === 'failed' || !(await wasFullCloudUploadToday());
+      const needsFullUpload = syncStatusRef.current === 'failed' || !(await wasFullCloudUploadThisWeek());
       const preferencesPending =
         pending.has(cloudItemId('achievement', ACCOUNT_PREFERENCES_CLOUD_KEY)) || preferenceSyncTimerRef.current !== null;
 
@@ -494,7 +502,7 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
       }
 
       await clearPendingCloudUploads(pending);
-      if (needsFullUpload) await markFullCloudUploadToday();
+      if (needsFullUpload) await markFullCloudUploadDone();
 
       setLastSyncAt(new Date());
       setError('');
