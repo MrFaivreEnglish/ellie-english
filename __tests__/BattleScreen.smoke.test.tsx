@@ -144,6 +144,20 @@ describe('BattleScreen', () => {
     expect(screen.getByText('Nobody has joined yet.')).toBeTruthy();
   });
 
+  it('shares only the code, never the player\'s name', async () => {
+    const { Share } = require('react-native');
+    const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
+    mockParams.current = { start: { game: 'matching', lessonTitle: 'Animals', words: game.words } };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results());
+    const screen = render(<BattleScreen />);
+    await flush();
+
+    fireEvent.press(screen.getByText('Share the code'));
+    expect(share).toHaveBeenCalledWith({ message: 'Join my Ellie battle: K7QPZ' });
+    share.mockRestore();
+  });
+
   it('sends the student to the right list to pick a topic for each game, then starts the battle on it', async () => {
     const screen = render(<BattleScreen />);
     fireEvent.press(screen.getByLabelText('Start a Matching battle'));

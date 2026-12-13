@@ -5,7 +5,7 @@
 // Steps: start (the code to share, then Play) or join (type the code) -> play -> results, which refresh while
 // the battle runs. See battleLogic.ts and the battle migrations in supabase/migrations.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -125,6 +125,12 @@ function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished
     </View>
   );
 }
+
+// Only the code goes in the message, never the player's name.
+export const battleShareMessage = (code: string) => `Join my Ellie battle: ${code}`;
+
+// The web can share only where the browser offers it; phones always can.
+const canShareCode = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
 
 export default function BattleScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -419,6 +425,15 @@ export default function BattleScreen() {
               <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>Share this code</Text>
               <CodeTiles code={step.code} />
               <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" />
+              {canShareCode ? (
+                <ChunkyButton
+                  label="Share the code"
+                  icon="share"
+                  variant="secondary"
+                  onPress={() => void Share.share({ message: battleShareMessage(step.code) }).catch(() => {})}
+                  style={styles.fullWidth}
+                />
+              ) : null}
               <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
                 <Text style={[styles.strong, { color: colors.text }]}>{results?.lessonTitle ?? 'Battle'}</Text>
                 {`  ·  ${BATTLE_GAME_INFO[results?.game ?? 'matching'].name}. ${BATTLE_GAME_INFO[results?.game ?? 'matching'].summary} Time + 5 s per ${BATTLE_GAME_INFO[results?.game ?? 'matching'].mistake}. One try each.`}
