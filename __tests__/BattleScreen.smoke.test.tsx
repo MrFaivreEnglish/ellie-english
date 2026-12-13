@@ -77,6 +77,7 @@ import { BattleRequestError } from '../features/battle/battleApi';
 
 const results = (players: object[] = []) => ({
   code: 'K7QPZ',
+  game: 'matching',
   lessonTitle: 'Animals',
   pairCount: 10,
   closesAt: Date.now() + 300000,
@@ -144,7 +145,7 @@ describe('BattleScreen', () => {
     expect(screen.getByText('Nobody has joined yet.')).toBeTruthy();
   });
 
-  it('shares only the code, never the player\'s name', async () => {
+  it('shares the game, the topic and the code, never the player\'s name', async () => {
     const { Share } = require('react-native');
     const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: 'sharedAction' });
     mockParams.current = { start: { game: 'matching', lessonTitle: 'Animals', words: game.words } };
@@ -154,7 +155,7 @@ describe('BattleScreen', () => {
     await flush();
 
     fireEvent.press(screen.getByText('Share the code'));
-    expect(share).toHaveBeenCalledWith({ message: 'Join my Ellie battle: K7QPZ' });
+    expect(share).toHaveBeenCalledWith({ message: 'Join my Ellie battle: Matching - Animals. Code: K7QPZ' });
     share.mockRestore();
   });
 

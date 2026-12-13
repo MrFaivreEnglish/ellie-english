@@ -126,8 +126,11 @@ function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished
   );
 }
 
-// Only the code goes in the message, never the player's name.
-export const battleShareMessage = (code: string) => `Join my Ellie battle: ${code}`;
+// The game, the topic and the code, never the player's name: "Join my Ellie battle: Grammar - Présent simple. Code: K7QPZ".
+export const battleShareMessage = (code: string, game?: BattleGameKind, topic?: string) => {
+  const what = [game ? BATTLE_GAME_INFO[game].name : '', topic?.trim() ?? ''].filter(Boolean).join(' - ');
+  return what ? `Join my Ellie battle: ${what}. Code: ${code}` : `Join my Ellie battle: ${code}`;
+};
 
 // The web can share only where the browser offers it; phones always can.
 const canShareCode = Platform.OS !== 'web' || (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
@@ -430,7 +433,7 @@ export default function BattleScreen() {
                   label="Share the code"
                   icon="share"
                   variant="secondary"
-                  onPress={() => void Share.share({ message: battleShareMessage(step.code) }).catch(() => {})}
+                  onPress={() => void Share.share({ message: battleShareMessage(step.code, results?.game, results?.lessonTitle) }).catch(() => {})}
                   style={styles.fullWidth}
                 />
               ) : null}
