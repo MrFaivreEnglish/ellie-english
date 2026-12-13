@@ -1,8 +1,8 @@
 // Challenges (Battle and Vocab Rush in one place) is open to every signed-in student.
 
 // Players without an account can join battles as guests ("Brave Otter"), known by a random code kept on the
-// phone. Turn on once migration 20261213100000 has run in Supabase.
-export const GUEST_BATTLES_OPEN = false;
+// phone. They can join a battle but never start one.
+export const GUEST_BATTLES_OPEN = true;
 
 export const canSeeChallenges = (session: { user?: { username?: string | null } } | null | undefined) =>
   Boolean(session?.user);

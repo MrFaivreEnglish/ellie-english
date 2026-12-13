@@ -74,12 +74,12 @@ describe('PlayScreen', () => {
     expect(mockNavigate).not.toHaveBeenCalled();
   });
 
-  it('asks a signed-out student to sign in before a battle', async () => {
+  it('lets a signed-out player join with a code, and asks them to sign in to start one', async () => {
     mockSession.current = null;
     const { getByText, queryByLabelText } = await renderPlay();
 
-    expect(getByText('Sign in to race your classmates.')).toBeTruthy();
-    expect(queryByLabelText('Battle code')).toBeNull();
+    expect(queryByLabelText('Battle code')).toBeTruthy();
+    expect(getByText('Sign in to start your own battles.')).toBeTruthy();
     fireEvent.press(getByText('Sign in'));
     expect(mockNavigate).toHaveBeenCalledWith('Account');
   });
