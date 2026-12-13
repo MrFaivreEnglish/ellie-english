@@ -11,7 +11,7 @@ import {
   type ExerciseMode,
 } from '../grammar/grammarExercises/GrammarExerciseUtils';
 
-export const BATTLE_PAIRS_PER_SET = 5;
+export const BATTLE_PAIRS_PER_SET = 6;
 export const BATTLE_MAX_WORDS = 60;
 export const BATTLE_MISTAKE_PENALTY_MS = 5000;
 export const BATTLE_CODE_LENGTH = 5;
@@ -119,8 +119,11 @@ export type BattleResults = {
 };
 
 // Codes use capitals and the digits 2-9 (no 0/O or 1/I to confuse). Typed codes are cleaned to that.
-export const cleanBattleCode = (value: string) =>
-  value.toUpperCase().replace(/[^A-Z2-9]/g, '').replace(/[OI]/g, '').slice(0, BATTLE_CODE_LENGTH);
+// A pasted share message ("Join my Ellie battle: Grammar - Présent simple. Code: K7QPZ") gives the code after "Code:".
+export const cleanBattleCode = (value: string) => {
+  const shared = /code\s*:\s*([a-z0-9-]+)/i.exec(value);
+  return (shared ? shared[1] : value).toUpperCase().replace(/[^A-Z2-9]/g, '').replace(/[OI]/g, '').slice(0, BATTLE_CODE_LENGTH);
+};
 
 export const isCompleteBattleCode = (value: string) => /^[A-Z2-9]{5}$/.test(value);
 

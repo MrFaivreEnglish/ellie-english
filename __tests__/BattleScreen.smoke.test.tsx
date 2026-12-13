@@ -140,7 +140,7 @@ describe('BattleScreen', () => {
     const screen = render(<BattleScreen />);
     await flush();
 
-    expect(mockCreate).toHaveBeenCalledWith({ game: 'matching', lessonTitle: 'Animals', words: game.words }, 5);
+    expect(mockCreate).toHaveBeenCalledWith({ game: 'matching', lessonTitle: 'Animals', words: game.words }, 6);
     expect(screen.getByLabelText('Code K 7 Q P Z')).toBeTruthy();
     expect(screen.getByText('Nobody has joined yet.')).toBeTruthy();
   });
@@ -175,7 +175,7 @@ describe('BattleScreen', () => {
     screen.rerender(<BattleScreen />);
     await flush();
 
-    expect(mockCreate).toHaveBeenCalledWith(topic, 5);
+    expect(mockCreate).toHaveBeenCalledWith(topic, 6);
     expect(screen.getByLabelText('Code K 7 Q P Z')).toBeTruthy();
   });
 

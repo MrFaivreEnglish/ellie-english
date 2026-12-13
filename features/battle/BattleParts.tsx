@@ -145,7 +145,6 @@ export function CodeInput({ value, onChange, onSubmit }: { value: string; onChan
         autoComplete="off"
         spellCheck={false}
         caretHidden
-        maxLength={8}
         style={styles.hiddenInput}
         accessibilityLabel="Battle code"
         returnKeyType="go"

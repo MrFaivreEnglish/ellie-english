@@ -27,6 +27,7 @@ describe('battle codes', () => {
     expect(cleanBattleCode(' k7q-pz ')).toBe('K7QPZ');
     expect(cleanBattleCode('ab0c1d')).toBe('ABCD');
     expect(cleanBattleCode('abcdefgh')).toBe('ABCDE');
+    expect(cleanBattleCode('Join my Ellie battle: Grammar - Présent simple. Code: K7QPZ')).toBe('K7QPZ');
   });
 
   it('knows a complete code', () => {
