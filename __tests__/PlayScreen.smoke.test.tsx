@@ -4,6 +4,8 @@ const mockSession: { current: any } = { current: { token: 't', user: { id: 'me-i
 const mockNavigate = jest.fn();
 const mockLibrary: { current: any } = { current: { learnedWordCount: 0, reviewWords: [] } };
 const mockRushWords: { current: unknown[] } = { current: [] };
+const mockClipboard: { current: string } = { current: '' };
+jest.mock('../features/shared/clipboard', () => ({ readClipboardText: () => Promise.resolve(mockClipboard.current) }));
 
 jest.mock('../features/account/AccountContext', () => ({
   useAccount: () => ({ isConfigured: true, session: mockSession.current }),
@@ -51,8 +53,7 @@ describe('PlayScreen', () => {
     expect(getByText('up to 12 XP')).toBeTruthy();
     expect(queryByText('My dictionary')).toBeNull();
 
-    fireEvent.press(getByText('Join'));
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(queryByText('Join')).toBeNull();
     fireEvent.changeText(getByLabelText('Battle code'), 'k7qpz');
     fireEvent.press(getByText('Join'));
     expect(mockNavigate).toHaveBeenLastCalledWith('Battle', { code: 'K7QPZ', join: true });
@@ -64,6 +65,19 @@ describe('PlayScreen', () => {
 
     fireEvent.press(getByLabelText('Vocab Rush, up to 12 XP'));
     expect(mockNavigate).toHaveBeenLastCalledWith('VocabRush');
+  });
+
+  it('joins straight from a copied share message, and says when nothing was copied', async () => {
+    const { getByText, findByText } = await renderPlay();
+
+    mockClipboard.current = 'Hello';
+    await act(async () => { fireEvent.press(getByText('Paste the code')); });
+    expect(await findByText('No code copied')).toBeTruthy();
+    expect(mockNavigate).not.toHaveBeenCalled();
+
+    mockClipboard.current = 'Join my Ellie battle: Grammar - Présent simple. Code: K7QPZ\nCopy this message, then in Ellie: Challenges > Paste the code.';
+    await act(async () => { fireEvent.press(getByText('No code copied')); });
+    expect(mockNavigate).toHaveBeenLastCalledWith('Battle', { code: 'K7QPZ', join: true });
   });
 
   it('keeps Vocab Rush locked until some words are learnt', async () => {

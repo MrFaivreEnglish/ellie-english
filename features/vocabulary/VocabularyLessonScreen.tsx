@@ -30,9 +30,6 @@ import { reservesSoftKeyboardSpace } from '../shared/softKeyboardLayout';
 import PracticeDock from '../shared/PracticeDock';
 import { markLessonHighlightSeen } from '../shared/lessonHighlights';
 import VocabularyCategoryControls from './VocabularyCategoryControls';
-import { useAccount } from '../account/AccountContext';
-import { battleWordsFrom } from '../battle/battleLogic';
-import { canSeeChallenges } from '../play/challengesAccess';
 import type { CompositeScreenProps } from '@react-navigation/native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { VocabularyStackParamList, RootStackParamList } from '../../types/navigationTypes';
@@ -632,17 +629,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
     else (rootNav?.navigate as any)?.('Account', { openAvatarPicker: true });
   }, [navigation]);
 
-  // A battle on the words in play (the chosen groups), for signed-in students.
-  const { session: accountSession } = useAccount();
-  const handleStartBattle = useCallback(() => {
-    setSheetMode(null);
-    setSheetEntered(false);
-    const rootNav = navigation.getParent?.()?.getParent?.();
-    (rootNav?.navigate as any)?.('Battle', {
-      start: { game: 'matching', lessonTitle: String(lesson?.title ?? 'Battle'), words: battleWordsFrom(filteredWords) },
-    });
-  }, [filteredWords, lesson?.title, navigation]);
-
   const handleReplay = (activateTimerMode = false) => {
     triggerSelectionHaptic();
     Keyboard.dismiss();
@@ -744,7 +730,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
       onShuffleFlashcards={shuffleFlashcards}
       flashcardDirectionLabel={flashcardDirectionLabel}
       onToggleFlashcardDirection={handleToggleFlashcardDirection}
-      onStartBattle={canSeeChallenges(accountSession) && filteredWords.length >= 2 ? handleStartBattle : undefined}
     />
   );
 
@@ -922,6 +907,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                 colors={colors}
                 isDarkMode={isDarkMode}
                 audioMode={isVocabAudioMatchMode}
+                lessonTitle={typeof lesson?.title === 'string' ? lesson.title : undefined}
                 promptLabel={lesson?.typingPromptLabel}
                 answerPlaceholder={lesson?.typingAnswerPlaceholder}
                 keyboardVisible={reservesKeyboardSpace}

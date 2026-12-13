@@ -12,6 +12,8 @@ import AccountAvatar from '../account/AccountAvatar';
 import {
   BATTLE_CODE_LENGTH,
   BATTLE_GAMES,
+  cleanBattleCode,
+  isCompleteBattleCode,
   formatBattleTime,
   formatCountdown,
   secondsUntil,
@@ -19,6 +21,7 @@ import {
   type BattlePlayer,
 } from './battleLogic';
 import { randomGuestIdentity, type GuestIdentity } from './guestIdentity';
+import { readClipboardText } from '../shared/clipboard';
 
 // Battle raspberry: a pink no other part of the app uses, clearly apart from the red of a wrong answer.
 export const BATTLE_COLORS = {
@@ -151,6 +154,30 @@ export function CodeInput({ value, onChange, onSubmit }: { value: string; onChan
         onSubmitEditing={onSubmit}
       />
     </View>
+  );
+}
+
+// Takes the code from a copied share message ("... Code: K7QPZ") or a copied code, in one tap.
+export function PasteCodeButton({ onCode }: { onCode: (code: string) => void }) {
+  const [nothing, setNothing] = useState(false);
+  useEffect(() => {
+    if (!nothing) return undefined;
+    const timer = setTimeout(() => setNothing(false), 2500);
+    return () => clearTimeout(timer);
+  }, [nothing]);
+  const paste = async () => {
+    const code = cleanBattleCode(await readClipboardText());
+    if (isCompleteBattleCode(code)) onCode(code);
+    else setNothing(true);
+  };
+  return (
+    <ChunkyButton
+      label={nothing ? 'No code copied' : 'Paste the code'}
+      icon="content-paste"
+      variant="secondary"
+      onPress={() => void paste()}
+      accessibilityLabel="Paste the battle code you copied"
+    />
   );
 }
 

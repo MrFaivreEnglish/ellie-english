@@ -155,7 +155,7 @@ describe('BattleScreen', () => {
     await flush();
 
     fireEvent.press(screen.getByText('Share the code'));
-    expect(share).toHaveBeenCalledWith({ message: 'Join my Ellie battle: Matching - Animals. Code: K7QPZ' });
+    expect(share).toHaveBeenCalledWith({ message: 'Join my Ellie battle: Matching - Animals. Code: K7QPZ\nCopy this message, then in Ellie: Challenges > Paste the code.' });
     share.mockRestore();
   });
 

@@ -137,7 +137,7 @@ export default function VocabularyFlashcard({
   const navButtonSize = scaleValue(isCompact ? 48 : 52, navControlScale);
   const knowledgeActionWidth = navButtonSize;
   const knowledgeActionHeight = navButtonSize;
-  const isAndroid = Platform.OS === 'android' || forceAndroidLayout;
+  const isAndroid = (Platform.OS === 'android' && !isDesktopWeb) || forceAndroidLayout;
   // The whole stack (card → nav row → control row) is vertically centred, so widening this
   // gap both separates the card from its nav buttons and lifts the card up the screen.
   const navigationTopGap = isAndroid

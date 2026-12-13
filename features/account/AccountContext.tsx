@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { bilingual } from '../shared/bilingual';
+import { applyTabletWideLayoutFor } from '../shared/tabletLayout';
 import {
   AccountSession,
   clearAccountSession,
@@ -169,6 +170,8 @@ const clearGuestProgressSnapshot = async () => {
 
 const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
   const [session, setSession] = useState<AccountSession | null>(null);
+  // Set while rendering, so the screens below already know when they lay themselves out.
+  applyTabletWideLayoutFor(session?.user.username);
   const [isLoading, setIsLoading] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncStatus, setSyncStatus] = useState<AccountSyncStatus>('local');

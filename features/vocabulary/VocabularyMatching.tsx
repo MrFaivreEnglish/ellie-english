@@ -108,8 +108,9 @@ export default function VocabularyMatching({
   const previousMatchedPairIdsRef = React.useRef<Set<string>>(new Set());
   const previousIncorrectPairIdsRef = React.useRef<Set<string>>(new Set());
   const layoutWidth = Math.max(shellWidth || width, 320);
-  const isAndroid = Platform.OS === 'android' || forceAndroidLayout;
   const isDesktop = isDesktopWebProp ?? (!forceAndroidLayout && isDesktopWebWidth(width));
+  // An Android tablet on the wide layout sizes its board like the computer one.
+  const isAndroid = (Platform.OS === 'android' && !isDesktop) || forceAndroidLayout;
   const leftColumnCards = reverseColumns ? matchingGamePairs.french : matchingGamePairs.english;
   const rightColumnCards = reverseColumns ? matchingGamePairs.english : matchingGamePairs.french;
 

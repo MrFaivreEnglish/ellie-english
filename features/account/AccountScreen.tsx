@@ -1,5 +1,5 @@
 import React from 'react';
-import { ActivityIndicator, Alert, Platform, ScrollView, StyleSheet, TouchableOpacity, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Alert, Dimensions, Keyboard, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, useWindowDimensions, View } from 'react-native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RouteProp } from '@react-navigation/native';
@@ -23,6 +23,34 @@ export default function AccountScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'Account'>>();
   const openAvatarPicker = route.params?.openAvatarPicker === true;
   const scrollRef = React.useRef<ScrollView | null>(null);
+  const scrollYRef = React.useRef(0);
+  const [keyboardHeight, setKeyboardHeight] = React.useState(0);
+
+  // On a phone the keyboard covers the bottom of the page instead of pushing it up. The page makes room
+  // for it and brings the box being typed in into view, with room under it for the next box and the button.
+  React.useEffect(() => {
+    if (Platform.OS === 'web') return undefined;
+    const revealFocusedInput = (height: number) => {
+      const input = TextInput.State.currentlyFocusedInput?.();
+      input?.measureInWindow?.((_x: number, y: number, _w: number, h: number) => {
+        const visibleBottom = Dimensions.get('window').height - height;
+        const wantedBottom = y + h + 140;
+        if (wantedBottom > visibleBottom) {
+          scrollRef.current?.scrollTo({ y: scrollYRef.current + wantedBottom - visibleBottom, animated: true });
+        }
+      });
+    };
+    const shown = Keyboard.addListener('keyboardDidShow', (event) => {
+      const height = event.endCoordinates.height;
+      setKeyboardHeight(height);
+      setTimeout(() => revealFocusedInput(height), 50);
+    });
+    const hidden = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => {
+      shown.remove();
+      hidden.remove();
+    };
+  }, []);
   const { colors, isDarkMode, isAndroidStatusBarEnabled } = useTheme();
   const {
     session,
@@ -172,8 +200,10 @@ export default function AccountScreen() {
       style={[styles.container, { backgroundColor: colors.background }]}
       contentContainerStyle={{
         paddingTop: topContentInset,
-        paddingBottom: insets.bottom + 32,
+        paddingBottom: insets.bottom + 32 + keyboardHeight,
       }}
+      onScroll={(event) => { scrollYRef.current = event.nativeEvent.contentOffset.y; }}
+      scrollEventThrottle={32}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="none"
     >

@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Dimensions, Platform } from 'react-native';
 
 export const clampNumber = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
@@ -39,9 +39,25 @@ export const COMPACT_VIEWPORT_HEIGHT = 760;
 
 export const COMPACT_STAGE_HEIGHT = 700;
 
+// A tablet app held sideways takes the wide (computer) layout instead of a stretched phone one. Tried on the
+// test accounts first: the account sets this switch (features/shared/tabletLayout.ts).
+let nativeTabletWideLayoutOn = false;
+export const setNativeTabletWideLayout = (on: boolean) => {
+  nativeTabletWideLayoutOn = on;
+};
+
+// A phone held sideways is too short for the wide layout, so the short side must be tablet-sized too.
+export const isNativeWideTablet = (width: number, height?: number) => {
+  if (Platform.OS === 'web' || !nativeTabletWideLayoutOn) return false;
+  const screenHeight = height ?? Dimensions.get('window').height;
+  return width > screenHeight && Math.min(width, screenHeight) >= 600 && width >= 900;
+};
+
 // Pass height when tablet web must remain on the mobile layout path.
 export const isDesktopWebWidth = (width: number, threshold = DESKTOP_WEB_MIN_WIDTH, height?: number) =>
-  Platform.OS === 'web' && width >= threshold && !(height != null && isTabletWebViewport(width, height));
+  isNativeWideTablet(width, height)
+    ? width >= threshold
+    : Platform.OS === 'web' && width >= threshold && !(height != null && isTabletWebViewport(width, height));
 
 export const isCompactViewport = (
   width: number,
@@ -53,8 +69,9 @@ export const isCompactViewport = (
   return width < widthThreshold || height < heightThreshold;
 };
 
+// The app's own column: the whole screen on the web and on a tablet on the wide layout, 800 wide otherwise.
 export const getWebAppContentMaxWidth = (windowWidth: number) => {
-  if (Platform.OS !== 'web') return 800;
+  if (Platform.OS !== 'web' && !isNativeWideTablet(windowWidth)) return 800;
 
   return windowWidth;
 };

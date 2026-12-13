@@ -72,6 +72,8 @@ interface TypingViewProps {
   // Audio Mode (the same switch matching uses): the French word is hidden, the English one
   // is spoken, and the student types what they hear.
   audioMode?: boolean;
+  // Shown on the left of the counters row on a phone, like a Writing battle.
+  lessonTitle?: string;
 
   practiceSheetReady?: boolean;
   layoutHeight?: number;
@@ -227,6 +229,7 @@ export default function TypingView({
   keyboardVisible = false,
   isDesktopWeb: isDesktopWebProp,
   audioMode = false,
+  lessonTitle,
   practiceSheetReady = true,
   layoutHeight,
   forceAndroidLayout = false,
@@ -874,6 +877,10 @@ export default function TypingView({
             </View>
 
             <View style={[styles.writeMetricsRow, styles.writeMetricsRowMobile, timer?.on && { gap: 10 }]}>
+              {/* With the timer on, the row needs all its width for the counters. */}
+              {lessonTitle && !timer?.on ? (
+                <Text style={[styles.writeLessonTitle, { color: theme.subText }]} numberOfLines={2}>{lessonTitle}</Text>
+              ) : null}
               <View style={[styles.writeMetricsGroup, timer?.on && { gap: 10 }]}>
                 {/* On a phone the row has no room for Best too; the end screen shows it. */}
                 {timer?.on && (
@@ -2294,6 +2301,12 @@ const styles = StyleSheet.create({
 
   writeMetricsRowMobile: {
     justifyContent: 'flex-end',
+  },
+  writeLessonTitle: {
+    flex: 1,
+    minWidth: 0,
+    fontSize: 14,
+    fontWeight: '800',
   },
   writeTaskLabel: {
     fontSize: 11,

@@ -13,7 +13,7 @@ import {
 import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/native';
 import { battleWordsFrom, pickWritingWords } from '../battle/battleLogic';
 import { useAccount } from '../account/AccountContext';
-import { canSeeChallenges } from '../play/challengesAccess';
+import { canOpenChallengesPage } from '../play/challengesAccess';
 import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -264,7 +264,7 @@ export default function VocabularyScreen() {
   const battleGame: 'matching' | 'writing' = route.params?.game === 'writing' ? 'writing' : 'matching';
   // With Challenges, Vocab Rush lives there instead of on this page.
   const { session } = useAccount();
-  const challengesOn = canSeeChallenges(session);
+  const challengesOn = canOpenChallengesPage(session);
   const { isDarkMode, colors, vocabLessonCardView, updateVocabLessonCardView, isAndroidStatusBarEnabled } = useTheme();
   const appCopy = getMenuCopy();
   const copy = appCopy.vocabulary;

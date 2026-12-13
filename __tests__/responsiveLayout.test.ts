@@ -158,3 +158,22 @@ describe('getBottomSafeAreaInset', () => {
     expect(getBottomSafeAreaInset(10, 24)).toBe(24);
   });
 });
+
+describe('a tablet held sideways', () => {
+  const { isDesktopWebWidth, isNativeWideTablet, setNativeTabletWideLayout, getWebAppContentMaxWidth } = require('../features/shared/responsiveLayout');
+  afterEach(() => setNativeTabletWideLayout(false));
+
+  it('keeps the phone layout until the switch is on', () => {
+    expect(isNativeWideTablet(1280, 800)).toBe(false);
+    expect(isDesktopWebWidth(1280, undefined, 800)).toBe(false);
+    expect(getWebAppContentMaxWidth(1280)).toBe(800);
+  });
+
+  it('takes the wide layout on a sideways tablet only, never on a phone or an upright tablet', () => {
+    setNativeTabletWideLayout(true);
+    expect(isNativeWideTablet(1280, 800)).toBe(true);
+    expect(isDesktopWebWidth(1280, undefined, 800)).toBe(true);
+    expect(isNativeWideTablet(800, 1280)).toBe(false);
+    expect(isNativeWideTablet(915, 412)).toBe(false);
+  });
+});

@@ -31,6 +31,7 @@ import {
   BattleGameHeader,
   ChunkyButton,
   CodeInput,
+  PasteCodeButton,
   CodeTiles,
   CountdownPill,
   GuestNameCard,
@@ -126,10 +127,12 @@ function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished
   );
 }
 
-// The game, the topic and the code, never the player's name: "Join my Ellie battle: Grammar - Présent simple. Code: K7QPZ".
+// The game, the topic and the code, never the player's name, then how to join: copy the message and tap
+// Paste the code in Ellie, which finds the code after "Code:".
 export const battleShareMessage = (code: string, game?: BattleGameKind, topic?: string) => {
   const what = [game ? BATTLE_GAME_INFO[game].name : '', topic?.trim() ?? ''].filter(Boolean).join(' - ');
-  return what ? `Join my Ellie battle: ${what}. Code: ${code}` : `Join my Ellie battle: ${code}`;
+  const title = what ? `Join my Ellie battle: ${what}. Code: ${code}` : `Join my Ellie battle. Code: ${code}`;
+  return `${title}\nCopy this message, then in Ellie: Challenges > Paste the code.`;
 };
 
 // The web can share only where the browser offers it; phones always can.
@@ -369,6 +372,7 @@ export default function BattleScreen() {
             Type the code from the player who started it. One try, and the clock starts at once.
           </Text>
           <CodeInput value={typedCode} onChange={(value) => setTypedCode(cleanBattleCode(value))} onSubmit={submit} />
+          {!typedCode ? <PasteCodeButton onCode={setTypedCode} /> : null}
           {isGuest ? <GuestNameCard identity={guestIdentity} onChange={setGuestIdentity} /> : null}
           <ChunkyButton label="Play" icon="play-arrow" onPress={submit} disabled={!ready} style={styles.fullWidth} />
         </View>

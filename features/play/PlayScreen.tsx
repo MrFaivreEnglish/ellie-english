@@ -14,7 +14,7 @@ import { triggerSelectionHaptic } from '../shared/haptics';
 import useReducedMotion from '../shared/useReducedMotion';
 import { getKnownVocabularyWords, MAX_VOCAB_RUSH_WORDS } from '../vocabulary/knownWords';
 import { MAX_XP_PER_PAIR } from '../vocabulary/vocabRush/VocabRushGame';
-import { BATTLE_COLORS, ChunkyButton, CodeInput, StartBattleChoices } from '../battle/BattleParts';
+import { BATTLE_COLORS, ChunkyButton, CodeInput, PasteCodeButton, StartBattleChoices } from '../battle/BattleParts';
 import { cleanBattleCode, isCompleteBattleCode, type BattleGameKind } from '../battle/battleLogic';
 import { GUEST_BATTLES_OPEN } from './challengesAccess';
 
@@ -97,7 +97,16 @@ export default function PlayScreen() {
               <>
                 <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>Got a code?</Text>
                 <CodeInput value={code} onChange={(value) => setCode(cleanBattleCode(value))} onSubmit={join} />
-                <ChunkyButton label="Join" icon="login" onPress={join} disabled={!codeReady} />
+                {code ? (
+                  <ChunkyButton label="Join" icon="login" onPress={join} disabled={!codeReady} />
+                ) : (
+                  <PasteCodeButton
+                    onCode={(pasted) => {
+                      triggerSelectionHaptic();
+                      navigation.navigate('Battle', { code: pasted, join: true });
+                    }}
+                  />
+                )}
               </>
             ) : null}
 
