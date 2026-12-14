@@ -32,14 +32,14 @@ describe('Chapters search', () => {
     const word = chapter.title.split(/[:\s]+/).filter((part) => part.length > 4).slice(-1)[0];
     const screen = await renderScreen();
 
-    fireEvent.changeText(screen.getByLabelText('Search chapters and lessons'), word);
+    fireEvent.changeText(screen.getByPlaceholderText('Search chapters and lessons'), word);
     expect(screen.getAllByLabelText(new RegExp(`^Open .*${word}`, 'i')).length).toBeGreaterThan(0);
     expect(screen.queryByLabelText(`Open ${level.lessons[0].title}`)).toBeNull();
   });
 
   it('says when nothing matches, and clears', async () => {
     const screen = await renderScreen();
-    fireEvent.changeText(screen.getByLabelText('Search chapters and lessons'), 'zzqqxx');
+    fireEvent.changeText(screen.getByPlaceholderText('Search chapters and lessons'), 'zzqqxx');
     expect(screen.getByText('Nothing found for "zzqqxx".')).toBeTruthy();
     fireEvent.press(screen.getByLabelText('Clear the search'));
     expect(screen.queryByText(/Nothing found/)).toBeNull();

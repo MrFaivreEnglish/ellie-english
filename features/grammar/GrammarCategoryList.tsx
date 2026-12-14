@@ -11,7 +11,7 @@ import {
   useWindowDimensions
 } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import Animated, { FadeIn, FadeInDown, FadeOut } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import {
   getBottomSafeAreaInset,
   getDesktopContentMaxWidth,
@@ -20,12 +20,12 @@ import {
   NARROW_TRAY_WIDTH,
 } from '../shared/responsiveLayout';
 import { useSpringPress } from '../shared/useSpringPress';
-import { useSearchFocusAnimation } from '../shared/useSearchFocusAnimation';
 import FloatingIcon from '../shared/FloatingIcon';
+import SearchBox from '../shared/SearchBox';
 import { useTheme, type ThemeColors } from '../settings/ThemeContext';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
-import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
+import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import BackButton from '../shared/BackButton';
 import { createMixedGrammarLesson } from '../../content/lessons/grammarRegistry';
@@ -601,10 +601,6 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
   const trayActionColor = trayColors.action;
   const trayStartEnabledBackground = trayColors.startBackground;
   const trayStartEnabledText = trayColors.startText;
-  const searchSurfaceColor = studySurface.search;
-  const searchBorderColor = studySurface.searchBorder;
-  const searchActiveColor = studySurface.searchActive;
-  const searchFocusAnim = useSearchFocusAnimation(!!search.trim(), searchBorderColor, searchActiveColor);
   const visibleGrammarSections = grammarCategories
     .map((level) => ({
       key: level.group,
@@ -708,74 +704,7 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
             </Text>
           )}
 
-          <Animated.View
-            style={[
-              styles.searchShell,
-              getInsetSurfaceStyle(colors, isDarkMode),
-              {
-                backgroundColor: searchSurfaceColor,
-                borderRadius: uiRadii.control,
-              },
-
-              desktopScale > 1 && { borderRadius: Math.round(uiRadii.control * desktopScale) },
-              searchFocusAnim.animatedStyle,
-            ]}
-          >
-            <TextInput
-              value={search}
-              onChangeText={setSearch}
-              onFocus={searchFocusAnim.onFocus}
-              onBlur={searchFocusAnim.onBlur}
-              placeholder={copy.searchPlaceholder}
-              placeholderTextColor={colors.secondaryText}
-              style={[
-                styles.searchInput,
-                {
-                  backgroundColor: 'transparent',
-                  color: colors.text,
-                  borderWidth: 0,
-                  paddingRight: 45,
-                  paddingLeft: 44,
-                  paddingVertical: 14,
-                  fontSize: 16,
-                },
-
-                desktopScale > 1 && {
-                  minHeight: Math.round(46 * desktopScale),
-                  paddingRight: Math.round(45 * desktopScale),
-                  paddingLeft: Math.round(44 * desktopScale),
-                  paddingVertical: Math.round(14 * desktopScale),
-                },
-              ]}
-            />
-
-            <View
-              style={[
-                styles.searchIconWrap,
-                desktopScale > 1 && { left: Math.round(16 * desktopScale), width: Math.round(24 * desktopScale) },
-              ]}
-            >
-              <MaterialIcons name="search" size={Math.round(20 * desktopScale)} color={searchActiveColor} />
-            </View>
-
-            {search.length > 0 && (
-              <Animated.View
-                entering={FadeIn.duration(140)}
-                exiting={FadeOut.duration(110)}
-                style={[
-                  styles.searchClearButton,
-                  desktopScale > 1 && { right: Math.round(18 * desktopScale), width: Math.round(40 * desktopScale) },
-                ]}
-              >
-                <TouchableOpacity
-                  onPress={() => setSearch('')}
-                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                >
-                  <MaterialIcons name="close" size={Math.round(20 * desktopScale)} color={searchActiveColor} />
-                </TouchableOpacity>
-              </Animated.View>
-            )}
-          </Animated.View>
+          <SearchBox value={search} onChange={setSearch} placeholder={copy.searchPlaceholder} desktopScale={desktopScale} />
 
           {!hasGrammarLessons && (
             <View style={[styles.searchEmptyState, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -1120,36 +1049,6 @@ const styles = StyleSheet.create({
   },
   headerSelectTextCompact: {
     fontSize: 12.5,
-  },
-  searchShell: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    marginBottom: 20,
-    borderWidth: 1.5,
-    borderRadius: uiRadii.control,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  searchInput: { minHeight: 46, padding: 14, fontSize: 16 },
-  searchIconWrap: {
-    position: 'absolute',
-    left: 16,
-    top: 0,
-    bottom: 0,
-    width: 24,
-    paddingTop: 15,
-    paddingBottom: 15,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  searchClearButton: {
-    position: 'absolute',
-    right: 18,
-    top: 0,
-    bottom: 0,
-    width: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
   },
   searchEmptyState: {
     alignItems: 'center',

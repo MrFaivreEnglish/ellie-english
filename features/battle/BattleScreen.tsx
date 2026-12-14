@@ -556,7 +556,6 @@ export default function BattleScreen() {
               {renderPlayers()}
             </View>
             {renderOverall(results)}
-            {results?.isCreator ? renderNextGameChoice(step.roomCode) : null}
           </View>
         );
       case 'playing':

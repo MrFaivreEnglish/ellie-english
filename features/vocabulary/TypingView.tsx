@@ -775,9 +775,9 @@ export default function TypingView({
     ));
 
     const promptMinHeight = Math.round(clampNumber(
-      responsiveHeight * (keyboardMode ? 0.20 : 0.16),
-      keyboardMode ? 100 : 94,
-      keyboardMode ? 172 : 150
+      responsiveHeight * (keyboardMode ? 0.26 : 0.2),
+      keyboardMode ? 140 : 130,
+      keyboardMode ? 190 : 180
     ));
     // Native and mobile-web differ only by how much room is actually measured
     // (responsiveHeight/keyboardMode), not by a separate per-OS number, the phone-size
@@ -789,7 +789,7 @@ export default function TypingView({
     const contentHorizontalPadding = 0;
     const contentBottomPadding = scaleValue(keyboardMode ? 44 : shouldReserveKeyboardSpace ? 24 : 16, webScale);
     const answerMarginTop = scaleValue(keyboardMode ? 4 : 12, webScale);
-    const inputVerticalPadding = scaleValue(keyboardMode ? 12 : 13, webScale);
+    const inputVerticalPadding = scaleValue(keyboardMode ? 16 : 17, webScale);
     const inputFontSize = scaleValue(keyboardMode ? 19 : 20, webScale);
     const checkButtonMobileStyle = {
       minHeight: scaleValue(keyboardMode ? 50 : 54, webScale),
@@ -986,8 +986,7 @@ export default function TypingView({
               {
                 minHeight: promptMinHeight,
                 justifyContent: 'center',
-                // Sits the word lower in its box, opening up space above it.
-                paddingTop: scaleValue(18, webScale),
+                paddingTop: scaleValue(24, webScale),
               },
             ]}
           >

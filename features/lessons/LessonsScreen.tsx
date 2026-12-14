@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert, AppState, View, StyleSheet, ScrollView, TextInput, TouchableOpacity, Linking, Platform, useWindowDimensions } from 'react-native';
+import { Alert, AppState, View, StyleSheet, ScrollView, TouchableOpacity, Linking, Platform, useWindowDimensions } from 'react-native';
+import SearchBox from '../shared/SearchBox';
 import { normalizeSearchText } from '../home/searchContent';
 import BackButton from '../shared/BackButton';
 import Text from '../shared/ThemedText';
@@ -530,30 +531,13 @@ export default function LessonsScreen() {
         </TouchableOpacity>
       </View>
 
-      <View
-        style={[
-          styles.searchBar,
-          isScaledLayout && { marginHorizontal: Math.round(16 * desktopScale), marginBottom: Math.round(16 * desktopScale) },
-          { backgroundColor: colors.card, borderColor: colors.border },
-        ]}
-      >
-        <MaterialIcons name="search" size={22} color={colors.secondaryText} />
-        <TextInput
-          value={search}
-          onChangeText={setSearch}
-          placeholder={viewMode === 'chapters' ? 'Search chapters and lessons' : 'Search resources'}
-          placeholderTextColor={colors.secondaryText}
-          style={[styles.searchInput, { color: colors.text }]}
-          autoCorrect={false}
-          returnKeyType="search"
-          accessibilityLabel={viewMode === 'chapters' ? 'Search chapters and lessons' : 'Search resources'}
-        />
-        {search ? (
-          <TouchableOpacity onPress={() => setSearch('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear the search">
-            <MaterialIcons name="close" size={20} color={colors.secondaryText} />
-          </TouchableOpacity>
-        ) : null}
-      </View>
+      <SearchBox
+        value={search}
+        onChange={setSearch}
+        placeholder={viewMode === 'chapters' ? 'Search chapters and lessons' : 'Search resources'}
+        desktopScale={desktopScale}
+        style={[{ marginTop: 0 }, isScaledLayout && { marginHorizontal: Math.round(16 * desktopScale) }]}
+      />
 
       {nothingFound ? (
         <Text style={[styles.noResults, { color: colors.secondaryText }]}>{`Nothing found for "${search.trim()}".`}</Text>
@@ -971,23 +955,6 @@ const styles = StyleSheet.create({
   collapseAllText: {
     fontSize: 13,
     fontWeight: '700',
-  },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderWidth: 1,
-    borderRadius: uiRadii.pill,
-    paddingHorizontal: 14,
-    minHeight: 46,
-    marginHorizontal: 16,
-    marginBottom: 16,
-  },
-  searchInput: {
-    flex: 1,
-    fontSize: 16,
-    fontWeight: '600',
-    paddingVertical: 10,
   },
   noResults: {
     textAlign: 'center',

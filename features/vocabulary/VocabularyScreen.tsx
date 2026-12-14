@@ -14,14 +14,13 @@ import { useNavigation, useFocusEffect, useRoute } from '@react-navigation/nativ
 import { battleWordsFrom, pickWritingWords } from '../battle/battleLogic';
 import { useAccount } from '../account/AccountContext';
 import { canOpenChallengesPage } from '../play/challengesAccess';
-import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
+import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
+import SearchBox from '../shared/SearchBox';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useTheme } from '../settings/ThemeContext';
 import BackButton from '../shared/BackButton';
 import MyWordsPill from '../shared/MyWordsPill';
-import { useSearchFocusAnimation } from '../shared/useSearchFocusAnimation';
 import {
   DESKTOP_WEB_MIN_WIDTH,
   getBottomSafeAreaInset,
@@ -47,7 +46,6 @@ import {
   normalizeFlashcardLessonKey,
 } from './flashcardProgressStorage';
 import {
-  getInsetSurfaceStyle,
   getPanelStyle,
   getSelectionTrayColors,
   getSoftShadow,
@@ -595,10 +593,6 @@ export default function VocabularyScreen() {
   const selectionScrollPadding = selectionMode
     ? selectedLessons.length > 0 ? 150 : 96
     : 18;
-  const searchSurfaceColor = studySurface.search;
-  const searchBorderColor = studySurface.searchBorder;
-  const searchActiveColor = studySurface.searchActive;
-  const searchFocusAnim = useSearchFocusAnimation(!!searchText.trim(), searchBorderColor, searchActiveColor);
 
   const sectionListData = useMemo<LessonSection[]>(() =>
     visibleSections.map((category) => {
@@ -778,77 +772,14 @@ export default function VocabularyScreen() {
           </Text>
         )}
 
-        <Animated.View
-          style={[
-            styles.searchShell,
-            getInsetSurfaceStyle(colors, isDarkMode),
-            {
-              backgroundColor: searchSurfaceColor,
-              borderRadius: uiRadii.control,
-            },
-
-            { borderRadius: Math.round(uiRadii.control * desktopScale) },
-            searchFocusAnim.animatedStyle,
-          ]}
-        >
-          <TextInput
-            value={searchText}
-            onChangeText={setSearchText}
-            onFocus={searchFocusAnim.onFocus}
-            onBlur={searchFocusAnim.onBlur}
-            placeholder={copy.searchPlaceholder}
-            placeholderTextColor={colors.secondaryText}
-            style={[
-              styles.searchInput,
-              {
-                backgroundColor: 'transparent',
-                color: colors.text,
-                borderWidth: 0,
-                paddingRight: 45,
-                paddingLeft: 44,
-                paddingVertical: 14,
-                fontSize: 16,
-              },
-
-
-              {
-                minHeight: Math.round(46 * desktopScale),
-                paddingRight: Math.round(45 * desktopScale),
-                paddingLeft: Math.round(44 * desktopScale),
-                paddingVertical: Math.round(14 * desktopScale),
-              },
-            ]}
-          />
-
-          <View
-            style={[
-              styles.searchIconWrap,
-              { left: Math.round(16 * desktopScale), width: Math.round(24 * desktopScale) },
-            ]}
-          >
-            <MaterialIcons name="search" size={Math.round(20 * desktopScale)} color={searchActiveColor} />
-          </View>
-
-          {searchText.length > 0 && (
-            <Animated.View
-              entering={FadeIn.duration(140)}
-              exiting={FadeOut.duration(110)}
-              style={[
-                styles.searchClearButton,
-                { right: Math.round(18 * desktopScale), width: Math.round(40 * desktopScale) },
-              ]}
-            >
-              <TouchableOpacity
-                onPress={() => setSearchText('')}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                accessibilityRole="button"
-                accessibilityLabel={copy.clearSearch}
-              >
-                <MaterialIcons name="close" size={Math.round(20 * desktopScale)} color={searchActiveColor} />
-              </TouchableOpacity>
-            </Animated.View>
-          )}
-        </Animated.View>
+        <SearchBox
+          value={searchText}
+          onChange={setSearchText}
+          placeholder={copy.searchPlaceholder}
+          clearLabel={copy.clearSearch}
+          desktopScale={desktopScale}
+          style={{ marginBottom: 14 }}
+        />
 
         <View style={[styles.newFilterRow, styles.newFilterRowSpacing, viewMode === 'abc' && styles.newFilterRowSpacingAbc]}>
           <View ref={sortAnchorRef}>
@@ -1354,36 +1285,6 @@ const styles = StyleSheet.create({
   },
   difficultyMenuText: { fontSize: 15, fontWeight: '700' },
   difficultyMenuLabel: { fontSize: 13, fontWeight: '700' },
-  searchShell: {
-    marginHorizontal: 16,
-    marginTop: 10,
-    marginBottom: 14,
-    borderWidth: 1.5,
-    borderRadius: uiRadii.control,
-    overflow: 'hidden',
-    position: 'relative',
-  },
-  searchInput: { minHeight: 46, padding: 14, fontSize: 16 },
-  searchIconWrap: {
-    position: 'absolute',
-    left: 16,
-    top: 0,
-    bottom: 0,
-    width: 24,
-    paddingTop: 15,
-    paddingBottom: 15,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  searchClearButton: {
-    position: 'absolute',
-    right: 18,
-    top: 0,
-    bottom: 0,
-    width: 40,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
   newFilterRowSpacing: {
     paddingHorizontal: 16,
   },

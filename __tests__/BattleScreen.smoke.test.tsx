@@ -106,6 +106,14 @@ const game = {
 
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
+const playOwnGame = async (screen: ReturnType<typeof render>) => {
+  mockJoin.mockResolvedValue(game);
+  fireEvent.press(screen.getAllByText('Play').slice(-1)[0]);
+  await flush();
+  act(() => mockGame.finish?.());
+  await flush();
+};
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockSession.current = { token: 't', user: { id: 'me-id' } };
@@ -360,6 +368,8 @@ describe('BattleScreen', () => {
     const screen = render(<BattleScreen />);
     await flush();
 
+    expect(screen.queryByText('New game, same code')).toBeNull();
+    await playOwnGame(screen);
     expect(screen.getByText('New game, same code')).toBeTruthy();
     fireEvent.press(screen.getAllByLabelText('Start a Grammar battle').slice(-1)[0]);
     expect(mockNavigate).toHaveBeenCalledWith('BattleGrammarPicker', { room: 'K7QPZ' });
@@ -431,6 +441,8 @@ describe('BattleScreen', () => {
     const screen = render(<BattleScreen />);
     await flush();
     expect(mockCreate).toHaveBeenCalledWith(first, 6);
+    expect(screen.queryByText('Series · 1 game left')).toBeNull();
+    await playOwnGame(screen);
     expect(screen.getByText('Series · 1 game left')).toBeTruthy();
 
     mockCreate.mockResolvedValue('M8RTW');
@@ -439,6 +451,8 @@ describe('BattleScreen', () => {
     await flush();
     expect(mockCreate).toHaveBeenLastCalledWith({ ...second, room: 'K7QPZ' }, 6);
     expect(screen.queryByText(/Series ·/)).toBeNull();
+    expect(screen.queryByText('New game, same code')).toBeNull();
+    await playOwnGame(screen);
     expect(screen.getByText('New game, same code')).toBeTruthy();
   });
 
