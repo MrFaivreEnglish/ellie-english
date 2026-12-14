@@ -438,7 +438,7 @@ export default function BattleScreen() {
       <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
         {`Pick the next game. Everyone uses ${roomCode} again, and players on the results screen get a Play button.`}
       </Text>
-      <StartBattleChoices onPick={(game) => openTopicPicker(game, roomCode)} onPickTheme={() => openThemePicker(roomCode)} />
+      <StartBattleChoices onPick={(game) => openTopicPicker(game, roomCode)} onPickTheme={() => openThemePicker()} />
     </View>
   );
 
@@ -523,7 +523,9 @@ export default function BattleScreen() {
           <View>
             <View style={hero}>
               <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
-                {step.round > 1 ? `Same code · Game ${step.round}` : 'Share this code'}
+                {tournament
+                  ? `${tournament.title} · game ${tournament.races - series.length} of ${tournament.races}`
+                  : step.round > 1 ? `Same code · Game ${step.round}` : 'Share this code'}
               </Text>
               <CodeTiles code={step.roomCode} />
               <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" />

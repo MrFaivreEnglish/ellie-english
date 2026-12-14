@@ -36,7 +36,7 @@ import {
 
 const bundledChapterLinks = normalizeChapterLinkOverrides(require('../../content/lessons/customChapterLinks.json'));
 
-const KIND_LABEL: Record<BattleCup['kind'], string> = { year: 'School year', vocabulary: 'Vocabulary', grammar: 'Grammar' };
+const KIND_LABEL: Record<BattleCup['kind'], string> = { year: 'School years', vocabulary: 'Vocabulary', grammar: 'Grammar' };
 const KIND_ORDER: BattleCup['kind'][] = ['year', 'vocabulary', 'grammar'];
 
 const PODIUM = [
@@ -60,6 +60,11 @@ const GROUP_EMOJI: Record<string, string> = {
 };
 const VOCABULARY_COLORS = ['#FF8A5B', '#14A38B', '#8B6CF0', '#E8A317', '#1C7ED6', '#E0457B', '#2FB36A', '#F06292'];
 const GRAMMAR_COLORS = ['#2FB36A', '#1C7ED6', '#8B6CF0'];
+const isLight = (color: string) => {
+  const hex = color.slice(1, 7);
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  return 0.299 * r + 0.587 * g + 0.114 * b > 0.62;
+};
 const leadingEmoji = (title: string) => /^\p{Extended_Pictographic}/u.test(title) ? [...title][0] : undefined;
 
 type YearLink = Parameters<typeof yearThemes>[1][number];
@@ -124,6 +129,7 @@ export default function BattleThemePicker() {
   const reducedMotion = useReducedMotion();
   const cups = useBattleCups();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [openGroup, setOpenGroup] = useState<string | null>(null);
 
   const playCup = useCallback((cup: BattleCup) => {
     triggerSelectionHaptic();
@@ -228,17 +234,70 @@ export default function BattleThemePicker() {
             ))}
           </View>
         </View>
-        {groups.map((group) => (
-          <View key={group.key} style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">{KIND_LABEL[group.kind]}</Text>
-              <View style={[styles.namePill, { backgroundColor: isDarkMode ? '#F1F3F8' : '#1E2235' }]}>
-                <Text style={[styles.namePillText, { color: isDarkMode ? '#1E2235' : '#FFFFFF' }]} numberOfLines={1}>{group.cups[0].icon && group.kind !== 'year' ? `${group.cups[0].icon} ${group.name}` : group.name}</Text>
+        {KIND_ORDER.map((kind) => {
+          const inKind = groups.filter((group) => group.kind === kind);
+          if (!inKind.length) return null;
+          const open = inKind.find((group) => group.key === openGroup);
+          return (
+            <View key={kind} style={styles.section}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">{KIND_LABEL[kind]}</Text>
+              <View style={styles.groupGrid}>
+                {inKind.map((group) => {
+                  const fill = (group.cups[0].color ?? BATTLE_COLORS.button).slice(0, 7);
+                  const ink = isLight(fill) ? '#1E2235' : '#FFFFFF';
+                  const selected = group.key === openGroup;
+                  return (
+                    <Pressable
+                      key={group.key}
+                      onPress={() => {
+                        triggerSelectionHaptic();
+                        setOpenGroup(selected ? null : group.key);
+                        setOpenId(null);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded: selected }}
+                      accessibilityLabel={`${group.name}, ${group.cups.length} tournament${group.cups.length > 1 ? 's' : ''}`}
+                      style={({ pressed }) => [
+                        styles.groupCard,
+                        kind === 'year' ? styles.yearCard : null,
+                        {
+                          backgroundColor: fill,
+                          borderColor: selected ? colors.text : 'transparent',
+                          boxShadow: `0px ${pressed ? 1 : 4}px 0px rgba(0,0,0,0.25)`,
+                          transform: [{ translateY: pressed && !reducedMotion ? 3 : 0 }],
+                        },
+                      ]}
+                    >
+                      {kind === 'year' ? (
+                        <Text style={[styles.yearName, { color: ink }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.5}>{group.name}</Text>
+                      ) : (
+                        <View style={styles.groupHead}>
+                          <Text style={styles.groupEmoji}>{group.cups[0].icon ?? '🏆'}</Text>
+                          <Text style={[styles.groupName, { color: ink }]} numberOfLines={2}>{group.name}</Text>
+                        </View>
+                      )}
+                      <View style={styles.groupFoot}>
+                        <Text style={[styles.groupCount, { color: ink }]}>{`${group.cups.length} tournament${group.cups.length > 1 ? 's' : ''}`}</Text>
+                        <MaterialIcons name={selected ? 'expand-less' : 'expand-more'} size={22} color={ink} />
+                      </View>
+                    </Pressable>
+                  );
+                })}
               </View>
+              {open ? (
+                <View style={styles.cupList}>
+                  <View style={styles.sectionHeader}>
+                    <Text style={[styles.listTitle, { color: colors.text }]}>{KIND_LABEL[kind] === 'School years' ? 'School year' : KIND_LABEL[kind]}</Text>
+                    <View style={[styles.namePill, { backgroundColor: isDarkMode ? '#F1F3F8' : '#1E2235' }]}>
+                      <Text style={[styles.namePillText, { color: isDarkMode ? '#1E2235' : '#FFFFFF' }]} numberOfLines={1}>{open.name}</Text>
+                    </View>
+                  </View>
+                  {open.cups.map(renderCup)}
+                </View>
+              ) : null}
             </View>
-            {group.cups.map(renderCup)}
-          </View>
-        ))}
+          );
+        })}
       </View>
     </ScrollView>
   );
@@ -257,6 +316,17 @@ const styles = StyleSheet.create({
   podiumBlock: { alignSelf: 'stretch', borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', justifyContent: 'center' },
   podiumPlace: { fontWeight: '900' },
   section: { gap: 12, marginTop: 24 },
+  groupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  groupCard: { flexGrow: 1, flexBasis: '30%', minHeight: 92, borderRadius: 20, borderWidth: 3, padding: 12, justifyContent: 'space-between', gap: 6 },
+  yearCard: { flexBasis: '45%', minHeight: 110 },
+  yearName: { fontSize: 44, fontWeight: '900', lineHeight: 50 },
+  groupHead: { gap: 4 },
+  groupEmoji: { fontSize: 24 },
+  groupName: { fontSize: 15, fontWeight: '900', lineHeight: 19 },
+  groupFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  groupCount: { fontSize: 12, fontWeight: '800', opacity: 0.9 },
+  cupList: { gap: 12, marginTop: 6 },
+  listTitle: { fontSize: 18, fontWeight: '900' },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   sectionTitle: { fontSize: 22, fontWeight: '900' },
   namePill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, flexShrink: 1 },

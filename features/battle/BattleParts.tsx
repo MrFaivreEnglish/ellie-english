@@ -608,13 +608,15 @@ export function StartBattleChoices({ onPick, onPickTheme }: { onPick: (game: Bat
         >
           {entry.key === 'theme' ? (
             <View style={styles.roundsBadge}>
-              <Text style={styles.roundsText}>4 ROUNDS</Text>
+              <Text style={styles.roundsText}>4-5 ROUNDS</Text>
             </View>
           ) : null}
-          <View style={styles.gridIcon}>
-            <MaterialIcons name={entry.icon} size={30} color="#FFFFFF" />
+          <View style={styles.gridHead}>
+            <View style={styles.gridIcon}>
+              <MaterialIcons name={entry.icon} size={22} color="#FFFFFF" />
+            </View>
+            <Text style={styles.gridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{entry.title}</Text>
           </View>
-          <Text style={styles.gridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{entry.title}</Text>
           <Text style={styles.gridLine}>{entry.line}</Text>
         </Pressable>
       ))}
@@ -624,11 +626,12 @@ export function StartBattleChoices({ onPick, onPickTheme }: { onPick: (game: Bat
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 6 },
-  gridTile: { flexGrow: 1, flexBasis: '45%', minHeight: 160, borderRadius: 22, padding: 16, gap: 6 },
-  gridIcon: { width: 52, height: 52, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
-  gridTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
-  gridLine: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', lineHeight: 19 },
-  roundsBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: '#FFD43B', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, transform: [{ rotate: '4deg' }], zIndex: 1 },
+  gridTile: { flexGrow: 1, flexBasis: '45%', borderRadius: 20, paddingHorizontal: 12, paddingTop: 12, paddingBottom: 14, gap: 6 },
+  gridHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  gridIcon: { width: 36, height: 36, borderRadius: 11, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  gridTitle: { flex: 1, color: '#FFFFFF', fontSize: 18, fontWeight: '900' },
+  gridLine: { color: '#FFFFFF', fontSize: 13, fontWeight: '700', lineHeight: 17 },
+  roundsBadge: { position: 'absolute', top: -8, right: 10, backgroundColor: '#FFD43B', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, transform: [{ rotate: '4deg' }], zIndex: 1 },
   roundsText: { color: '#3D2A00', fontSize: 11, fontWeight: '900', letterSpacing: 0.6 },
   gameDot: { alignItems: 'center', justifyContent: 'center' },
   banner: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, paddingVertical: 20, paddingHorizontal: 18, marginTop: 8, marginBottom: 16, overflow: 'hidden' },
