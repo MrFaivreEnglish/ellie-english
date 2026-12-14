@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Alert, AppState, View, StyleSheet, ScrollView, TouchableOpacity, Linking, Platform, useWindowDimensions } from 'react-native';
+import { Alert, AppState, View, StyleSheet, ScrollView, TextInput, TouchableOpacity, Linking, Platform, useWindowDimensions } from 'react-native';
+import { normalizeSearchText } from '../home/searchContent';
 import BackButton from '../shared/BackButton';
 import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
@@ -381,6 +382,36 @@ export default function LessonsScreen() {
   const hasAnyOpen = viewMode === 'chapters' ? openChapterLevels.size > 0 : openResourceLevels.size > 0;
 
   const [scrollViewportHeight, setScrollViewportHeight] = useState(0);
+  const [search, setSearch] = useState('');
+  const query = normalizeSearchText(search.trim());
+  const matches = (...texts: (string | undefined)[]) => texts.some((text) => !!text && normalizeSearchText(text).includes(query));
+  const shownChapterCategories = effectiveChapterCategories
+    .map((category, levelIndex) => {
+      const indexed = category.lessons.map((lesson, index) => ({ lesson, index }));
+      if (!query || matches(category.title, levelName(category.title))) return { category, levelIndex, shown: indexed };
+      const shown = indexed.filter(({ lesson }) => {
+        const override = chapterLinkOverrideMap.get(makeChapterLinkOverrideId(category.title, lesson.title));
+        return matches(
+          lesson.title,
+          override?.displayTitle,
+          override?.appLink?.lessonTitle,
+          lesson.liveAppLink?.label,
+          lesson.liveAppLink?.lessonTitle,
+          ...(lesson.appLinks ?? []).flatMap((link) => [link.label, link.lessonTitle]),
+        );
+      });
+      return { category, levelIndex, shown };
+    })
+    .filter((entry) => entry.shown.length > 0);
+  const shownResourceCategories = resourceLinkCategories
+    .map((category) => ({
+      category,
+      shown: !query || matches(category.title, levelName(category.title))
+        ? category.resources
+        : category.resources.filter((resource) => matches(resource.title, resource.description)),
+    }))
+    .filter((entry) => entry.shown.length > 0);
+  const nothingFound = !!query && (viewMode === 'chapters' ? shownChapterCategories.length === 0 : shownResourceCategories.length === 0);
   const [scrollContentHeight, setScrollContentHeight] = useState(0);
   const [isNearScrollEnd, setIsNearScrollEnd] = useState(false);
   const canShowScrollHint = scrollContentHeight > scrollViewportHeight + 40 && !isNearScrollEnd;
@@ -499,8 +530,37 @@ export default function LessonsScreen() {
         </TouchableOpacity>
       </View>
 
-      {viewMode === 'chapters' && effectiveChapterCategories.map((category, levelIndex) => {
-        const isOpen = openChapterLevels.has(category.title);
+      <View
+        style={[
+          styles.searchBar,
+          isScaledLayout && { marginHorizontal: Math.round(16 * desktopScale), marginBottom: Math.round(16 * desktopScale) },
+          { backgroundColor: colors.card, borderColor: colors.border },
+        ]}
+      >
+        <MaterialIcons name="search" size={22} color={colors.secondaryText} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder={viewMode === 'chapters' ? 'Search chapters and lessons' : 'Search resources'}
+          placeholderTextColor={colors.secondaryText}
+          style={[styles.searchInput, { color: colors.text }]}
+          autoCorrect={false}
+          returnKeyType="search"
+          accessibilityLabel={viewMode === 'chapters' ? 'Search chapters and lessons' : 'Search resources'}
+        />
+        {search ? (
+          <TouchableOpacity onPress={() => setSearch('')} hitSlop={10} accessibilityRole="button" accessibilityLabel="Clear the search">
+            <MaterialIcons name="close" size={20} color={colors.secondaryText} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
+      {nothingFound ? (
+        <Text style={[styles.noResults, { color: colors.secondaryText }]}>{`Nothing found for "${search.trim()}".`}</Text>
+      ) : null}
+
+      {viewMode === 'chapters' && shownChapterCategories.map(({ category, levelIndex, shown }) => {
+        const isOpen = !!query || openChapterLevels.has(category.title);
         const levelColor = LEVEL_COLORS[levelIndex % LEVEL_COLORS.length];
         const levelHighlight = getLevelHighlight(category.lessons);
 
@@ -560,7 +620,7 @@ export default function LessonsScreen() {
                   isScaledLayout && { padding: Math.round(14 * desktopScale), gap: Math.round(10 * desktopScale) },
                 ]}
               >
-                {category.lessons.map((lesson, lessonIndex) => {
+                {shown.map(({ lesson, index: lessonIndex }) => {
                   const chapterLinkOverride = chapterLinkOverrideMap.get(
                     makeChapterLinkOverrideId(category.title, lesson.title)
                   );
@@ -766,8 +826,8 @@ export default function LessonsScreen() {
         );
       })}
 
-      {viewMode === 'resources' && resourceLinkCategories.map((category) => {
-        const isOpen = openResourceLevels.has(category.title);
+      {viewMode === 'resources' && shownResourceCategories.map(({ category, shown }) => {
+        const isOpen = !!query || openResourceLevels.has(category.title);
 
         return (
           <View
@@ -818,7 +878,7 @@ export default function LessonsScreen() {
                   isScaledLayout && { padding: Math.round(14 * desktopScale), gap: Math.round(10 * desktopScale) },
                 ]}
               >
-                {category.resources.map((resource, resourceIndex) => (
+                {shown.map((resource, resourceIndex) => (
                   <TouchableOpacity
                     key={resource.title}
                     style={[
@@ -911,6 +971,30 @@ const styles = StyleSheet.create({
   collapseAllText: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  searchBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: uiRadii.pill,
+    paddingHorizontal: 14,
+    minHeight: 46,
+    marginHorizontal: 16,
+    marginBottom: 16,
+  },
+  searchInput: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: '600',
+    paddingVertical: 10,
+  },
+  noResults: {
+    textAlign: 'center',
+    fontSize: 15,
+    fontWeight: '600',
+    marginHorizontal: 16,
+    marginBottom: 16,
   },
   modeToggle: {
     borderRadius: uiRadii.pill,
