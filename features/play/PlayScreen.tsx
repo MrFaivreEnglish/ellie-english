@@ -113,7 +113,13 @@ export default function PlayScreen() {
             {session ? (
               <>
                 <Text style={[styles.sectionLabel, styles.sectionGap, { color: colors.secondaryText }]}>Start a battle</Text>
-                <StartBattleChoices onPick={startBattle} />
+                <StartBattleChoices
+                  onPick={startBattle}
+                  onPickTheme={() => {
+                    triggerSelectionHaptic();
+                    navigation.navigate('BattleThemePicker');
+                  }}
+                />
               </>
             ) : (
               <View style={[styles.signIn, canJoin && styles.sectionGap]}>

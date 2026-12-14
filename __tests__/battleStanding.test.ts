@@ -18,6 +18,7 @@ const results = (players: BattlePlayer[]): BattleResults => ({
   roomCode: 'K7QPZ',
   round: 1,
   next: null,
+  overall: null,
   game: 'matching',
   lessonTitle: 'Animals',
   pairCount: 10,

@@ -70,15 +70,12 @@ export type BattleTopic = {
   lessonTitle: string;
   words: BattleWord[];
   exercises?: Exercise[];
-  // The next game on this code (the first game's code, which everyone already has).
   room?: string;
 };
 
 export type BattleGame = {
-  // This game's own code; roomCode is the one the players were given, the same for every game played on it.
   code: string;
   roomCode: string;
-  // 1 for the first game on the code, then 2, 3...
   round: number;
   game: BattleGameKind;
   lessonTitle: string;
@@ -114,7 +111,33 @@ export type BattlePlayer = {
   scoreMs: number | null;
 };
 
-// The next game started on the same code.
+export type BattleOverallRow = {
+  name: string;
+  isGuest: boolean;
+  avatarId: string | null;
+  colorId: string | null;
+  isMe: boolean;
+  points: number;
+  lastPoints: number;
+  games: number;
+  wins: number;
+};
+
+export const battlePlacePoints = (place: number) => {
+  if (place === 1) return 15;
+  if (place === 2) return 12;
+  if (place === 3) return 10;
+  if (place >= 4 && place <= 12) return 13 - place;
+  return 1;
+};
+
+export const battleOverallPlaces = (rows: BattleOverallRow[]) =>
+  rows.map((row, index) => {
+    let first = index;
+    while (first > 0 && rows[first - 1].points === row.points) first -= 1;
+    return first + 1;
+  });
+
 export type BattleNextRound = { code: string; round: number; game: BattleGameKind; lessonTitle: string };
 
 export type BattleResults = {
@@ -122,6 +145,7 @@ export type BattleResults = {
   roomCode: string;
   round: number;
   next: BattleNextRound | null;
+  overall: BattleOverallRow[] | null;
   game: BattleGameKind;
   lessonTitle: string;
   // Pairs, words or questions.
@@ -220,9 +244,29 @@ const clockOffset = (serverNow: unknown, phoneNow: number) => {
 
 const roundOf = (value: unknown) => (typeof value === 'number' && value >= 1 ? Math.floor(value) : 1);
 
-// A server from before games shared a code has no roomCode: the code is the room.
+// Older servers send no roomCode.
 const roomCodeOf = (record: Record<string, unknown>) =>
   typeof record.roomCode === 'string' && record.roomCode ? record.roomCode : String(record.code);
+
+const countOf = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0);
+
+const parseOverall = (value: unknown): BattleOverallRow[] | null => {
+  if (!Array.isArray(value)) return null;
+  return value.map((row) => {
+    const record = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
+    return {
+      name: typeof record.name === 'string' && record.name ? record.name : '?',
+      isGuest: record.isGuest === true,
+      avatarId: textOrNull(record.avatarId),
+      colorId: textOrNull(record.colorId),
+      isMe: record.isMe === true,
+      points: countOf(record.points),
+      lastPoints: countOf(record.lastPoints),
+      games: countOf(record.games),
+      wins: countOf(record.wins),
+    };
+  });
+};
 
 const parseNextRound = (value: unknown): BattleNextRound | null => {
   const record = (value && typeof value === 'object' ? value : null) as Record<string, unknown> | null;
@@ -285,6 +329,7 @@ export const parseBattleResults = (data: unknown, phoneNow = Date.now()): Battle
     roomCode: roomCodeOf(record),
     round: roundOf(record.round),
     next: parseNextRound(record.next),
+    overall: parseOverall(record.overall),
     game: asBattleGameKind(record.game),
     lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
     pairCount: typeof record.pairCount === 'number' ? record.pairCount : 0,
@@ -310,10 +355,8 @@ export const formatBattleTime = (ms: number) => {
   return minutes > 0 ? `${minutes}:${seconds.toFixed(1).padStart(4, '0')}` : `${seconds.toFixed(1)}s`;
 };
 
-// After a game, the players' results screens keep asking for a next game on the code for this long.
 export const BATTLE_NEXT_WAIT_MS = 15 * 60 * 1000;
 
-// Waiting for the player who started the battle to start the next game on its code.
 export const battleWaitingForNext = (results: BattleResults, phoneNow = Date.now()) =>
   !results.isCreator && !results.next && phoneNow + results.clockOffsetMs < results.finishBy + BATTLE_NEXT_WAIT_MS;
 

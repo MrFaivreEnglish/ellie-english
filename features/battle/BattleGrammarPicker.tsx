@@ -1,5 +1,4 @@
-// The Grammar list, opened from Battle: tapping a lesson starts a Grammar battle on up to 10 of its questions
-// (with room: the next game on that code, back on the Battle screen it was opened from).
+// The Grammar list, opened from Battle: tapping a lesson starts a Grammar battle on up to 10 of its questions.
 import { useCallback } from 'react';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';

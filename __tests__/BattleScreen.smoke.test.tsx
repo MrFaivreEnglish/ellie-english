@@ -396,4 +396,55 @@ describe('BattleScreen', () => {
     await flush();
     expect(mockJoin).toHaveBeenCalledWith('M8RTW', expect.objectContaining({ guest: false }));
   });
+
+  it('shows the overall points from the second game on the code', async () => {
+    mockJoin.mockResolvedValue({ ...game, code: 'M8RTW', round: 2 });
+    mockResults.mockResolvedValue(results(
+      [{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }],
+      {
+        code: 'M8RTW', round: 2, isCreator: false,
+        overall: [
+          { name: 'me', isMe: true, points: 27, lastPoints: 15, games: 2, wins: 1 },
+          { name: 'Tom', points: 22, lastPoints: 12, games: 2, wins: 1 },
+        ],
+      }
+    ));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    act(() => mockGame.finish?.());
+    await flush();
+
+    expect(screen.getByText('Overall')).toBeTruthy();
+    expect(screen.getByText('after 2 games')).toBeTruthy();
+    expect(screen.getByLabelText('1. me (you), 27 points, plus 15 this game')).toBeTruthy();
+    expect(screen.getByText('+12')).toBeTruthy();
+  });
+
+  it('plays a themed series one game after another on the same code', async () => {
+    const first = { game: 'matching', lessonTitle: '6e', words: game.words };
+    const second = { game: 'writing', lessonTitle: '6e', words: game.words };
+    mockParams.current = { start: first, series: [second] };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results());
+    const screen = render(<BattleScreen />);
+    await flush();
+    expect(mockCreate).toHaveBeenCalledWith(first, 6);
+    expect(screen.getByText('Series · 1 game left')).toBeTruthy();
+
+    mockCreate.mockResolvedValue('M8RTW');
+    mockResults.mockResolvedValue(results([], { code: 'M8RTW', round: 2 }));
+    fireEvent.press(screen.getByText('Next: Writing - 6e'));
+    await flush();
+    expect(mockCreate).toHaveBeenLastCalledWith({ ...second, room: 'K7QPZ' }, 6);
+    expect(screen.queryByText(/Series ·/)).toBeNull();
+    expect(screen.getByText('New game, same code')).toBeTruthy();
+  });
+
+  it('offers tournaments among the ways to start one', () => {
+    const screen = render(<BattleScreen />);
+    fireEvent.press(screen.getByLabelText('Start a tournament'));
+    expect(mockNavigate).toHaveBeenCalledWith('BattleThemePicker');
+  });
 });

@@ -17,7 +17,9 @@ import {
   formatBattleTime,
   formatCountdown,
   secondsUntil,
+  battleOverallPlaces,
   type BattleGameKind,
+  type BattleOverallRow,
   type BattlePlayer,
 } from './battleLogic';
 import { randomGuestIdentity, type GuestIdentity } from './guestIdentity';
@@ -282,6 +284,52 @@ export function PlayerRow({ player, place }: { player: BattlePlayer; place: numb
   );
 }
 
+export function OverallStandings({ rows, games, final = false }: { rows: BattleOverallRow[]; games: number; final?: boolean }) {
+  const { colors } = useTheme();
+  const { ink, soft } = useBattleInk();
+  const places = battleOverallPlaces(rows);
+  return (
+    <View style={[styles.overallCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <View style={styles.overallHeader}>
+        <MaterialIcons name="emoji-events" size={22} color={ink} />
+        <Text style={[styles.overallTitle, { color: colors.text }]} accessibilityRole="header">{final ? 'Final standings' : 'Overall'}</Text>
+        <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>{`after ${games} games`}</Text>
+      </View>
+      <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>
+        Each game: 1st 15 points, 2nd 12, 3rd 10, then 9 to 1.
+      </Text>
+      {rows.map((row, index) => (
+        <View
+          key={`${row.name}-${index}`}
+          style={[styles.row, row.isMe && { backgroundColor: colors.primarySoft }]}
+          accessible
+          accessibilityLabel={`${places[index]}. ${row.name}${row.isMe ? ' (you)' : ''}, ${row.points} points, plus ${row.lastPoints} this game`}
+        >
+          <Text style={[styles.place, { color: colors.secondaryText }]}>{places[index]}</Text>
+          <AccountAvatar avatarId={row.avatarId} colorId={row.colorId} size={38} />
+          <View style={styles.rowCopy}>
+            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
+              {row.name}{row.isMe ? ' (you)' : ''}
+            </Text>
+            <Text style={[styles.guestTag, { color: colors.secondaryText }]}>
+              {[row.wins > 0 ? `${row.wins} win${row.wins > 1 ? 's' : ''}` : '', row.isGuest ? 'guest' : ''].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+          {row.lastPoints > 0 ? (
+            <View style={[styles.gainPill, { backgroundColor: soft }]}>
+              <Text style={[styles.gainText, { color: ink }]}>{`+${row.lastPoints}`}</Text>
+            </View>
+          ) : null}
+          <View style={styles.scoreBox}>
+            <Text style={[styles.score, { color: colors.text }]}>{row.points}</Text>
+            <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>points</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 // Seconds left, refreshed every second while shown.
 export const useSecondsLeft = (serverTime: number, clockOffsetMs: number) => {
   const [now, setNow] = useState(Date.now());
@@ -368,20 +416,25 @@ const START_CHOICES: Record<BattleGameKind, { title: string; line: string; icon:
   grammar: { title: 'Grammar', line: 'Answer grammar questions', icon: 'spellcheck' },
 };
 
-export function StartBattleChoices({ onPick }: { onPick: (game: BattleGameKind) => void }) {
+const THEME_CHOICE = { title: 'Tournament', line: 'Several games in a row, overall points', icon: 'emoji-events' as const };
+
+export function StartBattleChoices({ onPick, onPickTheme }: { onPick: (game: BattleGameKind) => void; onPickTheme?: () => void }) {
   const { colors } = useTheme();
   const { ink, soft } = useBattleInk();
   const reducedMotion = useReducedMotion();
+  const entries = [
+    ...BATTLE_GAMES.map((game) => ({ key: game as string, choice: START_CHOICES[game], label: `Start a ${START_CHOICES[game].title} battle`, onPress: () => onPick(game) })),
+    ...(onPickTheme ? [{ key: 'theme', choice: THEME_CHOICE, label: 'Start a tournament', onPress: onPickTheme }] : []),
+  ];
   return (
     <View style={styles.choices}>
-      {BATTLE_GAMES.map((game) => {
-        const choice = START_CHOICES[game];
+      {entries.map(({ key, choice, label, onPress }) => {
         return (
           <Pressable
-            key={game}
-            onPress={() => onPick(game)}
+            key={key}
+            onPress={onPress}
             accessibilityRole="button"
-            accessibilityLabel={`Start a ${choice.title} battle`}
+            accessibilityLabel={label}
             accessibilityHint={choice.line}
             style={({ pressed }) => [
               styles.choice,
@@ -457,6 +510,11 @@ const styles = StyleSheet.create({
   scoreBox: { alignItems: 'flex-end' },
   score: { fontSize: 16, fontWeight: '900' },
   scoreDetail: { fontSize: 12, fontWeight: '600' },
+  overallCard: { borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 14, gap: 8 },
+  overallHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  overallTitle: { fontSize: 20, fontWeight: '900', flex: 1 },
+  gainPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  gainText: { fontSize: 13, fontWeight: '900' },
   playingPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   playingDot: { width: 8, height: 8, borderRadius: 4 },
   pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },

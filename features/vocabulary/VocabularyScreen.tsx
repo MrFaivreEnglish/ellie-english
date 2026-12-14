@@ -262,7 +262,6 @@ export default function VocabularyScreen() {
   const route = useRoute<any>();
   const pickForBattle = !!route.params?.pickForBattle;
   const battleGame: 'matching' | 'writing' = route.params?.game === 'writing' ? 'writing' : 'matching';
-  // The next game on this battle code: back to the Battle screen the picker was opened from.
   const battleRoom: string | undefined = route.params?.room;
   // With Challenges, Vocab Rush lives there instead of on this page.
   const { session } = useAccount();

@@ -8,6 +8,8 @@ import {
   battleScoreMs,
   battleStillRunning,
   battleWaitingForNext,
+  battlePlacePoints,
+  battleOverallPlaces,
   BATTLE_NEXT_WAIT_MS,
   battleWordsFrom,
   cleanBattleCode,
@@ -191,5 +193,26 @@ describe('several games on one code', () => {
     const base = { code: 'K7QPZ', players: [] };
     expect(battleResultsSignature(parseBattleResults({ ...base, next: { code: 'P3XYZ' } })!))
       .not.toBe(battleResultsSignature(parseBattleResults(base)!));
+  });
+});
+
+describe('overall points', () => {
+  it('gives 15, 12, 10, then 9 down to 1, then 1 for any other finish', () => {
+    expect([1, 2, 3, 4, 5, 12, 13, 30].map(battlePlacePoints)).toEqual([15, 12, 10, 9, 8, 1, 1, 1]);
+  });
+
+  it('reads the overall table, and shares a place between players on the same points', () => {
+    const results = parseBattleResults({
+      code: 'M8RTW', round: 2, players: [],
+      overall: [
+        { name: 'Léa', points: 27, lastPoints: 12, games: 2, wins: 1, isMe: true },
+        { name: 'Tom', points: 22, lastPoints: 10, games: 2, wins: 0 },
+        { name: 'Zoé', points: 22, lastPoints: 15, games: 2, wins: 1 },
+      ],
+    })!;
+    expect(results.overall?.map((row) => row.points)).toEqual([27, 22, 22]);
+    expect(results.overall?.[0]).toMatchObject({ name: 'Léa', isMe: true, lastPoints: 12, wins: 1 });
+    expect(battleOverallPlaces(results.overall!)).toEqual([1, 2, 2]);
+    expect(parseBattleResults({ code: 'K7QPZ', players: [] })!.overall).toBeNull();
   });
 });

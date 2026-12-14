@@ -3,8 +3,7 @@
 // code) or from Challenges (to join with a code, or to pick a game and a topic and start one). Without an account, a player joins as a guest
 // under a drawn name and avatar (GUEST_BATTLES_OPEN); starting a battle needs an account.
 // Steps: start (the code to share, then Play) or join (type the code) -> play -> results, which refresh while
-// the battle runs. The player who started it can then start the next game on the same code (a new round): the
-// others' results screens show it with a Play button, and typing the code joins the latest game. See battleLogic.ts and the battle migrations in supabase/migrations.
+// the battle runs. See battleLogic.ts and the battle migrations in supabase/migrations.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
@@ -37,6 +36,7 @@ import {
   CountdownPill,
   GuestNameCard,
   InfoPill,
+  OverallStandings,
   PlayerRow,
   StartBattleChoices,
   useBattleInk,
@@ -129,8 +129,7 @@ function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished
   );
 }
 
-// The game, the topic and the code, never the player's name, then how to join. The code has a line of its
-// own, so a tap selects just the code; Paste the code in Ellie takes the code alone or the whole message.
+// The code sits on its own line so one tap selects it.
 export const battleShareMessage = (code: string, game?: BattleGameKind, topic?: string) => {
   const what = [game ? BATTLE_GAME_INFO[game].name : '', topic?.trim() ?? ''].filter(Boolean).join(' - ');
   const title = what ? `Join my Ellie battle: ${what}.` : 'Join my Ellie battle.';
@@ -162,6 +161,8 @@ export default function BattleScreen() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [unsentResult, setUnsentResult] = useState<FinishedResult | null>(null);
   const startedRef = useRef<BattleTopic | null>(null);
+  const [series, setSeries] = useState<BattleTopic[]>([]);
+  const [tournament, setTournament] = useState<{ title: string; races: number } | null>(null);
   const resultsRef = useRef(results);
   resultsRef.current = results;
   const resultsSignatureRef = useRef('');
@@ -192,10 +193,24 @@ export default function BattleScreen() {
   useEffect(() => {
     if (!session || !params?.start || startedRef.current === params.start) return;
     startedRef.current = params.start;
+    setSeries(params.series ?? []);
+    setTournament(params.cup ?? null);
     void start(params.start);
-  }, [params?.start, session, start]);
+  }, [params?.cup, params?.series, params?.start, session, start]);
 
-  // room: the next game on that code.
+  const playNextInSeries = useCallback((roomCode: string) => {
+    const [next, ...rest] = series;
+    if (!next) return;
+    setSeries(rest);
+    void start({ ...next, room: roomCode });
+  }, [series, start]);
+
+  const openThemePicker = useCallback((room?: string) => {
+    triggerSelectionHaptic();
+    if (room) navigation.navigate('BattleThemePicker', { room });
+    else navigation.navigate('BattleThemePicker');
+  }, [navigation]);
+
   const openTopicPicker = useCallback((game: BattleGameKind, room?: string) => {
     triggerSelectionHaptic();
     if (game === 'grammar') {
@@ -207,7 +222,6 @@ export default function BattleScreen() {
   const join = useCallback(async (code: string) => {
     triggerSelectionHaptic();
     setStep({ kind: 'busy', label: 'Joining...' });
-    // The next game on a code: the last game's results must not show as this one's.
     if (resultsRef.current && resultsRef.current.code !== code) {
       setResults(null);
       setResultsError(null);
@@ -329,7 +343,6 @@ export default function BattleScreen() {
     const subscription = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
     return () => subscription.remove();
   }, []);
-  // After a game, players also wait (more and more slowly) for a next game on the code.
   const worthRefreshing = (latest: BattleResults) => battleStillRunning(latest) || battleWaitingForNext(latest);
   const watchedCode = step.kind === 'ready' || step.kind === 'results' ? step.code : null;
   const keepRefreshing = watchedCode != null && (results == null || worthRefreshing(results));
@@ -385,14 +398,33 @@ export default function BattleScreen() {
     });
   };
 
-  // The player who started the battle picks the next game; it gets the same code.
+  const renderOverall = (latest: BattleResults | null) =>
+    latest?.overall && latest.overall.length > 0 && latest.round > 1
+      ? <OverallStandings rows={latest.overall} games={latest.round} final={!!tournament && series.length === 0} />
+      : null;
+
   const renderNextGameChoice = (roomCode: string) => (
     <View style={card}>
-      <Text style={[styles.cardTitle, { color: colors.text }]}>New game, same code</Text>
+      {series.length > 0 ? (
+        <View style={styles.seriesNext}>
+          <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
+            {tournament
+              ? `${tournament.title} · game ${tournament.races - series.length + 1} of ${tournament.races}`
+              : `Series · ${series.length} game${series.length > 1 ? 's' : ''} left`}
+          </Text>
+          <ChunkyButton
+            label={`Next: ${BATTLE_GAME_INFO[series[0].game].name} - ${series[0].lessonTitle}`}
+            icon="skip-next"
+            onPress={() => playNextInSeries(roomCode)}
+            style={styles.fullWidth}
+          />
+        </View>
+      ) : null}
+      <Text style={[styles.cardTitle, { color: colors.text }]}>{series.length > 0 ? 'Or pick another game' : 'New game, same code'}</Text>
       <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
         {`Pick the next game. Everyone uses ${roomCode} again, and players on the results screen get a Play button.`}
       </Text>
-      <StartBattleChoices onPick={(game) => openTopicPicker(game, roomCode)} />
+      <StartBattleChoices onPick={(game) => openTopicPicker(game, roomCode)} onPickTheme={() => openThemePicker(roomCode)} />
     </View>
   );
 
@@ -440,7 +472,7 @@ export default function BattleScreen() {
             <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
               Pick a game and a topic, then share the code with your classmates. The battle stays open for 5 minutes.
             </Text>
-            <StartBattleChoices onPick={openTopicPicker} />
+            <StartBattleChoices onPick={(game) => openTopicPicker(game)} onPickTheme={() => openThemePicker()} />
           </View>
         )}
       </View>
@@ -510,6 +542,7 @@ export default function BattleScreen() {
               </View>
               {renderPlayers()}
             </View>
+            {renderOverall(results)}
             {results?.isCreator ? renderNextGameChoice(step.roomCode) : null}
           </View>
         );
@@ -545,6 +578,7 @@ export default function BattleScreen() {
                   : <InfoPill icon="check-circle">Final results</InfoPill>
               ) : null}
             />
+            {renderOverall(results)}
             {results?.isCreator ? renderNextGameChoice(results.roomCode || step.code) : null}
             <View style={styles.actions}>
               <ChunkyButton label="Another battle" variant="secondary" icon="bolt" onPress={playAnother} style={styles.flexButton} />
@@ -608,4 +642,5 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   flexButton: { flexGrow: 1, flexBasis: 160 },
   gameWrap: { gap: 6 },
+  seriesNext: { gap: 8, marginBottom: 4 },
 });
