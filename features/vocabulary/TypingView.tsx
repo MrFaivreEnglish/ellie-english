@@ -20,7 +20,7 @@ import { useHasTypedAnswer, useTypedAnswer, useTypingGame, type TypedAnswerStore
 import type { Word } from '../../types/VocabularyTypes';
 import { SOUND_EFFECT_OPTIONS, SUCCESS_SOUND, replayPooledSoundEffect } from '../shared/soundEffects';
 import { clampNumber, getMatchWriteCardScale, getWebLessonScale, isDesktopWebWidth, scaleValue } from '../shared/responsiveLayout';
-import { EXERCISE_MOBILE_HORIZONTAL_PADDING, EXERCISE_PANEL_RADIUS, getExercisePanelShadow } from '../shared/exerciseLayoutTokens';
+import { EXERCISE_PANEL_RADIUS, getExercisePanelShadow } from '../shared/exerciseLayoutTokens';
 import VocabularyCompletionModal from './VocabularyCompletionModal';
 import Assets from '../../assets/index';
 import { triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } from '../shared/haptics';
@@ -782,18 +782,18 @@ export default function TypingView({
     // Native and mobile-web differ only by how much room is actually measured
     // (responsiveHeight/keyboardMode), not by a separate per-OS number, the phone-size
     // curve (webScale) covers "this device has more room" instead of an isAndroid fork.
-    const promptFontSize = scaleValue(keyboardMode ? 28 : 38, webScale);
-    const promptLineHeight = scaleValue(keyboardMode ? 34 : 46, webScale);
+    const promptFontSize = scaleValue(keyboardMode ? 36 : 42, webScale);
+    const promptLineHeight = scaleValue(keyboardMode ? 44 : 50, webScale);
     // A phone's sound button stays a comfortable tap, not a big disc above the keyboard.
     const listenButtonScale = 1.05;
-    const contentHorizontalPadding = scaleValue(EXERCISE_MOBILE_HORIZONTAL_PADDING, webScale);
+    const contentHorizontalPadding = 0;
     const contentBottomPadding = scaleValue(keyboardMode ? 44 : shouldReserveKeyboardSpace ? 24 : 16, webScale);
     const answerMarginTop = scaleValue(keyboardMode ? 4 : 12, webScale);
     const inputVerticalPadding = scaleValue(keyboardMode ? 12 : 13, webScale);
-    const inputFontSize = scaleValue(keyboardMode ? 17 : 20, webScale);
+    const inputFontSize = scaleValue(keyboardMode ? 19 : 20, webScale);
     const checkButtonMobileStyle = {
-      minHeight: scaleValue(keyboardMode ? 44 : 52, webScale),
-      paddingVertical: scaleValue(keyboardMode ? 9 : 12, webScale),
+      minHeight: scaleValue(keyboardMode ? 50 : 54, webScale),
+      paddingVertical: scaleValue(keyboardMode ? 11 : 13, webScale),
       paddingHorizontal: scaleValue(24, webScale),
     };
     const checkButtonRowMarginTop = scaleValue(keyboardMode ? 8 : 10, webScale);
@@ -1065,7 +1065,7 @@ export default function TypingView({
                       numberOfLines={1}
                       style={[
                         styles.inputPlaceholderText,
-                        { color: theme.subText, fontSize: keyboardMode ? 16 : inputFontSize },
+                        { color: theme.subText, fontSize: inputFontSize },
                       ]}
                     >
                       {answerPlaceholder}
@@ -2319,8 +2319,7 @@ const styles = StyleSheet.create({
 
   writeTaskLabelMobile: {
     fontSize: 12.5,
-    // On top of the block's own gap, so "Translate to ..." sits clear of the metrics row.
-    marginTop: 12,
+    marginTop: 20,
   },
   writeMetricsGroup: {
     flexDirection: 'row',
@@ -2539,7 +2538,7 @@ const styles = StyleSheet.create({
   writeWordText: {
     flexGrow: 1,
     flexShrink: 1,
-    fontWeight: '800',
+    fontWeight: '900',
     minWidth: 0,
     textAlign: 'center',
   },
