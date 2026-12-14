@@ -192,7 +192,16 @@ export const battleThemeSeries = (theme: BattleTheme, random: () => number = Mat
 
 export type BattleCupKind = 'year' | 'vocabulary' | 'grammar';
 export type BattleCupRace = { theme: BattleTheme; game: BattleGameKind };
-export type BattleCup = { id: string; kind: BattleCupKind; title: string; races: BattleCupRace[]; icon?: string; color?: string };
+export type BattleCup = {
+  id: string;
+  kind: BattleCupKind;
+  title: string;
+  group: string;
+  number: number;
+  races: BattleCupRace[];
+  icon?: string;
+  color?: string;
+};
 
 export const BATTLE_CUP_RACES = 4;
 
@@ -224,7 +233,7 @@ export const cupsFrom = (
   const named = chunks.filter((chunk) => chunk.length >= 2);
   return named.map((chunk, index) => {
     const title = named.length > 1 ? `${name} ${index + 1}` : name;
-    return { id: `${kind}:${title}`, kind, title, races: chunk, ...look };
+    return { id: `${kind}:${title}`, kind, title, group: name, number: index + 1, races: chunk, ...look };
   });
 };
 

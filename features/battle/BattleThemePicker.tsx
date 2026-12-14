@@ -3,7 +3,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { MaterialIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import type { RootStackParamList } from '../../types/navigationTypes';
 import Text from '../shared/ThemedText';
 import BackButton from '../shared/BackButton';
@@ -22,7 +22,7 @@ import { lessonCategories as chapterCategories } from '../../content/lessons/cha
 import { resolveChapterAppLink } from '../../content/lessons/appLessonRegistry';
 import { vocabularyCategories, vocabularyLessons as bundledVocabularyLessons } from '../../content/lessons/vocabularyRegistry';
 import type { ChapterAppLinkDefinition } from '../../content/lessons/lessonTypes';
-import { BATTLE_COLORS, BATTLE_GAME_LOOK, ChunkyButton } from './BattleParts';
+import { BATTLE_COLORS, ChunkyButton, GameDot } from './BattleParts';
 import { BATTLE_GAME_INFO } from './battleLogic';
 import {
   battleCupTopics,
@@ -36,13 +36,14 @@ import {
 
 const bundledChapterLinks = normalizeChapterLinkOverrides(require('../../content/lessons/customChapterLinks.json'));
 
-const SECTIONS: { kind: BattleCup['kind']; title: string; emoji: string; line: string }[] = [
-  { kind: 'year', title: 'School years', emoji: '🎓', line: 'The lessons of the year, chapter by chapter' },
-  { kind: 'vocabulary', title: 'Vocabulary', emoji: '📚', line: 'A topic per game' },
-  { kind: 'grammar', title: 'Grammar', emoji: '✏️', line: 'A grammar point per game' },
-];
+const KIND_LABEL: Record<BattleCup['kind'], string> = { year: 'School year', vocabulary: 'Vocabulary', grammar: 'Grammar' };
+const KIND_ORDER: BattleCup['kind'][] = ['year', 'vocabulary', 'grammar'];
 
-const GAME_LOOK = BATTLE_GAME_LOOK;
+const PODIUM = [
+  { place: 2, points: 12, height: 74, fill: '#C9D0DC', ink: '#3A4152' },
+  { place: 1, points: 15, height: 104, fill: '#FFD43B', ink: '#4A3500' },
+  { place: 3, points: 10, height: 56, fill: '#E59A63', ink: '#4A2306' },
+];
 
 const GROUP_EMOJI: Record<string, string> = {
   'classroom english': '🏫',
@@ -59,18 +60,6 @@ const GROUP_EMOJI: Record<string, string> = {
 };
 const VOCABULARY_COLORS = ['#FF8A5B', '#14A38B', '#8B6CF0', '#E8A317', '#1C7ED6', '#E0457B', '#2FB36A', '#F06292'];
 const GRAMMAR_COLORS = ['#2FB36A', '#1C7ED6', '#8B6CF0'];
-const MEDALS = [
-  { place: '1st', points: 15, fill: '#F2B544' },
-  { place: '2nd', points: 12, fill: '#A9B6C8' },
-  { place: '3rd', points: 10, fill: '#D98E5A' },
-];
-
-const solid = (color: string) => color.slice(0, 7);
-const tint = (color: string, alpha: string) => `${solid(color)}${alpha}`;
-const isLight = (color: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(solid(color).slice(i, i + 2), 16) / 255);
-  return 0.299 * r + 0.587 * g + 0.114 * b > 0.62;
-};
 const leadingEmoji = (title: string) => /^\p{Extended_Pictographic}/u.test(title) ? [...title][0] : undefined;
 
 type YearLink = Parameters<typeof yearThemes>[1][number];
@@ -148,28 +137,31 @@ export default function BattleThemePicker() {
     else navigation.navigate('Battle', params);
   }, [navigation, room]);
 
-  const renderGameChip = (game: BattleCup['races'][number]['game'], key: string | number, withName = false) => {
-    const ink = isDarkMode ? GAME_LOOK[game].dark : GAME_LOOK[game].light;
-    return (
-      <View key={key} style={[styles.chip, { backgroundColor: tint(ink, isDarkMode ? '33' : '1F') }]}>
-        <MaterialIcons name={GAME_LOOK[game].icon} size={14} color={ink} />
-        {withName ? <Text style={[styles.chipText, { color: ink }]}>{BATTLE_GAME_INFO[game].name}</Text> : null}
-      </View>
-    );
-  };
+  const groups = useMemo(() => {
+    const list: { key: string; kind: BattleCup['kind']; name: string; cups: BattleCup[] }[] = [];
+    KIND_ORDER.forEach((kind) => {
+      cups.filter((cup) => cup.kind === kind).forEach((cup) => {
+        const key = `${kind}:${cup.group}`;
+        const existing = list.find((group) => group.key === key);
+        if (existing) existing.cups.push(cup);
+        else list.push({ key, kind, name: cup.group, cups: [cup] });
+      });
+    });
+    return list;
+  }, [cups]);
 
   const renderCup = (cup: BattleCup) => {
     const open = openId === cup.id;
-    const color = solid(cup.color ?? BATTLE_COLORS.fill);
+    const topics = cup.races.map((race) => race.theme.title).join(' · ');
     return (
       <View
         key={cup.id}
         style={[
           styles.cup,
           {
-            backgroundColor: isDarkMode ? colors.card : tint(color, '14'),
-            borderColor: open ? color : tint(color, '55'),
-            boxShadow: `0px 4px 0px ${tint(color, open ? 'AA' : '55')}`,
+            backgroundColor: colors.card,
+            borderColor: open ? BATTLE_COLORS.fill : colors.border,
+            boxShadow: `0px 4px 0px ${open ? BATTLE_COLORS.fill : colors.border}`,
           },
         ]}
       >
@@ -180,35 +172,27 @@ export default function BattleThemePicker() {
           }}
           accessibilityRole="button"
           accessibilityState={{ expanded: open }}
-          accessibilityLabel={`${cup.title}, ${cup.races.length} games`}
+          accessibilityLabel={`${cup.title}, ${cup.races.length} games: ${topics}`}
           style={({ pressed }) => [styles.cupHeader, { transform: [{ scale: pressed && !reducedMotion ? 0.98 : 1 }] }]}
         >
-          <View style={[styles.emojiTile, { backgroundColor: color, boxShadow: `0px 3px 0px ${tint(color, 'AA')}` }]}>
-            <Text style={styles.emoji}>{cup.icon ?? '🏆'}</Text>
+          <View style={[styles.numberTile, { backgroundColor: BATTLE_COLORS.button, boxShadow: `0px 4px 0px ${BATTLE_COLORS.edge}` }]}>
+            <Text style={styles.numberText}>{cup.number}</Text>
           </View>
           <View style={styles.cupCopy}>
-            <Text style={[styles.cupTitle, { color: colors.text }]} numberOfLines={1}>{cup.title}</Text>
-            <View style={styles.chips}>
-              {cup.races.map((race, index) => renderGameChip(race.game, index))}
-              <Text style={[styles.detail, { color: colors.secondaryText }]}>{`${cup.races.length} games`}</Text>
+            <Text style={[styles.cupTitle, { color: colors.text }]} numberOfLines={1}>{topics}</Text>
+            <View style={styles.dots}>
+              {cup.races.map((race, index) => <GameDot key={index} game={race.game} />)}
             </View>
           </View>
-          <MaterialIcons name={open ? 'expand-less' : 'expand-more'} size={28} color={color} />
+          <MaterialIcons name={open ? 'expand-more' : 'chevron-right'} size={30} color={colors.secondaryText} />
         </Pressable>
         {open ? (
           <View style={styles.track}>
             {cup.races.map((race, index) => (
               <View key={`${race.theme.id}-${index}`} style={styles.stop}>
-                <View style={styles.stopRail}>
-                  <View style={[styles.stopDot, { backgroundColor: color }]}>
-                    <Text style={[styles.stopNumber, { color: isLight(color) ? '#2A1F2D' : '#FFFFFF' }]}>{index + 1}</Text>
-                  </View>
-                  {index < cup.races.length - 1 ? <View style={[styles.rail, { backgroundColor: tint(color, '66') }]} /> : null}
-                </View>
-                <View style={styles.stopCopy}>
-                  <Text style={[styles.stopTitle, { color: colors.text }]} numberOfLines={1}>{race.theme.title}</Text>
-                  {renderGameChip(race.game, 'chip', true)}
-                </View>
+                <GameDot game={race.game} size={26} />
+                <Text style={[styles.stopTitle, { color: colors.text }]} numberOfLines={1}>{race.theme.title}</Text>
+                <Text style={[styles.detail, { color: colors.secondaryText }]}>{BATTLE_GAME_INFO[race.game].name}</Text>
               </View>
             ))}
             <ChunkyButton label="Play this tournament" icon="play-arrow" onPress={() => playCup(cup)} style={styles.fullWidth} />
@@ -228,35 +212,33 @@ export default function BattleThemePicker() {
     >
       <View style={styles.wrap}>
         <BackButton onPress={() => navigation.goBack()} />
-        <View style={[styles.banner, { backgroundColor: BATTLE_COLORS.button, boxShadow: `0px 5px 0px ${BATTLE_COLORS.edge}` }]}>
-          <Text style={styles.bannerTrophy}>🏆</Text>
+        <View style={[styles.banner, { backgroundColor: BATTLE_COLORS.button }]}>
+          <View style={styles.bannerBubble} />
           <Text style={styles.bannerTitle} accessibilityRole="header">Tournaments</Text>
-          <Text style={styles.bannerLine}>Several games in a row on one code. Most points wins!</Text>
-          <View style={styles.medals}>
-            {MEDALS.map((medal) => (
-              <View key={medal.place} style={[styles.medal, { backgroundColor: medal.fill }]}>
-                <Text style={styles.medalPlace}>{medal.place}</Text>
-                <Text style={styles.medalPoints}>{`${medal.points} pts`}</Text>
+          <Text style={styles.bannerLine}>Several games on one code. Most points wins!</Text>
+          <View style={styles.podium} accessible accessibilityLabel="Each game: 1st 15 points, 2nd 12, 3rd 10">
+            {PODIUM.map((step) => (
+              <View key={step.place} style={styles.podiumColumn}>
+                {step.place === 1 ? <MaterialCommunityIcons name="crown" size={34} color="#FFD43B" /> : null}
+                <Text style={styles.podiumPoints}>{step.points}</Text>
+                <View style={[styles.podiumBlock, { height: step.height, backgroundColor: step.fill }]}>
+                  <Text style={[styles.podiumPlace, { color: step.ink, fontSize: step.place === 1 ? 40 : 32 }]}>{step.place}</Text>
+                </View>
               </View>
             ))}
           </View>
         </View>
-        {SECTIONS.map((section) => {
-          const inSection = cups.filter((cup) => cup.kind === section.kind);
-          if (!inSection.length) return null;
-          return (
-            <View key={section.kind} style={styles.section}>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionEmoji}>{section.emoji}</Text>
-                <View style={styles.cupCopy}>
-                  <Text style={[styles.sectionTitle, { color: colors.text }]}>{section.title}</Text>
-                  <Text style={[styles.detail, { color: colors.secondaryText }]}>{section.line}</Text>
-                </View>
+        {groups.map((group) => (
+          <View key={group.key} style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]} accessibilityRole="header">{KIND_LABEL[group.kind]}</Text>
+              <View style={[styles.namePill, { backgroundColor: isDarkMode ? '#F1F3F8' : '#1E2235' }]}>
+                <Text style={[styles.namePillText, { color: isDarkMode ? '#1E2235' : '#FFFFFF' }]} numberOfLines={1}>{group.cups[0].icon && group.kind !== 'year' ? `${group.cups[0].icon} ${group.name}` : group.name}</Text>
               </View>
-              {inSection.map(renderCup)}
             </View>
-          );
-        })}
+            {group.cups.map(renderCup)}
+          </View>
+        ))}
       </View>
     </ScrollView>
   );
@@ -265,35 +247,30 @@ export default function BattleThemePicker() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   wrap: { width: '100%', maxWidth: 600, alignSelf: 'center', paddingHorizontal: 16 },
-  banner: { borderRadius: 24, padding: 18, marginTop: 8, marginBottom: 6, alignItems: 'center', gap: 4 },
-  bannerTrophy: { fontSize: 44 },
-  bannerTitle: { fontSize: 30, fontWeight: '900', color: '#FFFFFF' },
-  bannerLine: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', textAlign: 'center' },
-  medals: { flexDirection: 'row', gap: 8, marginTop: 10 },
-  medal: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 6, alignItems: 'center', boxShadow: '0px 3px 0px rgba(0,0,0,0.18)' },
-  medalPlace: { fontSize: 13, fontWeight: '900', color: '#3A2A00' },
-  medalPoints: { fontSize: 15, fontWeight: '900', color: '#3A2A00' },
-  section: { gap: 12, marginTop: 20 },
+  banner: { borderRadius: 26, paddingTop: 22, paddingHorizontal: 22, marginTop: 8, overflow: 'hidden' },
+  bannerBubble: { position: 'absolute', width: 140, height: 140, borderRadius: 70, left: -30, bottom: -70, backgroundColor: 'rgba(255,255,255,0.1)' },
+  bannerTitle: { fontSize: 32, fontWeight: '900', color: '#FFFFFF' },
+  bannerLine: { fontSize: 15, fontWeight: '700', color: '#FFFFFF', marginTop: 2 },
+  podium: { flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-end', gap: 8, marginTop: 18 },
+  podiumColumn: { flex: 1, maxWidth: 110, alignItems: 'center' },
+  podiumPoints: { color: '#FFFFFF', fontSize: 15, fontWeight: '900', marginBottom: 6 },
+  podiumBlock: { alignSelf: 'stretch', borderTopLeftRadius: 16, borderTopRightRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  podiumPlace: { fontWeight: '900' },
+  section: { gap: 12, marginTop: 24 },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  sectionEmoji: { fontSize: 28 },
   sectionTitle: { fontSize: 22, fontWeight: '900' },
-  cup: { borderWidth: 2, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 12, marginBottom: 2 },
-  cupHeader: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
-  emojiTile: { width: 52, height: 52, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  emoji: { fontSize: 28 },
-  cupCopy: { flex: 1, minWidth: 0, gap: 4 },
-  cupTitle: { fontSize: 19, fontWeight: '900' },
-  chips: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 5 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, paddingHorizontal: 7, paddingVertical: 3 },
-  chipText: { fontSize: 12, fontWeight: '900' },
+  namePill: { borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4, flexShrink: 1 },
+  namePillText: { fontSize: 15, fontWeight: '900' },
+  cup: { borderWidth: 2, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 14, marginBottom: 4 },
+  cupHeader: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56 },
+  numberTile: { width: 54, height: 54, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  numberText: { color: '#FFFFFF', fontSize: 26, fontWeight: '900' },
+  cupCopy: { flex: 1, minWidth: 0, gap: 8 },
+  cupTitle: { fontSize: 18, fontWeight: '900' },
+  dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   detail: { fontSize: 13, fontWeight: '700' },
-  track: { paddingTop: 12, paddingBottom: 2 },
-  stop: { flexDirection: 'row', gap: 12 },
-  stopRail: { alignItems: 'center', width: 30 },
-  stopDot: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  stopNumber: { fontSize: 15, fontWeight: '900' },
-  rail: { width: 4, flex: 1, minHeight: 14, borderRadius: 2, marginVertical: 2 },
-  stopCopy: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 8, paddingBottom: 14, minHeight: 30 },
+  track: { paddingTop: 14, gap: 10 },
+  stop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   stopTitle: { flex: 1, fontSize: 16, fontWeight: '800' },
   fullWidth: { alignSelf: 'stretch', marginTop: 4 },
 });

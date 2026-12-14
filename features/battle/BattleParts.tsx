@@ -3,10 +3,12 @@
 // countdowns. Players show their avatar: an account's own, a guest's drawn one.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
+import { useAudioPlayer } from 'expo-audio';
+import { BEST_SUCCESS_SOUND, restartSoundEffect, SOUND_EFFECT_OPTIONS } from '../shared/soundEffects';
 import Text from '../shared/ThemedText';
 import useReducedMotion from '../shared/useReducedMotion';
-import { triggerSelectionHaptic } from '../shared/haptics';
+import { triggerSelectionHaptic, triggerSuccessHaptic } from '../shared/haptics';
 import { useTheme } from '../settings/ThemeContext';
 import AccountAvatar from '../account/AccountAvatar';
 import {
@@ -38,10 +40,67 @@ export const BATTLE_COLORS = {
 };
 
 export const BATTLE_GAME_LOOK = {
-  matching: { icon: 'extension', light: '#0B7A67', dark: '#4FD8C0' },
-  writing: { icon: 'keyboard', light: '#9A5B00', dark: '#FFC94D' },
-  grammar: { icon: 'spellcheck', light: '#1565B5', dark: '#74B6FF' },
+  matching: { icon: 'route', light: '#0B7A67', dark: '#4FD8C0', fill: '#0F766E', edge: '#0A4F49' },
+  writing: { icon: 'edit', light: '#9A5B00', dark: '#FFC94D', fill: '#C2510C', edge: '#8A3508' },
+  grammar: { icon: 'spellcheck', light: '#1565B5', dark: '#74B6FF', fill: '#2563EB', edge: '#1D46B0' },
 } as const;
+
+export function GameDot({ game, size = 30 }: { game: BattleGameKind; size?: number }) {
+  return (
+    <View style={[styles.gameDot, { width: size, height: size, borderRadius: size / 2, backgroundColor: BATTLE_GAME_LOOK[game].fill }]}>
+      <MaterialIcons name={BATTLE_GAME_LOOK[game].icon} size={Math.round(size * 0.55)} color="#FFFFFF" />
+    </View>
+  );
+}
+
+export function BattleBanner({ title, line, icon = 'sword-cross' }: { title: string; line: string; icon?: keyof typeof MaterialCommunityIcons.glyphMap }) {
+  return (
+    <View style={[styles.banner, { backgroundColor: BATTLE_COLORS.button, boxShadow: `0px 5px 0px ${BATTLE_COLORS.edge}` }]}>
+      <View style={[styles.bannerBubble, styles.bannerBubbleBig]} />
+      <View style={[styles.bannerBubble, styles.bannerBubbleSmall]} />
+      <View style={styles.bannerIcon}>
+        <MaterialCommunityIcons name={icon} size={36} color={BATTLE_COLORS.button} />
+      </View>
+      <View style={styles.bannerCopy}>
+        <Text style={styles.bannerTitle} accessibilityRole="header">{title}</Text>
+        <Text style={styles.bannerLine}>{line}</Text>
+      </View>
+    </View>
+  );
+}
+
+export function CodeEntryCard({
+  value,
+  onChange,
+  onSubmit,
+  onPasted,
+  submitLabel = 'Join',
+  children,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  onPasted: (code: string) => void;
+  submitLabel?: string;
+  children?: ReactNode;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={[styles.codeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[styles.codeCardTitle, { color: colors.text }]}>Got a code?</Text>
+      <View style={styles.codeRow}>
+        <View style={styles.codeTiles}>
+          <CodeInput value={value} onChange={onChange} onSubmit={onSubmit} />
+        </View>
+        <PasteCodeButton onCode={onPasted} compact />
+      </View>
+      {children}
+      {value ? (
+        <ChunkyButton label={submitLabel} icon="play-arrow" onPress={onSubmit} disabled={!isCompleteBattleCode(value)} />
+      ) : null}
+    </View>
+  );
+}
 
 const PLACE_MEDALS: Record<number, { fill: string; ink: string }> = {
   1: { fill: '#F2B544', ink: '#3D2A00' },
@@ -153,9 +212,9 @@ export function CodeInput({ value, onChange, onSubmit }: { value: string; onChan
             style={[
               styles.tile,
               {
-                backgroundColor: colors.card,
+                backgroundColor: char ? colors.card : colors.background,
                 borderColor: active ? ink : char ? BATTLE_COLORS.fill : colors.border,
-                boxShadow: `0px 4px 0px ${char ? BATTLE_COLORS.fill : colors.border}`,
+                boxShadow: char ? `0px 4px 0px ${BATTLE_COLORS.fill}` : 'none',
               },
             ]}
             pointerEvents="none"
@@ -185,7 +244,10 @@ export function CodeInput({ value, onChange, onSubmit }: { value: string; onChan
 }
 
 // Takes the code from a copied share message ("... Code: K7QPZ") or a copied code, in one tap.
-export function PasteCodeButton({ onCode }: { onCode: (code: string) => void }) {
+export function PasteCodeButton({ onCode, compact = false }: { onCode: (code: string) => void; compact?: boolean }) {
+  const { colors } = useTheme();
+  const { ink } = useBattleInk();
+  const reducedMotion = useReducedMotion();
   const [nothing, setNothing] = useState(false);
   useEffect(() => {
     if (!nothing) return undefined;
@@ -197,6 +259,26 @@ export function PasteCodeButton({ onCode }: { onCode: (code: string) => void }) 
     if (isCompleteBattleCode(code)) onCode(code);
     else setNothing(true);
   };
+  if (compact) {
+    return (
+      <Pressable
+        onPress={() => void paste()}
+        accessibilityRole="button"
+        accessibilityLabel={nothing ? 'No code copied' : 'Paste the battle code you copied'}
+        style={({ pressed }) => [
+          styles.pasteIcon,
+          {
+            backgroundColor: colors.card,
+            borderColor: colors.border,
+            boxShadow: `0px ${pressed ? 1 : 4}px 0px ${colors.border}`,
+            transform: [{ translateY: pressed && !reducedMotion ? 3 : 0 }],
+          },
+        ]}
+      >
+        <MaterialIcons name={nothing ? 'block' : 'content-paste'} size={26} color={nothing ? colors.secondaryText : ink} />
+      </Pressable>
+    );
+  }
   return (
     <ChunkyButton
       label={nothing ? 'No code copied' : 'Paste the code'}
@@ -309,12 +391,54 @@ export function PlayerRow({ player, place }: { player: BattlePlayer; place: numb
   );
 }
 
+function ChampionBanner({ champions }: { champions: BattleOverallRow[] }) {
+  const { colors, isDarkMode } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const pop = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const fanfare = useAudioPlayer(BEST_SUCCESS_SOUND, SOUND_EFFECT_OPTIONS);
+  const meWon = champions.some((row) => row.isMe);
+  const names = champions.map((row) => (row.isMe ? 'You' : row.name)).join(' & ');
+
+  useEffect(() => {
+    triggerSuccessHaptic();
+    restartSoundEffect(fanfare);
+    if (!reducedMotion) Animated.spring(pop, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }).start();
+    // Once, when the tournament ends.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  return (
+    <View
+      style={[styles.champion, { backgroundColor: isDarkMode ? '#3A2F12' : '#FFF4D6', borderColor: '#F2B544' }]}
+      accessible
+      accessibilityLabel={meWon ? 'You are the champion!' : `Champion: ${names}`}
+    >
+      <Animated.Text style={[styles.championTrophy, { transform: [{ scale: pop }] }]}>🏆</Animated.Text>
+      <View style={styles.championAvatars}>
+        {champions.slice(0, 4).map((row, index) => (
+          <View key={`${row.name}-${index}`} style={[styles.championAvatar, { borderColor: '#F2B544' }]}>
+            <AccountAvatar avatarId={row.avatarId} colorId={row.colorId} size={52} />
+          </View>
+        ))}
+      </View>
+      <Text style={[styles.championLabel, { color: isDarkMode ? '#FFD98A' : '#9A6A00' }]}>
+        {champions.length > 1 ? 'CHAMPIONS' : 'CHAMPION'}
+      </Text>
+      <Text style={[styles.championName, { color: colors.text }]} numberOfLines={2}>
+        {meWon ? (champions.length > 1 ? `${names}, a shared win!` : 'You win the tournament!') : names}
+      </Text>
+    </View>
+  );
+}
+
 export function OverallStandings({ rows, games, final = false }: { rows: BattleOverallRow[]; games: number; final?: boolean }) {
   const { colors } = useTheme();
   const { ink, soft } = useBattleInk();
   const places = battleOverallPlaces(rows);
+  const champions = rows.filter((_, index) => places[index] === 1 && rows[index].points > 0);
   return (
     <View style={[styles.overallCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      {final && champions.length > 0 ? <ChampionBanner champions={champions} /> : null}
       <View style={styles.overallHeader}>
         <MaterialIcons name="emoji-events" size={22} color={ink} />
         <Text style={[styles.overallTitle, { color: colors.text }]} accessibilityRole="header">{final ? 'Final standings' : 'Overall'}</Text>
@@ -434,71 +558,92 @@ export function BattleGameHeader({
   );
 }
 
-// The three games a battle can be: one row each, to start a battle on it.
-const START_CHOICES: Record<BattleGameKind, { title: string; line: string; icon: keyof typeof MaterialIcons.glyphMap }> = {
-  matching: { title: 'Matching', line: 'Match words and translations', icon: 'extension' },
-  writing: { title: 'Writing', line: 'Type the English words', icon: 'keyboard' },
-  grammar: { title: 'Grammar', line: 'Answer grammar questions', icon: 'spellcheck' },
+const START_CHOICES: Record<BattleGameKind, { title: string; line: string }> = {
+  matching: { title: 'Matching', line: 'Match words and translations' },
+  writing: { title: 'Writing', line: 'Type the English words' },
+  grammar: { title: 'Grammar', line: 'Answer grammar questions' },
 };
 
-const THEME_CHOICE = { title: 'Tournament', line: 'Several games in a row, overall points', icon: 'emoji-events' as const };
-
 export function StartBattleChoices({ onPick, onPickTheme }: { onPick: (game: BattleGameKind) => void; onPickTheme?: () => void }) {
-  const { colors, isDarkMode } = useTheme();
   const reducedMotion = useReducedMotion();
   const entries = [
     ...BATTLE_GAMES.map((game) => ({
       key: game as string,
-      choice: START_CHOICES[game],
+      title: START_CHOICES[game].title,
+      line: START_CHOICES[game].line,
+      icon: BATTLE_GAME_LOOK[game].icon as keyof typeof MaterialIcons.glyphMap,
+      fill: BATTLE_GAME_LOOK[game].fill,
+      edge: BATTLE_GAME_LOOK[game].edge,
       label: `Start a ${START_CHOICES[game].title} battle`,
       onPress: () => onPick(game),
-      ink: isDarkMode ? BATTLE_GAME_LOOK[game].dark : BATTLE_GAME_LOOK[game].light,
     })),
-    ...(onPickTheme ? [{ key: 'theme', choice: THEME_CHOICE, label: 'Start a tournament', onPress: onPickTheme, ink: BATTLE_COLORS.fill }] : []),
+    ...(onPickTheme ? [{
+      key: 'theme',
+      title: 'Tournament',
+      line: 'Several games, overall points',
+      icon: 'emoji-events' as const,
+      fill: BATTLE_COLORS.button,
+      edge: BATTLE_COLORS.edge,
+      label: 'Start a tournament',
+      onPress: onPickTheme,
+    }] : []),
   ];
   return (
-    <View style={styles.choices}>
-      {entries.map(({ key, choice, label, onPress, ink }) => {
-        const featured = key === 'theme';
-        return (
-          <Pressable
-            key={key}
-            onPress={onPress}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityHint={choice.line}
-            style={({ pressed }) => [
-              styles.choice,
-              {
-                backgroundColor: featured ? BATTLE_COLORS.button : colors.card,
-                borderColor: featured ? BATTLE_COLORS.button : colors.border,
-                boxShadow: `0px ${pressed ? 1 : 3}px 0px ${featured ? BATTLE_COLORS.edge : colors.border}`,
-                transform: [{ translateY: pressed && !reducedMotion ? 2 : 0 }],
-              },
-            ]}
-          >
-            <View style={[styles.choiceIcon, { backgroundColor: featured ? 'rgba(255,255,255,0.22)' : `${ink}${isDarkMode ? '33' : '1F'}` }]}>
-              <MaterialIcons name={choice.icon} size={22} color={featured ? '#FFFFFF' : ink} />
+    <View style={styles.grid}>
+      {entries.map((entry) => (
+        <Pressable
+          key={entry.key}
+          onPress={entry.onPress}
+          accessibilityRole="button"
+          accessibilityLabel={entry.label}
+          accessibilityHint={entry.line}
+          style={({ pressed }) => [
+            styles.gridTile,
+            {
+              backgroundColor: entry.fill,
+              boxShadow: `0px ${pressed ? 2 : 6}px 0px ${entry.edge}`,
+              transform: [{ translateY: pressed && !reducedMotion ? 4 : 0 }],
+            },
+          ]}
+        >
+          {entry.key === 'theme' ? (
+            <View style={styles.roundsBadge}>
+              <Text style={styles.roundsText}>4 ROUNDS</Text>
             </View>
-            <View style={styles.choiceCopy}>
-              <Text style={[styles.choiceTitle, { color: featured ? '#FFFFFF' : colors.text }]}>{choice.title}</Text>
-              <Text style={[styles.choiceLine, { color: featured ? 'rgba(255,255,255,0.9)' : colors.secondaryText }]}>{choice.line}</Text>
-            </View>
-            <MaterialIcons name="chevron-right" size={24} color={featured ? '#FFFFFF' : colors.secondaryText} />
-          </Pressable>
-        );
-      })}
+          ) : null}
+          <View style={styles.gridIcon}>
+            <MaterialIcons name={entry.icon} size={30} color="#FFFFFF" />
+          </View>
+          <Text style={styles.gridTitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>{entry.title}</Text>
+          <Text style={styles.gridLine}>{entry.line}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  choices: { gap: 10 },
-  choice: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 12, marginBottom: 3 },
-  choiceIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  choiceCopy: { flex: 1, minWidth: 0 },
-  choiceTitle: { fontSize: 17, fontWeight: '900' },
-  choiceLine: { fontSize: 14, fontWeight: '600' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 6 },
+  gridTile: { flexGrow: 1, flexBasis: '45%', minHeight: 160, borderRadius: 22, padding: 16, gap: 6 },
+  gridIcon: { width: 52, height: 52, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  gridTitle: { color: '#FFFFFF', fontSize: 22, fontWeight: '900' },
+  gridLine: { color: '#FFFFFF', fontSize: 14, fontWeight: '700', lineHeight: 19 },
+  roundsBadge: { position: 'absolute', top: 12, right: 12, backgroundColor: '#FFD43B', borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, transform: [{ rotate: '4deg' }], zIndex: 1 },
+  roundsText: { color: '#3D2A00', fontSize: 11, fontWeight: '900', letterSpacing: 0.6 },
+  gameDot: { alignItems: 'center', justifyContent: 'center' },
+  banner: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 26, paddingVertical: 20, paddingHorizontal: 18, marginTop: 8, marginBottom: 16, overflow: 'hidden' },
+  bannerBubble: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.1)' },
+  bannerBubbleBig: { width: 160, height: 160, top: -40, right: -30 },
+  bannerBubbleSmall: { width: 90, height: 90, bottom: -50, right: 90 },
+  bannerIcon: { width: 62, height: 62, borderRadius: 18, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-6deg' }] },
+  bannerCopy: { flex: 1, minWidth: 0 },
+  bannerTitle: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', lineHeight: 36 },
+  bannerLine: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', lineHeight: 20 },
+  codeCard: { borderWidth: 2, borderRadius: 22, padding: 18, gap: 12, marginBottom: 18 },
+  codeCardTitle: { fontSize: 18, fontWeight: '900' },
+  codeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  codeTiles: { flex: 1, minWidth: 0 },
+  pasteIcon: { width: 56, height: 56, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   gameHeader: { gap: 6 },
   gameTitle: { fontSize: 20, fontWeight: '900', marginTop: 6 },
   gamePills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
@@ -543,6 +688,12 @@ const styles = StyleSheet.create({
   scoreBox: { alignItems: 'flex-end' },
   score: { fontSize: 16, fontWeight: '900' },
   scoreDetail: { fontSize: 12, fontWeight: '600' },
+  champion: { alignItems: 'center', gap: 6, borderWidth: 2, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 12, marginBottom: 6 },
+  championTrophy: { fontSize: 46, lineHeight: 56 },
+  championAvatars: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
+  championAvatar: { borderWidth: 3, borderRadius: 999, padding: 2 },
+  championLabel: { fontSize: 13, fontWeight: '900', letterSpacing: 1.5 },
+  championName: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
   overallCard: { borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 14, gap: 8 },
   overallHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   overallTitle: { fontSize: 20, fontWeight: '900', flex: 1 },

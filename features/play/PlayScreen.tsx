@@ -14,15 +14,13 @@ import { triggerSelectionHaptic } from '../shared/haptics';
 import useReducedMotion from '../shared/useReducedMotion';
 import { getKnownVocabularyWords, MAX_VOCAB_RUSH_WORDS } from '../vocabulary/knownWords';
 import { MAX_XP_PER_PAIR } from '../vocabulary/vocabRush/VocabRushGame';
-import { BATTLE_COLORS, ChunkyButton, CodeInput, PasteCodeButton, StartBattleChoices } from '../battle/BattleParts';
+import { BattleBanner, ChunkyButton, CodeEntryCard, StartBattleChoices } from '../battle/BattleParts';
 import { cleanBattleCode, isCompleteBattleCode, type BattleGameKind } from '../battle/battleLogic';
 import { GUEST_BATTLES_OPEN } from './challengesAccess';
 
 // Vocab Rush keeps the yellow of its old tile, with dark text on it (white on yellow is hard to read).
 const RUSH = { fill: '#F5B841', edge: '#C98A12', ink: '#3D2A00', badge: '#7A5300' };
 
-// Challenges: a Battle panel (join with a code, or start one on Matching, Writing or Grammar), then the games
-// played alone. The column stays narrow on a computer so nothing stretches across the screen.
 export default function PlayScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors, isAndroidStatusBarEnabled } = useTheme();
@@ -81,58 +79,40 @@ export default function PlayScreen() {
           <Text style={[styles.subtitle, { color: colors.secondaryText }]}>Race your class, or beat your own best.</Text>
         </View>
 
-        <View style={[styles.panel, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={[styles.panelBand, { backgroundColor: BATTLE_COLORS.button }]}>
-            <View style={styles.bandIcon}>
-              <MaterialIcons name="groups" size={26} color="#FFFFFF" />
-            </View>
-            <View style={styles.bandCopy}>
-              <Text style={styles.bandTitle} accessibilityRole="header">Battle</Text>
-              <Text style={styles.bandLine}>Same questions for everyone, one try each.</Text>
-            </View>
+        <BattleBanner title="Battle!" line="Same questions for everyone. One try each." />
+        {canJoin ? (
+          <CodeEntryCard
+            value={code}
+            onChange={(value) => setCode(cleanBattleCode(value))}
+            onSubmit={join}
+            onPasted={(pasted) => {
+              triggerSelectionHaptic();
+              navigation.navigate('Battle', { code: pasted, join: true });
+            }}
+          />
+        ) : null}
+
+        {session ? (
+          <>
+            <Text style={[styles.groupTitle, { color: colors.text }]} accessibilityRole="header">Start a battle</Text>
+            <StartBattleChoices
+              onPick={startBattle}
+              onPickTheme={() => {
+                triggerSelectionHaptic();
+                navigation.navigate('BattleThemePicker');
+              }}
+            />
+          </>
+        ) : (
+          <View style={[styles.signIn, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.signInText, { color: colors.secondaryText }]}>
+              {canJoin ? 'Sign in to start your own battles.' : 'Sign in to race your classmates.'}
+            </Text>
+            <ChunkyButton label="Sign in" variant="secondary" icon="person" onPress={() => navigation.navigate('Account')} />
           </View>
+        )}
 
-          <View style={styles.panelBody}>
-            {canJoin ? (
-              <>
-                <Text style={[styles.sectionLabel, { color: colors.secondaryText }]}>Got a code?</Text>
-                <CodeInput value={code} onChange={(value) => setCode(cleanBattleCode(value))} onSubmit={join} />
-                {code ? (
-                  <ChunkyButton label="Join" icon="login" onPress={join} disabled={!codeReady} />
-                ) : (
-                  <PasteCodeButton
-                    onCode={(pasted) => {
-                      triggerSelectionHaptic();
-                      navigation.navigate('Battle', { code: pasted, join: true });
-                    }}
-                  />
-                )}
-              </>
-            ) : null}
-
-            {session ? (
-              <>
-                <Text style={[styles.sectionLabel, styles.sectionGap, { color: colors.secondaryText }]}>Start a battle</Text>
-                <StartBattleChoices
-                  onPick={startBattle}
-                  onPickTheme={() => {
-                    triggerSelectionHaptic();
-                    navigation.navigate('BattleThemePicker');
-                  }}
-                />
-              </>
-            ) : (
-              <View style={[styles.signIn, canJoin && styles.sectionGap]}>
-                <Text style={[styles.signInText, { color: colors.secondaryText }]}>
-                  {canJoin ? 'Sign in to start your own battles.' : 'Sign in to race your classmates.'}
-                </Text>
-                <ChunkyButton label="Sign in" variant="secondary" icon="person" onPress={() => navigation.navigate('Account')} />
-              </View>
-            )}
-          </View>
-        </View>
-
-        <Text style={[styles.sectionLabel, styles.soloLabel, { color: colors.secondaryText }]}>On your own</Text>
+        <Text style={[styles.groupTitle, styles.soloLabel, { color: colors.text }]} accessibilityRole="header">On your own</Text>
         <Pressable
           onPress={() => navigation.navigate('VocabRush')}
           disabled={!rushReady}
@@ -179,23 +159,9 @@ const styles = StyleSheet.create({
   heading: { marginTop: 4, marginBottom: 16 },
   title: { fontWeight: '900', fontSize: 34 },
   subtitle: { fontWeight: '600', fontSize: 16, lineHeight: 22, marginTop: 2 },
-  panel: { borderWidth: 1, borderRadius: 22, overflow: 'hidden' },
-  panelBand: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, paddingHorizontal: 16 },
-  bandIcon: {
-    width: 46,
-    height: 46,
-    borderRadius: 23,
-    backgroundColor: 'rgba(255,255,255,0.24)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   bandCopy: { flex: 1, minWidth: 0 },
-  bandTitle: { color: '#FFFFFF', fontWeight: '900', fontSize: 23, lineHeight: 28 },
-  bandLine: { color: '#FFFFFF', fontWeight: '700', fontSize: 14, lineHeight: 19 },
-  panelBody: { padding: 16, gap: 10 },
-  sectionLabel: { fontSize: 13, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 0.8 },
-  sectionGap: { marginTop: 10 },
-  signIn: { gap: 10 },
+  signIn: { gap: 10, borderWidth: 2, borderRadius: 22, padding: 18 },
+  groupTitle: { fontSize: 20, fontWeight: '900', marginBottom: 12 },
   signInText: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
   soloLabel: { marginTop: 24, marginBottom: 10 },
   rush: { flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: 22, paddingVertical: 16, paddingHorizontal: 16, marginBottom: 4 },

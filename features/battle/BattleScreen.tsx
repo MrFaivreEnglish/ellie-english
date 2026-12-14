@@ -29,10 +29,10 @@ import BattleGrammarGame from './BattleGrammarGame';
 import {
   BATTLE_COLORS,
   BATTLE_GAME_LOOK,
+  BattleBanner,
   BattleGameHeader,
   ChunkyButton,
-  CodeInput,
-  PasteCodeButton,
+  CodeEntryCard,
   CodeTiles,
   CountdownPill,
   GuestNameCard,
@@ -401,7 +401,7 @@ export default function BattleScreen() {
 
   const renderOverall = (latest: BattleResults | null) =>
     latest?.overall && latest.overall.length > 0 && latest.round > 1
-      ? <OverallStandings rows={latest.overall} games={latest.round} final={!!tournament && series.length === 0} />
+      ? <OverallStandings rows={latest.overall} games={latest.round} final={!!tournament && series.length === 0 && !battleStillRunning(latest)} />
       : null;
 
   const renderGameChip = (game: BattleGameKind, topic?: string) => {
@@ -462,16 +462,16 @@ export default function BattleScreen() {
     const submit = () => ready && void join(typedCode);
     return (
       <View>
-        <View style={hero}>
-          <Text style={[styles.heroTitle, { color: ink }]}>Join a battle</Text>
-          <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
-            Type the code from the player who started it. One try, and the clock starts at once.
-          </Text>
-          <CodeInput value={typedCode} onChange={(value) => setTypedCode(cleanBattleCode(value))} onSubmit={submit} />
-          {!typedCode ? <PasteCodeButton onCode={setTypedCode} /> : null}
+        <BattleBanner title="Battle!" line="Same questions for everyone. One try each." />
+        <CodeEntryCard
+          value={typedCode}
+          onChange={(value) => setTypedCode(cleanBattleCode(value))}
+          onSubmit={submit}
+          onPasted={(pasted) => (isGuest ? setTypedCode(pasted) : void join(pasted))}
+          submitLabel="Play"
+        >
           {isGuest ? <GuestNameCard identity={guestIdentity} onChange={setGuestIdentity} /> : null}
-          <ChunkyButton label="Play" icon="play-arrow" onPress={submit} disabled={!ready} style={styles.fullWidth} />
-        </View>
+        </CodeEntryCard>
         {isGuest ? (
           <View style={card}>
             <Text style={[styles.cardTitle, { color: colors.text }]}>Start your own battle</Text>
@@ -481,13 +481,10 @@ export default function BattleScreen() {
             <ChunkyButton label="Sign in" variant="secondary" icon="login" onPress={() => navigation.navigate('Account')} />
           </View>
         ) : (
-          <View style={card}>
-            <Text style={[styles.cardTitle, { color: colors.text }]}>Start a battle</Text>
-            <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-              Pick a game and a topic, then share the code with your classmates. The battle stays open for 5 minutes.
-            </Text>
+          <>
+            <Text style={[styles.sectionHeading, { color: colors.text }]} accessibilityRole="header">Start a battle</Text>
             <StartBattleChoices onPick={(game) => openTopicPicker(game)} onPickTheme={() => openThemePicker()} />
-          </View>
+          </>
         )}
       </View>
     );
@@ -616,7 +613,7 @@ export default function BattleScreen() {
     >
       <View style={styles.wrap}>
         <BackButton onPress={() => navigation.goBack()} />
-        {!isPlaying && (
+        {!isPlaying && step.kind !== 'enterCode' && (
           <View style={styles.titleRow}>
             <View style={[styles.titleBadge, { backgroundColor: BATTLE_COLORS.fill, boxShadow: `0px 3px 0px ${BATTLE_COLORS.edge}` }]}>
               <MaterialIcons name="bolt" size={24} color="#FFFFFF" />
@@ -657,6 +654,7 @@ const styles = StyleSheet.create({
   flexButton: { flexGrow: 1, flexBasis: 160 },
   gameWrap: { gap: 6 },
   seriesNext: { gap: 8, marginBottom: 4 },
+  sectionHeading: { fontSize: 20, fontWeight: '900', marginBottom: 12 },
   gameChipWrap: { alignItems: 'center', gap: 6 },
   gameChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
   gameChipText: { fontSize: 14, fontWeight: '900' },

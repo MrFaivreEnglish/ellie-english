@@ -61,6 +61,7 @@ jest.mock('@expo/vector-icons', () => {
   const MockIcon = () => React.createElement(View, null);
   return {
     MaterialIcons: MockIcon,
+    MaterialCommunityIcons: MockIcon,
     Ionicons: MockIcon,
     FontAwesome: MockIcon,
     AntDesign: MockIcon,

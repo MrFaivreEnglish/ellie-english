@@ -2,8 +2,8 @@
 // figures on the right, "Translate to English", the word, the answer box with its hint bulb and the Check
 // button. Answers are checked the lenient Typing way (no capitals, accents or "to"/"the" needed). A wrong answer,
 // or a hint letter, is a mistake (+5 s); the player stays on the word until it is right, and after three wrong
-// tries the answer is shown to copy. Same words, same order for everyone (the battle's seed). No XP and nothing
-// saved: battles only race.
+// tries the answer is shown to copy. Same words, same order for everyone (the battle's seed). No XP; a word
+// missed goes to the student's review list.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, TextInput, TouchableOpacity, View } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ import { triggerSuccessHaptic, triggerWarningHaptic } from '../shared/haptics';
 import { useTheme } from '../settings/ThemeContext';
 import { seededRandom } from '../vocabulary/vocabularyUtils';
 import { typedAnswerIsClose, typedAnswerMatches } from '../vocabulary/useTypingGame';
+import { recordReviewMistake } from '../vocabulary/reviewWordsStorage';
 import { useSecondsLeft } from './BattleParts';
 import { formatCountdown, type BattleGame, type BattleWord } from './battleLogic';
 
@@ -85,6 +86,13 @@ export default function BattleWritingGame({ game, onFinished }: { game: BattleGa
     ]).start();
   }, [reducedMotion, shake]);
 
+  const missedRef = useRef(new Set<number>());
+  const noteMissed = useCallback(() => {
+    if (!word || missedRef.current.has(index)) return;
+    missedRef.current.add(index);
+    void recordReviewMistake({ english: word.english, french: word.french }, game.lessonTitle);
+  }, [game.lessonTitle, index, word]);
+
   const check = useCallback(() => {
     if (!word || lockedRef.current || !typed.trim()) return;
     if (typedAnswerMatches(typed, word)) {
@@ -110,22 +118,24 @@ export default function BattleWritingGame({ game, onFinished }: { game: BattleGa
     }
     triggerWarningHaptic();
     shakeInput();
+    noteMissed();
     setMistakes((count) => count + 1);
     setWrongTries((count) => count + 1);
     setFeedback(typedAnswerIsClose(typed, word)
       ? { kind: 'close', text: 'So close! Check the spelling.' }
       : { kind: 'wrong', text: 'Not this time. Try again.' });
-  }, [index, mistakes, onFinished, shakeInput, typed, word, words.length]);
+  }, [index, mistakes, noteMissed, onFinished, shakeInput, typed, word, words.length]);
 
   const showLetter = useCallback(() => {
     if (!word || lockedRef.current || !canHint) return;
     const next = lettersShown + 1;
     setLettersShown(next);
+    noteMissed();
     setMistakes((count) => count + 1);
     setTyped(answer.slice(0, next));
     setFeedback(null);
     inputRef.current?.focus();
-  }, [answer, canHint, lettersShown, word]);
+  }, [answer, canHint, lettersShown, noteMissed, word]);
 
   if (!word) return null;
 

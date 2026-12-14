@@ -31,15 +31,16 @@ describe('BattleThemePicker', () => {
   it('lists tournaments for school years, vocabulary groups and grammar stages from the real lessons', () => {
     const screen = render(<BattleThemePicker />);
     expect(screen.getByText('Tournaments')).toBeTruthy();
-    expect(screen.getByText('6e 1')).toBeTruthy();
-    expect(screen.getByText('Basics 1')).toBeTruthy();
-    expect(screen.getByText('Essentials')).toBeTruthy();
+    expect(screen.getByText('6e')).toBeTruthy();
+    expect(screen.getByLabelText(/^6e 1, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Basics 1, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Essentials, /)).toBeTruthy();
     expect(screen.queryByText(/cup/i)).toBeNull();
   });
 
   it('plays a tournament: the first game now, the others after it, the name in every title', () => {
     const screen = render(<BattleThemePicker />);
-    fireEvent.press(screen.getByText('Basics 1'));
+    fireEvent.press(screen.getByLabelText(/^Basics 1, /));
     fireEvent.press(screen.getByText('Play this tournament'));
     const [route, params] = mockNavigate.mock.calls[0];
     expect(route).toBe('Battle');
@@ -51,7 +52,7 @@ describe('BattleThemePicker', () => {
   it('goes back to the battle with its code when played as the next game', () => {
     mockParams.current = { room: 'K7QPZ' };
     const screen = render(<BattleThemePicker />);
-    fireEvent.press(screen.getByText('Essentials'));
+    fireEvent.press(screen.getByLabelText(/^Essentials, /));
     fireEvent.press(screen.getByText('Play this tournament'));
     expect(mockPopTo).toHaveBeenCalledWith('Battle', expect.objectContaining({
       start: expect.objectContaining({ game: 'grammar', room: 'K7QPZ' }),
