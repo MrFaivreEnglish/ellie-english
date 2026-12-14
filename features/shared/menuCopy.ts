@@ -1,3 +1,7 @@
+import Constants from 'expo-constants';
+
+const appVersion = (Constants.expoConfig?.version ?? '3.5.0').replace(/\.0$/, '');
+
 type HomeCategoryCopy = {
   grammarTitle: string;
   grammarDescription: string;
@@ -283,7 +287,7 @@ const englishCopy: MenuCopy = {
     creditsConcept: 'Application concept & development: Mr Faivre',
     creditsImages: 'Images: Mr Faivre with icons from Flaticon',
     creditsBuiltWith: 'Built with React Native & Expo',
-    version: 'Ellie Version 3.0',
+    version: `Ellie Version ${appVersion}`,
     creditsSchool: 'Mr Faivre - Collège Jean Jacques Rousseau - Voujeaucourt',
     adminAccessTitle: 'Teacher Area',
     adminAccessDescription: 'Enter the teacher PIN to open Lesson Studio.',

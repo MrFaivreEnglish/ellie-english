@@ -2,7 +2,7 @@
   "expo": {
     "name": "Ellie by MrFaivre",
     "slug": "ellie",
-    "version": "3.0.0",
+    "version": "3.5.0",
     "icon": "./assets/icony.png",
     "updates": {
       "enabled": true,

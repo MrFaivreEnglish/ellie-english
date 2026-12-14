@@ -1,5 +1,5 @@
 import React from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,6 +27,8 @@ export default function PlayScreen() {
   const { session } = useAccount();
   const reducedMotion = useReducedMotion();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const wide = width >= 960;
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
 
   const [code, setCode] = React.useState('');
@@ -71,7 +73,7 @@ export default function PlayScreen() {
       contentContainerStyle={{ paddingTop: topContentInset, paddingBottom: insets.bottom + 40 }}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.column}>
+      <View style={[styles.column, wide && styles.columnWide]}>
         <BackButton onPress={() => navigation.goBack()} />
 
         <View style={styles.heading}>
@@ -79,75 +81,81 @@ export default function PlayScreen() {
           <Text style={[styles.subtitle, { color: colors.secondaryText }]}>Race your class, or beat your own best.</Text>
         </View>
 
-        <BattleBanner title="Battle!" line="Same questions for everyone. One try each." />
-        {canJoin ? (
-          <CodeEntryCard
-            value={code}
-            onChange={(value) => setCode(cleanBattleCode(value))}
-            onSubmit={join}
-            onPasted={(pasted) => {
-              triggerSelectionHaptic();
-              navigation.navigate('Battle', { code: pasted, join: true });
-            }}
-          />
-        ) : null}
+        <View style={wide ? styles.wideRow : null}>
+          <View style={wide ? styles.battleColumn : null}>
+            <BattleBanner title="Battle!" line="Same questions for everyone. One try each." compact />
+            {canJoin ? (
+              <CodeEntryCard
+                value={code}
+                onChange={(value) => setCode(cleanBattleCode(value))}
+                onSubmit={join}
+                onPasted={(pasted) => {
+                  triggerSelectionHaptic();
+                  navigation.navigate('Battle', { code: pasted, join: true });
+                }}
+              />
+            ) : null}
 
-        {session ? (
-          <>
-            <Text style={[styles.groupTitle, { color: colors.text }]} accessibilityRole="header">Start a battle</Text>
-            <StartBattleChoices
-              onPick={startBattle}
-              onPickTheme={() => {
-                triggerSelectionHaptic();
-                navigation.navigate('BattleThemePicker');
-              }}
-            />
-          </>
-        ) : (
-          <View style={[styles.signIn, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.signInText, { color: colors.secondaryText }]}>
-              {canJoin ? 'Sign in to start your own battles.' : 'Sign in to race your classmates.'}
-            </Text>
-            <ChunkyButton label="Sign in" variant="secondary" icon="person" onPress={() => navigation.navigate('Account')} />
-          </View>
-        )}
+            {session ? (
+              <>
+                <Text style={[styles.groupTitle, { color: colors.text }]} accessibilityRole="header">Start a battle</Text>
+                <StartBattleChoices
+                  onPick={startBattle}
+                  onPickTheme={() => {
+                    triggerSelectionHaptic();
+                    navigation.navigate('BattleThemePicker');
+                  }}
+                />
+              </>
+            ) : (
+              <View style={[styles.signIn, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Text style={[styles.signInText, { color: colors.secondaryText }]}>
+                  {canJoin ? 'Sign in to start your own battles.' : 'Sign in to race your classmates.'}
+                </Text>
+                <ChunkyButton label="Sign in" variant="secondary" icon="person" onPress={() => navigation.navigate('Account')} />
+              </View>
+            )}
 
-        <Text style={[styles.groupTitle, styles.soloLabel, { color: colors.text }]} accessibilityRole="header">On your own</Text>
-        <Pressable
-          onPress={() => navigation.navigate('VocabRush')}
-          disabled={!rushReady}
-          accessibilityRole="button"
-          accessibilityLabel={rushReady ? `Vocab Rush, up to ${rushXp} XP` : 'Vocab Rush'}
-          accessibilityHint={rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
-          accessibilityState={{ disabled: !rushReady }}
-          style={({ pressed }) => [
-            styles.rush,
-            {
-              backgroundColor: RUSH.fill,
-              boxShadow: pressed ? `0px 1px 0px ${RUSH.edge}` : `0px 4px 0px ${RUSH.edge}`,
-              transform: [{ translateY: pressed && !reducedMotion ? 3 : 0 }],
-              opacity: rushReady ? 1 : 0.7,
-            },
-          ]}
-        >
-          <View style={styles.rushIcon}>
-            <MaterialIcons name={rushReady ? 'bolt' : 'lock'} size={28} color={RUSH.ink} />
           </View>
-          <View style={styles.bandCopy}>
-            <View style={styles.rushTitleRow}>
-              <Text style={[styles.rushTitle, { color: RUSH.ink }]}>Vocab Rush</Text>
-              {rushReady ? (
-                <View style={[styles.xpBadge, { backgroundColor: RUSH.badge }]}>
-                  <Text style={styles.xpText} numberOfLines={1}>{`up to ${rushXp > 999 ? '999+' : rushXp} XP`}</Text>
+          <View style={wide ? styles.soloColumn : null}>
+            <Text style={[styles.groupTitle, !wide && styles.soloLabel, { color: colors.text }]} accessibilityRole="header">On your own</Text>
+            <Pressable
+              onPress={() => navigation.navigate('VocabRush')}
+              disabled={!rushReady}
+              accessibilityRole="button"
+              accessibilityLabel={rushReady ? `Vocab Rush, up to ${rushXp} XP` : 'Vocab Rush'}
+              accessibilityHint={rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
+              accessibilityState={{ disabled: !rushReady }}
+              style={({ pressed }) => [
+                styles.rush,
+                {
+                  backgroundColor: RUSH.fill,
+                  boxShadow: pressed ? `0px 1px 0px ${RUSH.edge}` : `0px 4px 0px ${RUSH.edge}`,
+                  transform: [{ translateY: pressed && !reducedMotion ? 3 : 0 }],
+                  opacity: rushReady ? 1 : 0.7,
+                },
+              ]}
+            >
+              <View style={styles.rushIcon}>
+                <MaterialIcons name={rushReady ? 'bolt' : 'lock'} size={28} color={RUSH.ink} />
+              </View>
+              <View style={styles.bandCopy}>
+                <View style={styles.rushTitleRow}>
+                  <Text style={[styles.rushTitle, { color: RUSH.ink }]}>Vocab Rush</Text>
+                  {rushReady ? (
+                    <View style={[styles.xpBadge, { backgroundColor: RUSH.badge }]}>
+                      <Text style={styles.xpText} numberOfLines={1}>{`up to ${rushXp > 999 ? '999+' : rushXp} XP`}</Text>
+                    </View>
+                  ) : null}
                 </View>
-              ) : null}
-            </View>
-            <Text style={[styles.rushLine, { color: RUSH.ink }]}>
-              {rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
-            </Text>
+                <Text style={[styles.rushLine, { color: RUSH.ink }]}>
+                  {rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
+                </Text>
+              </View>
+              {rushReady ? <MaterialIcons name="chevron-right" size={28} color={RUSH.ink} /> : null}
+            </Pressable>
           </View>
-          {rushReady ? <MaterialIcons name="chevron-right" size={28} color={RUSH.ink} /> : null}
-        </Pressable>
+        </View>
       </View>
     </ScrollView>
   );
@@ -156,6 +164,10 @@ export default function PlayScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 16 },
+  columnWide: { maxWidth: 1180 },
+  wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 28 },
+  battleColumn: { flex: 3, minWidth: 0 },
+  soloColumn: { flex: 2, minWidth: 0 },
   heading: { marginTop: 4, marginBottom: 16 },
   title: { fontWeight: '900', fontSize: 34 },
   subtitle: { fontWeight: '600', fontSize: 16, lineHeight: 22, marginTop: 2 },

@@ -53,17 +53,27 @@ export function GameDot({ game, size = 30 }: { game: BattleGameKind; size?: numb
   );
 }
 
-export function BattleBanner({ title, line, icon = 'sword-cross' }: { title: string; line: string; icon?: keyof typeof MaterialCommunityIcons.glyphMap }) {
+export function BattleBanner({
+  title,
+  line,
+  icon = 'sword-cross',
+  compact = false,
+}: {
+  title: string;
+  line: string;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+  compact?: boolean;
+}) {
   return (
-    <View style={[styles.banner, { backgroundColor: BATTLE_COLORS.button, boxShadow: `0px 5px 0px ${BATTLE_COLORS.edge}` }]}>
+    <View style={[styles.banner, compact && styles.bannerCompact, { backgroundColor: BATTLE_COLORS.button, boxShadow: `0px 5px 0px ${BATTLE_COLORS.edge}` }]}>
       <View style={[styles.bannerBubble, styles.bannerBubbleBig]} />
       <View style={[styles.bannerBubble, styles.bannerBubbleSmall]} />
-      <View style={styles.bannerIcon}>
-        <MaterialCommunityIcons name={icon} size={36} color={BATTLE_COLORS.button} />
+      <View style={[styles.bannerIcon, compact && styles.bannerIconCompact]}>
+        <MaterialCommunityIcons name={icon} size={compact ? 26 : 36} color={BATTLE_COLORS.button} />
       </View>
       <View style={styles.bannerCopy}>
-        <Text style={styles.bannerTitle} accessibilityRole="header">{title}</Text>
-        <Text style={styles.bannerLine}>{line}</Text>
+        <Text style={[styles.bannerTitle, compact && styles.bannerTitleCompact]} accessibilityRole="header">{title}</Text>
+        <Text style={[styles.bannerLine, compact && styles.bannerLineCompact]}>{line}</Text>
       </View>
     </View>
   );
@@ -87,12 +97,14 @@ export function CodeEntryCard({
   const { colors } = useTheme();
   return (
     <View style={[styles.codeCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      <Text style={[styles.codeCardTitle, { color: colors.text }]}>Got a code?</Text>
       <View style={styles.codeRow}>
-        <View style={styles.codeTiles}>
-          <CodeInput value={value} onChange={onChange} onSubmit={onSubmit} />
+        <Text style={[styles.codeCardTitle, { color: colors.text }]}>Got a code?</Text>
+        <View style={styles.codeEntry}>
+          <View style={styles.codeTiles}>
+            <CodeInput value={value} onChange={onChange} onSubmit={onSubmit} small />
+          </View>
+          <PasteCodeButton onCode={onPasted} compact />
         </View>
-        <PasteCodeButton onCode={onPasted} compact />
       </View>
       {children}
       {value ? (
@@ -195,14 +207,24 @@ export function CodeTiles({ code }: { code: string }) {
 
 // Typing the code: five tiles over an invisible text field, so a tap anywhere opens the keyboard and a
 // pasted code fills them all.
-export function CodeInput({ value, onChange, onSubmit }: { value: string; onChange: (value: string) => void; onSubmit: () => void }) {
+export function CodeInput({
+  value,
+  onChange,
+  onSubmit,
+  small = false,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  onSubmit: () => void;
+  small?: boolean;
+}) {
   const { colors } = useTheme();
   const { ink } = useBattleInk();
   const inputRef = useRef<TextInput>(null);
   const [focused, setFocused] = useState(false);
   const activeIndex = Math.min(value.length, BATTLE_CODE_LENGTH - 1);
   return (
-    <View style={styles.tiles}>
+    <View style={[styles.tiles, small && styles.tilesSmall]}>
       {Array.from({ length: BATTLE_CODE_LENGTH }, (_, index) => {
         const char = value[index];
         const active = focused && index === activeIndex;
@@ -211,6 +233,7 @@ export function CodeInput({ value, onChange, onSubmit }: { value: string; onChan
             key={index}
             style={[
               styles.tile,
+              small && styles.tileSmall,
               {
                 backgroundColor: char ? colors.card : colors.background,
                 borderColor: active ? ink : char ? BATTLE_COLORS.fill : colors.border,
@@ -219,7 +242,7 @@ export function CodeInput({ value, onChange, onSubmit }: { value: string; onChan
             ]}
             pointerEvents="none"
           >
-            <Text style={[styles.tileChar, { color: char ? ink : colors.secondaryText }]}>{char ?? (active ? '|' : '')}</Text>
+            <Text style={[styles.tileChar, small && styles.tileCharSmall, { color: char ? ink : colors.secondaryText }]}>{char ?? (active ? '|' : '')}</Text>
           </View>
         );
       })}
@@ -642,11 +665,19 @@ const styles = StyleSheet.create({
   bannerCopy: { flex: 1, minWidth: 0 },
   bannerTitle: { color: '#FFFFFF', fontSize: 30, fontWeight: '900', lineHeight: 36 },
   bannerLine: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', lineHeight: 20 },
-  codeCard: { borderWidth: 2, borderRadius: 22, padding: 18, gap: 12, marginBottom: 18 },
-  codeCardTitle: { fontSize: 18, fontWeight: '900' },
-  codeRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  codeCard: { borderWidth: 2, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, gap: 10, marginBottom: 16 },
+  codeCardTitle: { fontSize: 18, fontWeight: '900', minWidth: 110 },
+  codeRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 14, rowGap: 8 },
+  codeEntry: { flexDirection: 'row', alignItems: 'center', gap: 10, flexGrow: 1, flexBasis: 260 },
   codeTiles: { flex: 1, minWidth: 0 },
-  pasteIcon: { width: 56, height: 56, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
+  tilesSmall: { justifyContent: 'flex-start', gap: 6 },
+  tileSmall: { maxWidth: 46, borderRadius: 12 },
+  tileCharSmall: { fontSize: 24 },
+  bannerCompact: { paddingVertical: 12, paddingHorizontal: 14, gap: 12, marginBottom: 12, borderRadius: 22 },
+  bannerIconCompact: { width: 44, height: 44, borderRadius: 13 },
+  bannerTitleCompact: { fontSize: 22, lineHeight: 27 },
+  bannerLineCompact: { fontSize: 14, lineHeight: 18 },
+  pasteIcon: { width: 48, height: 48, borderRadius: 16, borderWidth: 2, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },
   gameHeader: { gap: 6 },
   gameTitle: { fontSize: 20, fontWeight: '900', marginTop: 6 },
   gamePills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 4 },
