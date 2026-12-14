@@ -15,6 +15,9 @@ const player = (name: string, scoreMs: number | null, isMe = false): BattlePlaye
 
 const results = (players: BattlePlayer[]): BattleResults => ({
   code: 'K7QPZ',
+  roomCode: 'K7QPZ',
+  round: 1,
+  next: null,
   game: 'matching',
   lessonTitle: 'Animals',
   pairCount: 10,

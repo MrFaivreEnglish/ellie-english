@@ -22,9 +22,10 @@ export type RootStackParamList = {
   Play: undefined;
   Legal: undefined;
   // The Vocabulary list, where tapping a topic starts a Matching or Writing battle on it.
-  BattleTopicPicker: { pickForBattle: true; game?: 'matching' | 'writing' };
+  // room: the next game on that battle code.
+  BattleTopicPicker: { pickForBattle: true; game?: 'matching' | 'writing'; room?: string };
   // The Grammar list, where tapping a lesson starts a Grammar battle on it.
-  BattleGrammarPicker: undefined;
+  BattleGrammarPicker: { room?: string } | undefined;
   OpenSourceLicenses: undefined;
   VocabRush: undefined;
   // start: a battle on this topic (from a lesson or a picker); otherwise the screen asks for a code (code: filled

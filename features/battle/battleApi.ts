@@ -1,5 +1,5 @@
-// The four battle functions in Supabase (supabase/migrations/20261210100000_battles.sql, then
-// 20261213100000_battle_guests_and_fairness.sql and 20261214100000_battle_games.sql). One request each: create, join, finish, and the results,
+// The battle functions in Supabase (supabase/migrations/20261210100000_battles.sql, then
+// 20261213100000_battle_guests_and_fairness.sql, 20261214100000_battle_games.sql and 20261215100000_battle_rounds.sql). One request each: create, join, finish, and the results,
 // which the battle screen refreshes while the battle runs.
 //
 // A player without an account plays as a guest: no Supabase account, only a random code this phone makes once
@@ -78,10 +78,11 @@ export const createBattle = async (topic: BattleTopic, pairsPerSet: number): Pro
     p_words: topic.words,
     p_pairs_per_set: pairsPerSet,
   };
-  if (topic.game !== 'matching') {
+  if (topic.game !== 'matching' || topic.room) {
     args.p_game = topic.game;
     args.p_exercises = topic.game === 'grammar' ? topic.exercises ?? [] : null;
   }
+  if (topic.room) args.p_room_code = topic.room;
   const data = (await call('create_battle', args)) as { code?: unknown } | null;
   if (typeof data?.code !== 'string') throw new Error(battleErrorMessage(null));
   return data.code;

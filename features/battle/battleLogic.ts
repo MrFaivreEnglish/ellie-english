@@ -26,7 +26,10 @@ export const battleRefreshDelayMs = (unchangedRefreshes: number) =>
 
 // What the results screen shows, to tell whether a refresh brought anything new.
 export const battleResultsSignature = (results: BattleResults) =>
-  results.players.map((player) => `${player.name}:${player.finished ? player.scoreMs : player.left ? 'left' : '-'}`).join('|');
+  [
+    results.next?.code ?? '',
+    ...results.players.map((player) => `${player.name}:${player.finished ? player.scoreMs : player.left ? 'left' : '-'}`),
+  ].join('|');
 
 export type BattleWord = { english: string; french: string };
 
@@ -67,10 +70,16 @@ export type BattleTopic = {
   lessonTitle: string;
   words: BattleWord[];
   exercises?: Exercise[];
+  // The next game on this code (the first game's code, which everyone already has).
+  room?: string;
 };
 
 export type BattleGame = {
+  // This game's own code; roomCode is the one the players were given, the same for every game played on it.
   code: string;
+  roomCode: string;
+  // 1 for the first game on the code, then 2, 3...
+  round: number;
   game: BattleGameKind;
   lessonTitle: string;
   words: BattleWord[];
@@ -105,8 +114,14 @@ export type BattlePlayer = {
   scoreMs: number | null;
 };
 
+// The next game started on the same code.
+export type BattleNextRound = { code: string; round: number; game: BattleGameKind; lessonTitle: string };
+
 export type BattleResults = {
   code: string;
+  roomCode: string;
+  round: number;
+  next: BattleNextRound | null;
   game: BattleGameKind;
   lessonTitle: string;
   // Pairs, words or questions.
@@ -203,6 +218,23 @@ const clockOffset = (serverNow: unknown, phoneNow: number) => {
   return server ? server - phoneNow : 0;
 };
 
+const roundOf = (value: unknown) => (typeof value === 'number' && value >= 1 ? Math.floor(value) : 1);
+
+// A server from before games shared a code has no roomCode: the code is the room.
+const roomCodeOf = (record: Record<string, unknown>) =>
+  typeof record.roomCode === 'string' && record.roomCode ? record.roomCode : String(record.code);
+
+const parseNextRound = (value: unknown): BattleNextRound | null => {
+  const record = (value && typeof value === 'object' ? value : null) as Record<string, unknown> | null;
+  if (!record || typeof record.code !== 'string' || !record.code) return null;
+  return {
+    code: record.code,
+    round: roundOf(record.round),
+    game: asBattleGameKind(record.game),
+    lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
+  };
+};
+
 export const parseBattleGame = (data: unknown, phoneNow = Date.now()): BattleGame | null => {
   const record = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
   if (!record || typeof record.code !== 'string') return null;
@@ -213,6 +245,8 @@ export const parseBattleGame = (data: unknown, phoneNow = Date.now()): BattleGam
   if (game === 'grammar' ? exercises.length < 2 : words.length < 2) return null;
   return {
     code: record.code,
+    roomCode: roomCodeOf(record),
+    round: roundOf(record.round),
     game,
     exercises,
     lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
@@ -248,6 +282,9 @@ export const parseBattleResults = (data: unknown, phoneNow = Date.now()): Battle
   });
   return {
     code: record.code,
+    roomCode: roomCodeOf(record),
+    round: roundOf(record.round),
+    next: parseNextRound(record.next),
     game: asBattleGameKind(record.game),
     lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
     pairCount: typeof record.pairCount === 'number' ? record.pairCount : 0,
@@ -273,6 +310,13 @@ export const formatBattleTime = (ms: number) => {
   return minutes > 0 ? `${minutes}:${seconds.toFixed(1).padStart(4, '0')}` : `${seconds.toFixed(1)}s`;
 };
 
+// After a game, the players' results screens keep asking for a next game on the code for this long.
+export const BATTLE_NEXT_WAIT_MS = 15 * 60 * 1000;
+
+// Waiting for the player who started the battle to start the next game on its code.
+export const battleWaitingForNext = (results: BattleResults, phoneNow = Date.now()) =>
+  !results.isCreator && !results.next && phoneNow + results.clockOffsetMs < results.finishBy + BATTLE_NEXT_WAIT_MS;
+
 // Results keep refreshing while someone could still finish.
 export const battleStillRunning = (results: BattleResults, phoneNow = Date.now()) =>
   secondsUntil(results.finishBy, results.clockOffsetMs, phoneNow) > 0 &&
@@ -290,6 +334,8 @@ const BATTLE_ERRORS: Record<string, string> = {
   battle_closed: bilingual('This battle is over.', 'Cette battle est terminée.'),
   battle_not_joined: bilingual('Join the battle with its code first.', 'Rejoins d’abord la battle avec son code.'),
   battle_left: bilingual('You left this battle, so you cannot play it again.', 'Tu as quitté cette battle, tu ne peux plus la rejouer.'),
+  battle_not_host: bilingual('Only the player who started this battle can start the next game.', 'Seul le joueur qui a lancé la battle peut lancer la partie suivante.'),
+  battle_next_exists: bilingual('The next game has already started.', 'La partie suivante a déjà commencé.'),
   battle_full: bilingual('This battle is full.', 'Cette battle est complète.'),
   battle_guest_cannot_start: bilingual('Sign in to start a battle. Without an account, you can join one.', 'Connecte-toi pour lancer une battle. Sans compte, tu peux en rejoindre une.'),
   battle_guest_name: bilingual('Pick a name with the dice, then try again.', 'Tire un nom avec le dé, puis réessaie.'),

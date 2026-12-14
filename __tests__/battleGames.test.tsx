@@ -95,6 +95,8 @@ describe('Reading a battle from the server', () => {
 describe('BattleGrammarGame', () => {
   const game: BattleGame = {
     code: 'K7QPZ',
+    roomCode: 'K7QPZ',
+    round: 1,
     game: 'grammar',
     lessonTitle: 'Tenses',
     words: [],

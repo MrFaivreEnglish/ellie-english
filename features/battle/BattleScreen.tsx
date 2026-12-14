@@ -3,7 +3,8 @@
 // code) or from Challenges (to join with a code, or to pick a game and a topic and start one). Without an account, a player joins as a guest
 // under a drawn name and avatar (GUEST_BATTLES_OPEN); starting a battle needs an account.
 // Steps: start (the code to share, then Play) or join (type the code) -> play -> results, which refresh while
-// the battle runs. See battleLogic.ts and the battle migrations in supabase/migrations.
+// the battle runs. The player who started it can then start the next game on the same code (a new round): the
+// others' results screens show it with a Play button, and typing the code joins the latest game. See battleLogic.ts and the battle migrations in supabase/migrations.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
@@ -47,6 +48,7 @@ import {
   battleResultsSignature,
   battleErrorMessage,
   battleStillRunning,
+  battleWaitingForNext,
   cleanBattleCode,
   isCompleteBattleCode,
   type BattleGame,
@@ -59,7 +61,7 @@ import { randomGuestIdentity, type GuestIdentity } from './guestIdentity';
 type Step =
   | { kind: 'enterCode' }
   | { kind: 'busy'; label: string }
-  | { kind: 'ready'; code: string; closesAt: number; clockOffsetMs: number }
+  | { kind: 'ready'; code: string; roomCode: string; round: number; closesAt: number; clockOffsetMs: number }
   | { kind: 'playing'; game: BattleGame }
   | { kind: 'results'; code: string }
   | { kind: 'error'; message: string; retry?: () => void };
@@ -127,12 +129,12 @@ function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished
   );
 }
 
-// The game, the topic and the code, never the player's name, then how to join: copy the message and tap
-// Paste the code in Ellie, which finds the code after "Code:".
+// The game, the topic and the code, never the player's name, then how to join. The code has a line of its
+// own, so a tap selects just the code; Paste the code in Ellie takes the code alone or the whole message.
 export const battleShareMessage = (code: string, game?: BattleGameKind, topic?: string) => {
   const what = [game ? BATTLE_GAME_INFO[game].name : '', topic?.trim() ?? ''].filter(Boolean).join(' - ');
-  const title = what ? `Join my Ellie battle: ${what}. Code: ${code}` : `Join my Ellie battle. Code: ${code}`;
-  return `${title}\nCopy this message, then in Ellie: Challenges > Paste the code.`;
+  const title = what ? `Join my Ellie battle: ${what}.` : 'Join my Ellie battle.';
+  return `${title}\nCode:\n${code}\nCopy the code, then in Ellie: Challenges > Paste the code.`;
 };
 
 // The web can share only where the browser offers it; phones always can.
@@ -160,15 +162,28 @@ export default function BattleScreen() {
   const [sendError, setSendError] = useState<string | null>(null);
   const [unsentResult, setUnsentResult] = useState<FinishedResult | null>(null);
   const startedRef = useRef<BattleTopic | null>(null);
+  const resultsRef = useRef(results);
+  resultsRef.current = results;
+  const resultsSignatureRef = useRef('');
 
   const start = useCallback(async (topic: BattleTopic) => {
     triggerSelectionHaptic();
-    setStep({ kind: 'busy', label: 'Starting the battle...' });
+    setStep({ kind: 'busy', label: topic.room ? 'Starting the next game...' : 'Starting the battle...' });
+    setResultsError(null);
+    setSendError(null);
+    setUnsentResult(null);
     try {
       const code = await createBattle(topic, BATTLE_PAIRS_PER_SET);
       const first = await fetchBattleResults(code);
       setResults(first);
-      setStep({ kind: 'ready', code, closesAt: first.closesAt, clockOffsetMs: first.clockOffsetMs });
+      setStep({
+        kind: 'ready',
+        code,
+        roomCode: first.roomCode || code,
+        round: first.round,
+        closesAt: first.closesAt,
+        clockOffsetMs: first.clockOffsetMs,
+      });
     } catch (error) {
       setStep({ kind: 'error', message: messageOf(error), retry: () => void start(topic) });
     }
@@ -180,15 +195,26 @@ export default function BattleScreen() {
     void start(params.start);
   }, [params?.start, session, start]);
 
-  const openTopicPicker = useCallback((game: BattleGameKind) => {
+  // room: the next game on that code.
+  const openTopicPicker = useCallback((game: BattleGameKind, room?: string) => {
     triggerSelectionHaptic();
-    if (game === 'grammar') navigation.navigate('BattleGrammarPicker');
-    else navigation.navigate('BattleTopicPicker', { pickForBattle: true, game });
+    if (game === 'grammar') {
+      if (room) navigation.navigate('BattleGrammarPicker', { room });
+      else navigation.navigate('BattleGrammarPicker');
+    } else navigation.navigate('BattleTopicPicker', room ? { pickForBattle: true, game, room } : { pickForBattle: true, game });
   }, [navigation]);
 
   const join = useCallback(async (code: string) => {
     triggerSelectionHaptic();
     setStep({ kind: 'busy', label: 'Joining...' });
+    // The next game on a code: the last game's results must not show as this one's.
+    if (resultsRef.current && resultsRef.current.code !== code) {
+      setResults(null);
+      setResultsError(null);
+      setSendError(null);
+      setUnsentResult(null);
+      resultsSignatureRef.current = '';
+    }
     let identity = guestIdentity;
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -228,7 +254,6 @@ export default function BattleScreen() {
 
   // Refreshes that brought nothing new in a row: each one waits a little longer (battleRefreshDelayMs).
   const unchangedRefreshesRef = useRef(0);
-  const resultsSignatureRef = useRef('');
 
   const loadResults = useCallback(async (code: string) => {
     try {
@@ -304,11 +329,10 @@ export default function BattleScreen() {
     const subscription = AppState.addEventListener('change', (state) => setAppActive(state === 'active'));
     return () => subscription.remove();
   }, []);
-  const resultsRef = useRef(results);
-  resultsRef.current = results;
-
+  // After a game, players also wait (more and more slowly) for a next game on the code.
+  const worthRefreshing = (latest: BattleResults) => battleStillRunning(latest) || battleWaitingForNext(latest);
   const watchedCode = step.kind === 'ready' || step.kind === 'results' ? step.code : null;
-  const keepRefreshing = watchedCode != null && (results == null || battleStillRunning(results));
+  const keepRefreshing = watchedCode != null && (results == null || worthRefreshing(results));
   useEffect(() => {
     if (!watchedCode || !keepRefreshing || !isFocused || !appActive) return undefined;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -318,7 +342,7 @@ export default function BattleScreen() {
     const schedule = () => {
       timer = setTimeout(async () => {
         const latest = resultsRef.current;
-        if (stopped || (latest && !battleStillRunning(latest))) return;
+        if (stopped || (latest && !worthRefreshing(latest))) return;
         await loadResults(watchedCode);
         if (!stopped) schedule();
       }, battleRefreshDelayMs(unchangedRefreshesRef.current));
@@ -359,6 +383,32 @@ export default function BattleScreen() {
       if (player.finished) place += 1;
       return <PlayerRow key={`${player.name}-${index}`} player={player} place={player.finished ? place : null} />;
     });
+  };
+
+  // The player who started the battle picks the next game; it gets the same code.
+  const renderNextGameChoice = (roomCode: string) => (
+    <View style={card}>
+      <Text style={[styles.cardTitle, { color: colors.text }]}>New game, same code</Text>
+      <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
+        {`Pick the next game. Everyone uses ${roomCode} again, and players on the results screen get a Play button.`}
+      </Text>
+      <StartBattleChoices onPick={(game) => openTopicPicker(game, roomCode)} />
+    </View>
+  );
+
+  const renderNextGameReady = (latest: BattleResults) => {
+    const next = latest.next;
+    if (!next || latest.isCreator) return null;
+    return (
+      <View style={hero}>
+        <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>{`Next game · Game ${next.round}`}</Text>
+        <Text style={[styles.heroTitle, { color: ink }]}>{`${BATTLE_GAME_INFO[next.game].name} - ${next.lessonTitle}`}</Text>
+        <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
+          One try, and the clock starts at once.
+        </Text>
+        <ChunkyButton label="Play" icon="play-arrow" onPress={() => void join(next.code)} style={styles.fullWidth} />
+      </View>
+    );
   };
 
   const renderJoin = () => {
@@ -429,15 +479,17 @@ export default function BattleScreen() {
         return (
           <View>
             <View style={hero}>
-              <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>Share this code</Text>
-              <CodeTiles code={step.code} />
+              <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
+                {step.round > 1 ? `Same code · Game ${step.round}` : 'Share this code'}
+              </Text>
+              <CodeTiles code={step.roomCode} />
               <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" />
               {canShareCode ? (
                 <ChunkyButton
                   label="Share the code"
                   icon="share"
                   variant="secondary"
-                  onPress={() => void Share.share({ message: battleShareMessage(step.code, results?.game, results?.lessonTitle) }).catch(() => {})}
+                  onPress={() => void Share.share({ message: battleShareMessage(step.roomCode, results?.game, results?.lessonTitle) }).catch(() => {})}
                   style={styles.fullWidth}
                 />
               ) : null}
@@ -458,6 +510,7 @@ export default function BattleScreen() {
               </View>
               {renderPlayers()}
             </View>
+            {results?.isCreator ? renderNextGameChoice(step.roomCode) : null}
           </View>
         );
       case 'playing':
@@ -470,6 +523,7 @@ export default function BattleScreen() {
       case 'results':
         return (
           <View>
+            {results ? renderNextGameReady(results) : null}
             {unsentResult ? (
               <ChunkyButton
                 label="Send my result again"
@@ -483,7 +537,7 @@ export default function BattleScreen() {
             ) : null}
             <BattleResultsView
               results={results}
-              code={step.code}
+              code={results?.roomCode || step.code}
               error={sendError ?? resultsError}
               countdown={results ? (
                 battleStillRunning(results)
@@ -491,6 +545,7 @@ export default function BattleScreen() {
                   : <InfoPill icon="check-circle">Final results</InfoPill>
               ) : null}
             />
+            {results?.isCreator ? renderNextGameChoice(results.roomCode || step.code) : null}
             <View style={styles.actions}>
               <ChunkyButton label="Another battle" variant="secondary" icon="bolt" onPress={playAnother} style={styles.flexButton} />
               <ChunkyButton label="Done" onPress={() => navigation.goBack()} style={styles.flexButton} />

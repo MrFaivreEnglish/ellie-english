@@ -75,7 +75,7 @@ describe('PlayScreen', () => {
     expect(await findByText('No code copied')).toBeTruthy();
     expect(mockNavigate).not.toHaveBeenCalled();
 
-    mockClipboard.current = 'Join my Ellie battle: Grammar - Présent simple. Code: K7QPZ\nCopy this message, then in Ellie: Challenges > Paste the code.';
+    mockClipboard.current = 'Join my Ellie battle: Grammar - Présent simple.\nCode:\nK7QPZ\nCopy the code, then in Ellie: Challenges > Paste the code.';
     await act(async () => { fireEvent.press(getByText('No code copied')); });
     expect(mockNavigate).toHaveBeenLastCalledWith('Battle', { code: 'K7QPZ', join: true });
   });

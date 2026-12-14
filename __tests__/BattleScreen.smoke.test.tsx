@@ -75,8 +75,11 @@ jest.mock('@react-navigation/native', () => ({
 import BattleScreen from '../features/battle/BattleScreen';
 import { BattleRequestError } from '../features/battle/battleApi';
 
-const results = (players: object[] = []) => ({
+const results = (players: object[] = [], extra: object = {}) => ({
   code: 'K7QPZ',
+  roomCode: 'K7QPZ',
+  round: 1,
+  next: null,
   game: 'matching',
   lessonTitle: 'Animals',
   pairCount: 10,
@@ -85,10 +88,13 @@ const results = (players: object[] = []) => ({
   clockOffsetMs: 0,
   isCreator: true,
   players,
+  ...extra,
 });
 
 const game = {
   code: 'K7QPZ',
+  roomCode: 'K7QPZ',
+  round: 1,
   lessonTitle: 'Animals',
   words: [{ english: 'cat', french: 'chat' }, { english: 'dog', french: 'chien' }],
   seed: 5,
@@ -155,7 +161,7 @@ describe('BattleScreen', () => {
     await flush();
 
     fireEvent.press(screen.getByText('Share the code'));
-    expect(share).toHaveBeenCalledWith({ message: 'Join my Ellie battle: Matching - Animals. Code: K7QPZ\nCopy this message, then in Ellie: Challenges > Paste the code.' });
+    expect(share).toHaveBeenCalledWith({ message: 'Join my Ellie battle: Matching - Animals.\nCode:\nK7QPZ\nCopy the code, then in Ellie: Challenges > Paste the code.' });
     share.mockRestore();
   });
 
@@ -345,5 +351,49 @@ describe('BattleScreen', () => {
     fireEvent.press(screen.getByText('Play'));
     await flush();
     expect(screen.getByText('You have already played this battle: one try each.')).toBeTruthy();
+  });
+
+  it('lets the player who started it start the next game on the same code', async () => {
+    mockParams.current = { start: { game: 'matching', lessonTitle: 'Animals', words: game.words } };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results());
+    const screen = render(<BattleScreen />);
+    await flush();
+
+    expect(screen.getByText('New game, same code')).toBeTruthy();
+    fireEvent.press(screen.getAllByLabelText('Start a Grammar battle').slice(-1)[0]);
+    expect(mockNavigate).toHaveBeenCalledWith('BattleGrammarPicker', { room: 'K7QPZ' });
+
+    mockCreate.mockResolvedValue('M8RTW');
+    mockResults.mockResolvedValue(results([], { code: 'M8RTW', round: 2 }));
+    const topic = { game: 'writing', lessonTitle: 'Weather', words: game.words, room: 'K7QPZ' };
+    mockParams.current = { start: topic };
+    screen.rerender(<BattleScreen />);
+    await flush();
+
+    expect(mockCreate).toHaveBeenLastCalledWith(topic, 6);
+    expect(screen.getByLabelText('Code K 7 Q P Z')).toBeTruthy();
+    expect(screen.getByText('Same code · Game 2')).toBeTruthy();
+  });
+
+  it('shows the other players the next game with a Play button', async () => {
+    mockJoin.mockResolvedValue(game);
+    mockResults.mockResolvedValue(results(
+      [{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }],
+      { isCreator: false, next: { code: 'M8RTW', round: 2, game: 'grammar', lessonTitle: 'Tenses' } }
+    ));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    act(() => mockGame.finish?.());
+    await flush();
+
+    expect(screen.getByText('Grammar - Tenses')).toBeTruthy();
+    expect(screen.queryByText('New game, same code')).toBeNull();
+    mockJoin.mockClear();
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    expect(mockJoin).toHaveBeenCalledWith('M8RTW', expect.objectContaining({ guest: false }));
   });
 });

@@ -7,6 +7,8 @@ import {
   battleResultsSignature,
   battleScoreMs,
   battleStillRunning,
+  battleWaitingForNext,
+  BATTLE_NEXT_WAIT_MS,
   battleWordsFrom,
   cleanBattleCode,
   formatBattleTime,
@@ -155,5 +157,39 @@ describe('battle results refresh', () => {
     })!;
     expect(battleResultsSignature(results(false))).toBe(battleResultsSignature(results(false)));
     expect(battleResultsSignature(results(true))).not.toBe(battleResultsSignature(results(false)));
+  });
+});
+
+describe('several games on one code', () => {
+  const now = Date.parse('2026-12-15T10:00:00Z');
+  const finishBy = new Date(now - 60000).toISOString();
+
+  it('reads the room code, the round and the next game', () => {
+    const results = parseBattleResults({
+      code: 'M8RTW', roomCode: 'K7QPZ', round: 2, finishBy,
+      next: { code: 'P3XYZ', round: 3, game: 'grammar', lessonTitle: 'Tenses' },
+      players: [],
+    }, now)!;
+    expect(results).toMatchObject({ code: 'M8RTW', roomCode: 'K7QPZ', round: 2 });
+    expect(results.next).toEqual({ code: 'P3XYZ', round: 3, game: 'grammar', lessonTitle: 'Tenses' });
+  });
+
+  it('treats a battle from an older server as the first game on its own code', () => {
+    const results = parseBattleResults({ code: 'K7QPZ', players: [] }, now)!;
+    expect(results).toMatchObject({ roomCode: 'K7QPZ', round: 1, next: null });
+  });
+
+  it('keeps players waiting for the next game for a while, never the player who starts it', () => {
+    const results = (extra: Record<string, unknown>) => parseBattleResults({ code: 'K7QPZ', finishBy, now: new Date(now).toISOString(), players: [], ...extra }, now)!;
+    expect(battleWaitingForNext(results({}), now)).toBe(true);
+    expect(battleWaitingForNext(results({ isCreator: true }), now)).toBe(false);
+    expect(battleWaitingForNext(results({ next: { code: 'P3XYZ' } }), now)).toBe(false);
+    expect(battleWaitingForNext(results({}), now + BATTLE_NEXT_WAIT_MS)).toBe(false);
+  });
+
+  it('notices a next game in a refresh', () => {
+    const base = { code: 'K7QPZ', players: [] };
+    expect(battleResultsSignature(parseBattleResults({ ...base, next: { code: 'P3XYZ' } })!))
+      .not.toBe(battleResultsSignature(parseBattleResults(base)!));
   });
 });

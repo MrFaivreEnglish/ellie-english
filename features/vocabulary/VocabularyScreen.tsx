@@ -262,6 +262,8 @@ export default function VocabularyScreen() {
   const route = useRoute<any>();
   const pickForBattle = !!route.params?.pickForBattle;
   const battleGame: 'matching' | 'writing' = route.params?.game === 'writing' ? 'writing' : 'matching';
+  // The next game on this battle code: back to the Battle screen the picker was opened from.
+  const battleRoom: string | undefined = route.params?.room;
   // With Challenges, Vocab Rush lives there instead of on this page.
   const { session } = useAccount();
   const challengesOn = canOpenChallengesPage(session);
@@ -474,11 +476,13 @@ export default function VocabularyScreen() {
       const allWords = battleWordsFrom(getLessonWords(lesson));
       if (allWords.length < 2) return;
       const words = battleGame === 'writing' ? pickWritingWords(allWords) : allWords;
-      navigation.navigate('Battle', { start: { game: battleGame, lessonTitle: String(lesson?.title ?? 'Battle'), words } });
+      const start = { game: battleGame, lessonTitle: String(lesson?.title ?? 'Battle'), words, room: battleRoom };
+      if (battleRoom) navigation.popTo('Battle', { start });
+      else navigation.navigate('Battle', { start });
       return;
     }
     navigation.navigate('VocabularyLesson', { lesson: getSerializableVocabularyLesson(lesson) });
-  }, [battleGame, navigation, pickForBattle]);
+  }, [battleGame, battleRoom, navigation, pickForBattle]);
 
   const filterLessons = React.useCallback(
     (lessons: any[]) => lessons.filter((lesson: any) => {

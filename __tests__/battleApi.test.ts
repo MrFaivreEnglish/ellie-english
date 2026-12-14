@@ -97,3 +97,12 @@ test('a Matching battle starts with the original request; other games send their
   await expect(api.createBattle({ game: 'grammar', lessonTitle: 'Tenses', words: [], exercises }, 5)).resolves.toBe('K7QPZ');
   expect(mockRpc).toHaveBeenLastCalledWith('create_battle', expect.objectContaining({ p_game: 'grammar', p_exercises: exercises }));
 });
+
+test('the next game on a code sends the code and its game, even for Matching', async () => {
+  const api = loadApi();
+  mockRpc.mockResolvedValue({ data: { code: 'M8RTW' }, error: null });
+  const words = [{ english: 'cat', french: 'chat' }, { english: 'dog', french: 'chien' }];
+
+  await expect(api.createBattle({ game: 'matching', lessonTitle: 'Animals', words, room: 'K7QPZ' }, 6)).resolves.toBe('M8RTW');
+  expect(mockRpc).toHaveBeenLastCalledWith('create_battle', expect.objectContaining({ p_game: 'matching', p_room_code: 'K7QPZ' }));
+});
