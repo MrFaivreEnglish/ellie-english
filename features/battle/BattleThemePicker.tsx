@@ -29,6 +29,7 @@ import {
   cupsFrom,
   grammarSubgroupThemes,
   vocabularyTopicThemes,
+  wordListThemes,
   yearThemes,
   type BattleCup,
   type BattleThemeGrammarLesson,
@@ -117,7 +118,14 @@ function useBattleCups(): BattleCup[] {
       })
     );
 
-    return [...years, ...vocabulary, ...grammar];
+    const wordLists = grammarCatalog.categories.flatMap((stage: { subcategories: { title: string; lessons: BattleThemeGrammarLesson[] }[] }) =>
+      stage.subcategories.flatMap((subgroup) => {
+        const themes = wordListThemes(subgroup.title, subgroup.lessons);
+        return themes.length >= 2 ? cupsFrom('grammar', subgroup.title, themes, { icon: '📓', color: '#E8A317' }) : [];
+      })
+    );
+
+    return [...years, ...vocabulary, ...grammar, ...wordLists];
   }, [edits.chapters, edits.vocabulary, grammarCatalog.categories, grammarCatalog.lessons]);
 }
 

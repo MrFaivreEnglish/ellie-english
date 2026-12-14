@@ -153,7 +153,7 @@ export default function BattleWritingGame({ game, onFinished }: { game: BattleGa
       </View>
 
       <View style={styles.metricsRow}>
-        <Text style={[styles.lessonTitle, { color: colors.secondaryText }]} numberOfLines={1}>{game.lessonTitle}</Text>
+        <Text style={[styles.lessonTitle, { color: colors.secondaryText }]} numberOfLines={1}>{`Code ${game.roomCode} · ${game.lessonTitle}`}</Text>
         <View style={styles.metricsGroup}>
           <Metric label="Word" value={`${index + 1} / ${words.length}`} colour={blue} labelColour={colors.secondaryText} />
           <View style={[styles.metricDivider, { backgroundColor: colors.border }]} />

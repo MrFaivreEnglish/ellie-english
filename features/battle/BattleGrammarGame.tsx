@@ -150,7 +150,7 @@ export default function BattleGrammarGame({ game, onFinished }: { game: BattleGa
       </View>
 
       <View style={styles.headerRow}>
-        <Text style={[styles.lessonTitle, { color: colors.secondaryText }]} numberOfLines={1}>{game.lessonTitle}</Text>
+        <Text style={[styles.lessonTitle, { color: colors.secondaryText }]} numberOfLines={1}>{`Code ${game.roomCode} · ${game.lessonTitle}`}</Text>
         <View style={styles.badges}>
           <HeaderBadge
             icon="close"

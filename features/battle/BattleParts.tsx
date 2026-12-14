@@ -21,6 +21,7 @@ import {
   secondsUntil,
   battleOverallPlaces,
   type BattleGameKind,
+  type BattleLobbyPlayer,
   type BattleOverallRow,
   type BattlePlayer,
 } from './battleLogic';
@@ -561,21 +562,86 @@ export function BattleGameHeader({
   mistakes,
   finishBy,
   clockOffsetMs,
+  code,
 }: {
   title: string;
   progress?: string;
   mistakes: number;
   finishBy: number;
   clockOffsetMs: number;
+  code?: string;
 }) {
   const { colors } = useTheme();
   return (
     <View style={styles.gameHeader}>
       <Text style={[styles.gameTitle, { color: colors.text }]} numberOfLines={1}>{title}</Text>
       <View style={styles.gamePills}>
+        {code ? <InfoPill icon="tag">{`Code ${code}`}</InfoPill> : null}
         {progress ? <InfoPill icon="flag">{progress}</InfoPill> : null}
         <InfoPill icon="close">{mistakes === 0 ? 'No mistake' : `${mistakes} wrong · +${mistakes * 5} s`}</InfoPill>
         {finishBy ? <CountdownPill serverTime={finishBy} clockOffsetMs={clockOffsetMs} label="Finish within" urgent icon="timer" /> : null}
+      </View>
+    </View>
+  );
+}
+
+// The waiting room: everyone who has joined, as avatars with their names.
+export function LobbyPlayers({ players }: { players: BattleLobbyPlayer[] }) {
+  const { colors } = useTheme();
+  const { soft } = useBattleInk();
+  return (
+    <View style={styles.lobbyGrid}>
+      {players.map((player, index) => (
+        <View
+          key={`${player.name}-${index}`}
+          style={[styles.lobbyChip, { backgroundColor: player.isMe ? soft : colors.card, borderColor: player.isMe ? BATTLE_COLORS.fill : colors.border }]}
+        >
+          <AccountAvatar avatarId={player.avatarId} colorId={player.colorId} size={30} />
+          <Text style={[styles.lobbyName, { color: colors.text }]} numberOfLines={1}>
+            {player.name}{player.isMe ? ' (you)' : ''}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// 3, 2, 1 until the game starts for everyone (server time), then onDone.
+export function StartCountdown({ startsAt, clockOffsetMs, onDone }: { startsAt: number; clockOffsetMs: number; onDone: () => void }) {
+  const { colors } = useTheme();
+  const { ink, soft } = useBattleInk();
+  const reducedMotion = useReducedMotion();
+  const [now, setNow] = useState(Date.now());
+  const pop = useRef(new Animated.Value(1)).current;
+  const msLeft = startsAt - (now + clockOffsetMs);
+  const seconds = Math.max(0, Math.ceil(msLeft / 1000));
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 200);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (msLeft <= 0) doneRef.current();
+  }, [msLeft]);
+
+  useEffect(() => {
+    if (seconds <= 0) return;
+    triggerSelectionHaptic();
+    if (reducedMotion) return;
+    pop.setValue(1.4);
+    Animated.spring(pop, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }).start();
+  }, [pop, reducedMotion, seconds]);
+
+  return (
+    <View style={styles.countdown} accessible accessibilityLiveRegion="assertive" accessibilityLabel={seconds > 0 ? `Starting in ${seconds}` : 'Go!'}>
+      <Text style={[styles.countdownLabel, { color: colors.secondaryText }]}>Get ready!</Text>
+      <View style={[styles.countdownCircle, { backgroundColor: soft, borderColor: BATTLE_COLORS.fill }]}>
+        <Animated.Text style={[styles.countdownNumber, { color: ink, transform: [{ scale: pop }] }]}>
+          {seconds > 0 ? seconds : 'Go!'}
+        </Animated.Text>
       </View>
     </View>
   );
@@ -737,4 +803,11 @@ const styles = StyleSheet.create({
   playingDot: { width: 8, height: 8, borderRadius: 4 },
   pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },
   pillText: { fontSize: 14, fontWeight: '800' },
+  lobbyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  lobbyChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 999, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, maxWidth: '100%' },
+  lobbyName: { fontSize: 15, fontWeight: '800', flexShrink: 1 },
+  countdown: { alignItems: 'center', gap: 18, marginTop: 64 },
+  countdownLabel: { fontSize: 22, fontWeight: '900' },
+  countdownCircle: { width: 170, height: 170, borderRadius: 85, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
+  countdownNumber: { fontSize: 72, fontWeight: '900' },
 });

@@ -101,3 +101,44 @@ describe('topics and tournaments', () => {
     expect(battleCupTopics(cup).map((game: { lessonTitle: string }) => game.lessonTitle)).toEqual(['Basics · Numbers', 'Basics · Colours']);
   });
 });
+
+describe('irregular verbs in battles', () => {
+  const verbs = (count: number) => ({
+    title: 'Irregular Verbs 1',
+    practiceType: 'vocabulary',
+    flashcards: Array.from({ length: count }, (_, i) => ({ english: `went${i} gone${i}`, french: `go${i}` })),
+  });
+
+  it('plays a word-list grammar lesson as Matching and Writing', () => {
+    const { grammarSubgroupThemes } = require('../features/battle/battleThemes');
+    const [theme] = grammarSubgroupThemes([{ title: 'Irregular Verbs', subcategories: [{ title: 'Special ones', lessons: [verbs(10)] }] }]);
+    expect(theme.words).toHaveLength(10);
+    expect(theme.grammarLessons).toHaveLength(0);
+    expect(battleThemeGames(theme)).toEqual(['matching', 'writing']);
+  });
+
+  it('keeps irregular verbs in a school year tournament', () => {
+    const { yearThemes } = require('../features/battle/battleThemes');
+    const themes = yearThemes('5e', [{ target: 'grammar', lesson: verbs(8) }]);
+    expect(themes).toHaveLength(1);
+    expect(battleThemeGames(themes[0])).toEqual(['matching', 'writing']);
+  });
+});
+
+describe('irregular verbs tournaments', () => {
+  it('makes two tournaments of four games from the eight lessons, without the All lesson', () => {
+    const { grammarCategories } = require('../content/lessons/grammarRegistry');
+    const { wordListThemes, cupsFrom } = require('../features/battle/battleThemes');
+    const subgroup = grammarCategories
+      .flatMap((stage: any) => stage.subcategories)
+      .find((sub: any) => sub.title === 'Irregular Verbs');
+    const themes = wordListThemes(subgroup.title, subgroup.lessons);
+    expect(themes).toHaveLength(8);
+    expect(themes.map((theme: any) => theme.title)).not.toContain('All Irregular Verbs');
+    expect(themes[0].title).toBe('Irréguliers spéciaux');
+
+    const cups = cupsFrom('grammar', 'Irregular Verbs', themes);
+    expect(cups.map((cup: any) => cup.title)).toEqual(['Irregular Verbs 1', 'Irregular Verbs 2']);
+    expect(cups[0].races.map((race: any) => race.game)).toEqual(['matching', 'writing', 'matching', 'writing']);
+  });
+});

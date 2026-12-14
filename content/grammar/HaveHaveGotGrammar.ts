@@ -200,23 +200,23 @@ translateExercises: [
     { question: 'We ___ enough money.', answer: 'have', options: ['have', 'has'] },
     { question: 'He ___ a bicycle.', answer: 'has', options: ['have', 'has'] },
     { question: 'You ___ a good idea.', answer: 'have', options: ['have', 'has'] },
-    { question: 'I ___ any pets.', answer: "haven't got", options: ["haven't got", "hasn't got"] },
-    { question: 'She ___ a driving licence.', answer: "hasn't got", options: ["haven't got", "hasn't got"] },
-    { question: 'They ___ time to help.', answer: "haven't got", options: ["haven't got", "hasn't got"] },
-    { question: 'The dog ___ a name.', answer: "hasn't got", options: ["haven't got", "hasn't got"] },
-    { question: 'We ___ a car.', answer: "haven't got", options: ["haven't got", "hasn't got"] },
-    { question: 'He ___ a passport.', answer: "hasn't got", options: ["haven't got", "hasn't got"] },
-    { question: 'My sister ___ long hair.', answer: "hasn't got", options: ["haven't got", "hasn't got"] },
+    { question: "I ___ any pets. (négatif)", answer: "haven't got", options: ["haven't got", "hasn't got"] },
+    { question: "She ___ a driving licence. (négatif)", answer: "hasn't got", options: ["haven't got", "hasn't got"] },
+    { question: "They ___ time to help. (négatif)", answer: "haven't got", options: ["haven't got", "hasn't got"] },
+    { question: "The dog ___ a name. (négatif)", answer: "hasn't got", options: ["haven't got", "hasn't got"] },
+    { question: "We ___ a car. (négatif)", answer: "haven't got", options: ["haven't got", "hasn't got"] },
+    { question: "He ___ a passport. (négatif)", answer: "hasn't got", options: ["haven't got", "hasn't got"] },
+    { question: "My sister ___ long hair. (négatif)", answer: "hasn't got", options: ["haven't got", "hasn't got"] },
     { question: 'The house ___ a garden.', answer: 'has', options: ['have', 'has'] },
     { question: 'The children ___ a dog.', answer: 'have', options: ['have', 'has'] },
     { question: 'I ___ enough food.', answer: 'have', options: ['have', 'has'] },
-    { question: 'He ___ any brothers.', answer: "hasn't got", options: ["haven't got", "hasn't got"] },
-    { question: 'She ___ a twin.', answer: "hasn't got", options: ["haven't got", "hasn't got"] },
+    { question: "He ___ any brothers. (négatif)", answer: "hasn't got", options: ["haven't got", "hasn't got"] },
+    { question: "She ___ a twin. (négatif)", answer: "hasn't got", options: ["haven't got", "hasn't got"] },
     { question: 'The garden ___ many flowers.', answer: 'has', options: ['have', 'has'] },
     { question: 'We ___ a lot of time.', answer: 'have', options: ['have', 'has'] },
     { question: 'You ___ the correct ticket.', answer: 'have', options: ['have', 'has'] },
     { question: 'The shop ___ many toys.', answer: 'has', options: ['have', 'has'] },
-    { question: 'I ___ a cold.', answer: "haven't got", options: ["haven't got", "hasn't got"] }
+    { question: "I ___ a cold. (négatif)", answer: "haven't got", options: ["haven't got", "hasn't got"] }
   ]
 };
 

@@ -19,11 +19,16 @@ export const BATTLE_THEME_MIN_WORDS = 6;
 // Generic set names never join two lessons into one topic.
 const GENERIC_SECTIONS = new Set(['actions', 'people', 'objects', 'other', 'elements', 'concepts', 'adjectives', 'feelings', 'emotions', 'goals', 'jobs', 'food', 'animals', 'characters', 'specific vocabulary']);
 
+// A grammar lesson with practiceType 'vocabulary' (the irregular verbs) is a word list: its flashcards play
+// as Matching and Writing.
 export type BattleThemeGrammarLesson = {
   exercises?: Exercise[];
   availableModes?: Parameters<typeof pickGrammarExercises>[1];
   practiceType?: string;
+  flashcards?: unknown;
 };
+
+const isWordListLesson = (lesson: BattleThemeGrammarLesson) => lesson?.practiceType === 'vocabulary';
 
 export type BattleTheme = {
   id: string;
@@ -155,14 +160,36 @@ export const grammarSubgroupThemes = (
       makeBattleTheme(
         'grammar',
         subgroup.title,
-        [],
+        themeWordsFrom(subgroup.lessons.filter(isWordListLesson), getThemeLessonWords),
         subgroup.lessons,
         subgroup.lessons.length,
         stage.title,
         `${subgroup.lessons.length} lesson${subgroup.lessons.length > 1 ? 's' : ''}`
       )
     )
-  ).filter((theme) => theme.grammarLessons.length > 0);
+  ).filter((theme) => theme.grammarLessons.length > 0 || theme.words.length >= BATTLE_THEME_MIN_WORDS);
+
+// A grammar group made of word lists (the irregular verbs): one game per lesson, for its own tournaments. A
+// lesson that holds every other one ("All Irregular Verbs") is left out.
+const WORD_LIST_MIN_WORDS = 4;
+
+export const wordListThemes = (group: string, lessons: (BattleThemeGrammarLesson & { title?: unknown })[]): BattleTheme[] => {
+  const keyOf = (word: BattleWord) => `${word.english.toLowerCase()}|${word.french.toLowerCase()}`;
+  const lists = lessons
+    .filter(isWordListLesson)
+    .map((lesson) => ({ lesson, words: themeWordsFrom([lesson], getThemeLessonWords) }));
+  return lists
+    .filter((list, index) => {
+      const own = new Set(list.words.map(keyOf));
+      const others = lists.filter((_, other) => other !== index);
+      const holdsAll = others.length >= 2 && others.every((other) => other.words.every((word) => own.has(keyOf(word))));
+      return !holdsAll && list.words.length >= WORD_LIST_MIN_WORDS;
+    })
+    .map(({ lesson, words }) => {
+      const title = String(lesson.title ?? '').trim();
+      return makeBattleTheme('vocabulary', title.replace(/^[^:]*:\s*/, '') || title || group, words, [], 1, group);
+    });
+};
 
 export const battleThemeGames = (theme: BattleTheme): BattleGameKind[] =>
   BATTLE_GAMES.filter((game) => (game === 'grammar' ? theme.grammarLessons.length > 0 : theme.words.length >= 2));
@@ -249,7 +276,7 @@ export const yearThemes = (
 ): BattleTheme[] =>
   links.flatMap((link): BattleTheme[] => {
     const title = String((link.lesson as { title?: unknown })?.title ?? '').trim() || yearTitle;
-    if (link.target === 'grammar') return [makeBattleTheme('grammar', title, [], [link.lesson], 1, yearTitle)];
+    if (link.target === 'grammar' && !isWordListLesson(link.lesson)) return [makeBattleTheme('grammar', title, [], [link.lesson], 1, yearTitle)];
     const words = themeWordsFrom([link.lesson], getThemeLessonWords);
     return words.length >= BATTLE_THEME_MIN_WORDS ? [makeBattleTheme('vocabulary', title, words, [], 1, yearTitle)] : [];
   });

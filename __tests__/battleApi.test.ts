@@ -73,6 +73,7 @@ test('guests send their code, name and avatar; accounts send neither', async () 
     p_guest_avatar: 'a',
     p_guest_color: 'c',
     p_guest_token: token,
+    p_lobby_ok: true,
   });
 });
 
@@ -82,13 +83,21 @@ test('server errors keep their reason', async () => {
   await expect(api.fetchBattleResults('K7QPZ', { guest: true })).rejects.toMatchObject({ reason: 'battle_name_taken' });
 });
 
-test('a Matching battle starts with the original request; other games send their game and questions', async () => {
+test('every battle opens a waiting room and sends its game; Grammar sends its questions', async () => {
   const api = loadApi();
   mockRpc.mockResolvedValue({ data: { code: 'K7QPZ' }, error: null });
   const words = [{ english: 'cat', french: 'chat' }, { english: 'dog', french: 'chien' }];
 
   await api.createBattle({ game: 'matching', lessonTitle: 'Animals', words }, 5);
-  expect(mockRpc).toHaveBeenLastCalledWith('create_battle', { p_lesson_title: 'Animals', p_words: words, p_pairs_per_set: 5 });
+  expect(mockRpc).toHaveBeenLastCalledWith('create_battle', {
+    p_lesson_title: 'Animals',
+    p_words: words,
+    p_pairs_per_set: 5,
+    p_game: 'matching',
+    p_exercises: null,
+    p_room_code: null,
+    p_lobby: true,
+  });
 
   await api.createBattle({ game: 'writing', lessonTitle: 'Animals', words }, 5);
   expect(mockRpc).toHaveBeenLastCalledWith('create_battle', expect.objectContaining({ p_game: 'writing', p_exercises: null }));
@@ -96,6 +105,20 @@ test('a Matching battle starts with the original request; other games send their
   const exercises = [{ question: 'Q', answer: true }];
   await expect(api.createBattle({ game: 'grammar', lessonTitle: 'Tenses', words: [], exercises }, 5)).resolves.toBe('K7QPZ');
   expect(mockRpc).toHaveBeenLastCalledWith('create_battle', expect.objectContaining({ p_game: 'grammar', p_exercises: exercises }));
+});
+
+test('the host starts the game, and the waiting room is read with the guest code', async () => {
+  const api = loadApi();
+  mockRpc.mockResolvedValue({ data: { code: 'K7QPZ', startedAt: '2026-12-16T10:00:05Z', closesAt: '2026-12-16T10:03:05Z', now: '2026-12-16T10:00:00Z' }, error: null });
+  const started = await api.startBattle('K7QPZ');
+  expect(mockRpc).toHaveBeenLastCalledWith('start_battle', { p_code: 'K7QPZ' });
+  expect(started.startedAt).toBe(Date.parse('2026-12-16T10:00:05Z'));
+
+  mockRpc.mockResolvedValue({ data: { code: 'K7QPZ', startedAt: null, closesAt: '2026-12-16T10:15:00Z', now: '2026-12-16T10:00:00Z', players: [{ name: 'Tom' }] }, error: null });
+  const lobby = await api.fetchBattleLobby('K7QPZ', { guest: true });
+  expect(mockRpc).toHaveBeenLastCalledWith('battle_lobby', { p_code: 'K7QPZ', p_guest_token: await api.getGuestToken() });
+  expect(lobby.startedAt).toBeNull();
+  expect(lobby.players.map((player: { name: string }) => player.name)).toEqual(['Tom']);
 });
 
 test('the next game on a code sends the code and its game, even for Matching', async () => {

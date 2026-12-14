@@ -17,7 +17,9 @@ import {
   formatCountdown,
   isCompleteBattleCode,
   parseBattleGame,
+  parseBattleLobby,
   parseBattleResults,
+  startedBattleGame,
   secondsUntil,
 } from '../features/battle/battleLogic';
 import { seededRandom, shuffleArray, shuffleMatchingPairColumns } from '../features/vocabulary/vocabularyUtils';
@@ -214,5 +216,29 @@ describe('overall points', () => {
     expect(results.overall?.[0]).toMatchObject({ name: 'Léa', isMe: true, lastPoints: 12, wins: 1 });
     expect(battleOverallPlaces(results.overall!)).toEqual([1, 2, 2]);
     expect(parseBattleResults({ code: 'K7QPZ', players: [] })!.overall).toBeNull();
+  });
+});
+
+describe('waiting room', () => {
+  const base = { code: 'K7QPZ', seed: 1, words: [{ english: 'cat', french: 'chat' }, { english: 'dog', french: 'chien' }], now: '2026-12-16T10:00:00Z' };
+
+  it('reads a game still in its waiting room, and treats an older server as already started', () => {
+    expect(parseBattleGame({ ...base, startedAt: null, finishBy: null })?.startedAt).toBeNull();
+    expect(parseBattleGame({ ...base, startedAt: '2026-12-16T10:00:05Z' })?.startedAt).toBe(Date.parse('2026-12-16T10:00:05Z'));
+    expect(parseBattleGame(base)?.startedAt).toBe(Date.parse('2026-12-16T10:00:00Z'));
+  });
+
+  it('gives 5 minutes from the start once the host starts', () => {
+    const waiting = parseBattleGame({ ...base, startedAt: null, finishBy: null })!;
+    const started = startedBattleGame(waiting, 1000);
+    expect(started.startedAt).toBe(1000);
+    expect(started.finishBy).toBe(1000 + 5 * 60 * 1000);
+  });
+
+  it('reads the waiting room list', () => {
+    const lobby = parseBattleLobby({ code: 'K7QPZ', startedAt: null, closesAt: '2026-12-16T10:15:00Z', now: '2026-12-16T10:00:00Z', isCreator: true, players: [{ name: 'Tom', isMe: false }, {}] });
+    expect(lobby?.startedAt).toBeNull();
+    expect(lobby?.isCreator).toBe(true);
+    expect(lobby?.players.map((player) => player.name)).toEqual(['Tom', '?']);
   });
 });

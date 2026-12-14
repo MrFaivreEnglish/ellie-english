@@ -107,6 +107,7 @@ describe('BattleGrammarGame', () => {
     seed: 1,
     pairsPerSet: 5,
     closesAt: 0,
+    startedAt: 1,
     finishBy: 0,
     guestName: null,
     guestAvatarId: null,

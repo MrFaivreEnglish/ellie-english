@@ -11,6 +11,9 @@ const mockLeave = jest.fn((..._args: unknown[]) => Promise.resolve());
 const mockPreventRemove = jest.fn();
 const mockDispatch = jest.fn();
 const mockConfirm = jest.fn();
+const mockStart = jest.fn();
+const mockLobby = jest.fn();
+const mockListeners: Record<string, () => void> = {};
 
 jest.mock('../features/account/AccountContext', () => ({
   useAccount: () => ({ isConfigured: true, session: mockSession.current }),
@@ -29,6 +32,8 @@ jest.mock('../features/battle/battleApi', () => ({
   finishBattle: (...args: unknown[]) => mockFinish(...args),
   fetchBattleResults: (...args: unknown[]) => mockResults(...args),
   leaveBattle: (...args: unknown[]) => mockLeave(...args),
+  startBattle: (...args: unknown[]) => mockStart(...args),
+  fetchBattleLobby: (...args: unknown[]) => mockLobby(...args),
 }));
 
 jest.mock('../features/lessons/admin/adminDialogs', () => ({
@@ -66,7 +71,15 @@ jest.mock('../features/play/challengesAccess', () => ({
 }));
 
 jest.mock('@react-navigation/native', () => ({
-  useNavigation: () => ({ navigate: mockNavigate, goBack: jest.fn(), dispatch: mockDispatch }),
+  useNavigation: () => ({
+    navigate: mockNavigate,
+    goBack: () => mockListeners.beforeRemove?.(),
+    dispatch: mockDispatch,
+    addListener: (event: string, listener: () => void) => {
+      mockListeners[event] = listener;
+      return () => { if (mockListeners[event] === listener) delete mockListeners[event]; };
+    },
+  }),
   useRoute: () => ({ params: mockParams.current }),
   usePreventRemove: (...args: unknown[]) => mockPreventRemove(...args),
   useIsFocused: () => true,
@@ -95,20 +108,34 @@ const game = {
   code: 'K7QPZ',
   roomCode: 'K7QPZ',
   round: 1,
+  game: 'matching',
   lessonTitle: 'Animals',
   words: [{ english: 'cat', french: 'chat' }, { english: 'dog', french: 'chien' }],
   seed: 5,
   pairsPerSet: 5,
   closesAt: Date.now() + 300000,
+  startedAt: Date.now() - 1000,
   finishBy: Date.now() + 300000,
   clockOffsetMs: 0,
 };
 
+const lobby = (players: object[] = [], extra: object = {}) => ({
+  code: 'K7QPZ',
+  startedAt: null,
+  closesAt: Date.now() + 900000,
+  clockOffsetMs: 0,
+  isCreator: true,
+  players,
+  ...extra,
+});
+
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 
 const playOwnGame = async (screen: ReturnType<typeof render>) => {
-  mockJoin.mockResolvedValue(game);
-  fireEvent.press(screen.getAllByText('Play').slice(-1)[0]);
+  mockJoin.mockResolvedValue({ ...game, startedAt: null, finishBy: 0 });
+  mockStart.mockResolvedValue(lobby([], { startedAt: Date.now() - 1 }));
+  fireEvent.press(screen.getByText('Start and play'));
+  await flush();
   await flush();
   act(() => mockGame.finish?.());
   await flush();
@@ -119,6 +146,8 @@ beforeEach(() => {
   mockSession.current = { token: 't', user: { id: 'me-id' } };
   mockParams.current = undefined;
   mockGuestsOpen.current = false;
+  mockLobby.mockResolvedValue(lobby());
+  Object.keys(mockListeners).forEach((key) => delete mockListeners[key]);
 });
 
 describe('BattleScreen', () => {
@@ -156,7 +185,81 @@ describe('BattleScreen', () => {
 
     expect(mockCreate).toHaveBeenCalledWith({ game: 'matching', lessonTitle: 'Animals', words: game.words }, 6);
     expect(screen.getByLabelText('Code K 7 Q P Z')).toBeTruthy();
-    expect(screen.getByText('Nobody has joined yet.')).toBeTruthy();
+    expect(screen.getByText('Waiting for players to join...')).toBeTruthy();
+  });
+
+  it('shows the host who has joined the waiting room', async () => {
+    mockParams.current = { start: { game: 'matching', lessonTitle: 'Animals', words: game.words } };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results());
+    mockLobby.mockResolvedValue(lobby([{ name: 'Tom' }, { name: 'Lucky Owl', isGuest: true }]));
+    const screen = render(<BattleScreen />);
+    await flush();
+    await flush();
+
+    expect(mockLobby).toHaveBeenCalledWith('K7QPZ', { guest: false });
+    expect(screen.getByText('Tom')).toBeTruthy();
+    expect(screen.getByText('Lucky Owl')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('lets the host only run the board: Start without joining, then the live results with the code', async () => {
+    mockParams.current = { start: { game: 'matching', lessonTitle: 'Animals', words: game.words } };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results([{ name: 'Tom', finished: false }]));
+    mockStart.mockResolvedValue(lobby([], { startedAt: Date.now() + 5000 }));
+    const screen = render(<BattleScreen />);
+    await flush();
+
+    fireEvent.press(screen.getByText("Start, I'm only hosting"));
+    await flush();
+    await flush();
+    expect(mockStart).toHaveBeenCalledWith('K7QPZ');
+    expect(mockJoin).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('matching-board')).toBeNull();
+    expect(screen.getByText(/Late players can join for/)).toBeTruthy();
+    expect(screen.getAllByLabelText('Code K 7 Q P Z').length).toBeGreaterThan(0);
+  });
+
+  it('puts a player in the waiting room until the host starts, then counts down to the game', async () => {
+    jest.useFakeTimers();
+    try {
+      mockJoin.mockResolvedValue({ ...game, startedAt: null, finishBy: 0 });
+      mockLobby.mockResolvedValue(lobby([{ name: 'me', isMe: true }], { isCreator: false }));
+      const screen = render(<BattleScreen />);
+      fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+      fireEvent.press(screen.getByText('Play'));
+      await flush();
+      await flush();
+      expect(screen.getByText("You're in!")).toBeTruthy();
+      expect(screen.getByText('Waiting for the host to start...')).toBeTruthy();
+      expect(screen.queryByTestId('matching-board')).toBeNull();
+
+      mockLobby.mockResolvedValue(lobby([], { isCreator: false, startedAt: Date.now() + 6000 }));
+      await act(async () => { jest.advanceTimersByTime(3000); });
+      await flush();
+      expect(screen.getByText('Get ready!')).toBeTruthy();
+      expect(screen.queryByTestId('matching-board')).toBeNull();
+
+      await act(async () => { jest.advanceTimersByTime(3500); });
+      await flush();
+      expect(screen.getByTestId('matching-board')).toBeTruthy();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('lets a player leave the waiting room freely: the server takes them off the list', async () => {
+    mockJoin.mockResolvedValue({ ...game, startedAt: null, finishBy: 0 });
+    mockLobby.mockResolvedValue(lobby([], { isCreator: false }));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+
+    expect(mockPreventRemove.mock.calls[mockPreventRemove.mock.calls.length - 1][0]).toBe(false);
+    fireEvent.press(screen.getByLabelText(/back/i));
+    expect(mockLeave).toHaveBeenCalledWith('K7QPZ', { guest: false });
   });
 
   it('shares the game, the topic and the code, never the player\'s name', async () => {
@@ -386,7 +489,7 @@ describe('BattleScreen', () => {
     expect(screen.getByText('Same code · Game 2')).toBeTruthy();
   });
 
-  it('shows the other players the next game with a Play button', async () => {
+  it('takes the other players to the next game\'s waiting room by themselves', async () => {
     mockJoin.mockResolvedValue(game);
     mockResults.mockResolvedValue(results(
       [{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }],
@@ -399,12 +502,8 @@ describe('BattleScreen', () => {
     act(() => mockGame.finish?.());
     await flush();
 
-    expect(screen.getByText('Tenses')).toBeTruthy();
     expect(screen.queryByText('New game, same code')).toBeNull();
-    mockJoin.mockClear();
-    fireEvent.press(screen.getByText('Play'));
-    await flush();
-    expect(mockJoin).toHaveBeenCalledWith('M8RTW', expect.objectContaining({ guest: false }));
+    expect(mockJoin).toHaveBeenLastCalledWith('M8RTW', expect.objectContaining({ guest: false }));
   });
 
   it('shows the overall points from the second game on the code', async () => {

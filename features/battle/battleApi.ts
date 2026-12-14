@@ -1,5 +1,5 @@
 // The battle functions in Supabase (supabase/migrations/20261210100000_battles.sql, then
-// 20261213100000_battle_guests_and_fairness.sql, 20261214100000_battle_games.sql and 20261215100000_battle_rounds.sql). One request each: create, join, finish, and the results,
+// 20261213100000_battle_guests_and_fairness.sql, 20261214100000_battle_games.sql, 20261215100000_battle_rounds.sql and 20261216100000_battle_lobby.sql). One request each: create, join, start, finish, the waiting room and the results,
 // which the battle screen refreshes while the battle runs.
 //
 // A player without an account plays as a guest: no Supabase account, only a random code this phone makes once
@@ -11,8 +11,10 @@ import {
   battleErrorCode,
   battleErrorMessage,
   parseBattleGame,
+  parseBattleLobby,
   parseBattleResults,
   type BattleGame,
+  type BattleLobby,
   type BattleResults,
   type BattleTopic,
 } from './battleLogic';
@@ -71,25 +73,24 @@ const call = async (name: string, args: Record<string, unknown>, as: BattleAs = 
   return data as unknown;
 };
 
+// Every battle opens in a waiting room (p_lobby) until its host presses Start.
 export const createBattle = async (topic: BattleTopic, pairsPerSet: number): Promise<string> => {
-  // A Matching battle sends what the first server version took, so it also starts before the games migration.
   const args: Record<string, unknown> = {
     p_lesson_title: topic.lessonTitle,
     p_words: topic.words,
     p_pairs_per_set: pairsPerSet,
+    p_game: topic.game,
+    p_exercises: topic.game === 'grammar' ? topic.exercises ?? [] : null,
+    p_room_code: topic.room ?? null,
+    p_lobby: true,
   };
-  if (topic.game !== 'matching' || topic.room) {
-    args.p_game = topic.game;
-    args.p_exercises = topic.game === 'grammar' ? topic.exercises ?? [] : null;
-  }
-  if (topic.room) args.p_room_code = topic.room;
   const data = (await call('create_battle', args)) as { code?: unknown } | null;
   if (typeof data?.code !== 'string') throw new Error(battleErrorMessage(null));
   return data.code;
 };
 
 export const joinBattle = async (code: string, as: BattleAs & { guestAs?: GuestIdentity } = {}): Promise<BattleGame> => {
-  const args: Record<string, unknown> = { p_code: code };
+  const args: Record<string, unknown> = { p_code: code, p_lobby_ok: true };
   if (as.guest) {
     args.p_guest_name = as.guestAs?.name ?? null;
     args.p_guest_avatar = as.guestAs?.avatarId ?? null;
@@ -104,7 +105,21 @@ export const finishBattle = async (code: string, timeMs: number, mistakes: numbe
   await call('finish_battle', { p_code: code, p_time_ms: Math.round(timeMs), p_mistakes: mistakes }, as);
 };
 
-// Leaving mid-game: the try ends here, with no score.
+// The host's Start: the game begins for everyone 5 seconds later (startedAt, server time).
+export const startBattle = async (code: string): Promise<BattleLobby> => {
+  const data = (await call('start_battle', { p_code: code })) as Record<string, unknown> | null;
+  const lobby = parseBattleLobby(data ? { ...data, players: [] } : null);
+  if (!lobby?.startedAt) throw new Error(battleErrorMessage(null));
+  return lobby;
+};
+
+export const fetchBattleLobby = async (code: string, as: BattleAs = {}): Promise<BattleLobby> => {
+  const lobby = parseBattleLobby(await call('battle_lobby', { p_code: code }, as));
+  if (!lobby) throw new Error(battleErrorMessage(null));
+  return lobby;
+};
+
+// Leaving the waiting room takes the player off the list; leaving mid-game: the try ends here, with no score.
 export const leaveBattle = async (code: string, as: BattleAs = {}): Promise<void> => {
   await call('leave_battle', { p_code: code }, as);
 };

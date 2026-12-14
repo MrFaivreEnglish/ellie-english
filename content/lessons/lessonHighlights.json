@@ -1,5 +1,18 @@
 {
   "clearedOn": "2026-12-09",
   "vocabulary": {},
-  "grammar": {}
+  "grammar": {
+    "2": {
+      "kind": "updated",
+      "since": "2026-12-14"
+    },
+    "88": {
+      "kind": "updated",
+      "since": "2026-12-14"
+    },
+    "BePreterit": {
+      "kind": "updated",
+      "since": "2026-12-14"
+    }
+  }
 }

@@ -24,6 +24,13 @@ const BATTLE_REFRESH_MAX_MS = 30000;
 export const battleRefreshDelayMs = (unchangedRefreshes: number) =>
   Math.min(BATTLE_REFRESH_MAX_MS, BATTLE_REFRESH_MS + Math.max(0, unchangedRefreshes) * BATTLE_REFRESH_STEP_MS);
 
+// The waiting room refreshes faster, so players see the start before the countdown ends and the host sees
+// names arrive. The host's board during a game and players waiting for the next game refresh at a steady pace.
+export const BATTLE_LOBBY_REFRESH_MS = 3000;
+export const BATTLE_BOARD_REFRESH_MS = 5000;
+export const BATTLE_NEXT_REFRESH_MS = 8000;
+export const BATTLE_PLAY_MS = 5 * 60 * 1000;
+
 // What the results screen shows, to tell whether a refresh brought anything new.
 export const battleResultsSignature = (results: BattleResults) =>
   [
@@ -85,7 +92,9 @@ export type BattleGame = {
   seed: number;
   pairsPerSet: number;
   closesAt: number;
-  // When this player's result must be in: 5 minutes from joining.
+  // When the game starts for everyone (server time); null while the host has not pressed Start.
+  startedAt: number | null;
+  // When this player's result must be in: 5 minutes from their start; 0 before the start.
   finishBy: number;
   // The name and drawn avatar a guest plays under (null with an account).
   guestName: string | null;
@@ -279,6 +288,52 @@ const parseNextRound = (value: unknown): BattleNextRound | null => {
   };
 };
 
+// Servers before the lobby send no startedAt: their battles start on joining.
+const startedAtOf = (record: Record<string, unknown>, phoneNow: number) => {
+  if (!('startedAt' in record)) return toTime(record.now) || phoneNow;
+  return toTime(record.startedAt) || null;
+};
+
+export type BattleLobbyPlayer = { name: string; isGuest: boolean; avatarId: string | null; colorId: string | null; isMe: boolean };
+
+export type BattleLobby = {
+  code: string;
+  startedAt: number | null;
+  closesAt: number;
+  clockOffsetMs: number;
+  isCreator: boolean;
+  players: BattleLobbyPlayer[];
+};
+
+export const parseBattleLobby = (data: unknown, phoneNow = Date.now()): BattleLobby | null => {
+  const record = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
+  if (!record || typeof record.code !== 'string') return null;
+  return {
+    code: record.code,
+    startedAt: toTime(record.startedAt) || null,
+    closesAt: toTime(record.closesAt),
+    clockOffsetMs: clockOffset(record.now, phoneNow),
+    isCreator: record.isCreator === true,
+    players: (Array.isArray(record.players) ? record.players : []).map((row) => {
+      const player = (row && typeof row === 'object' ? row : {}) as Record<string, unknown>;
+      return {
+        name: typeof player.name === 'string' && player.name ? player.name : '?',
+        isGuest: player.isGuest === true,
+        avatarId: textOrNull(player.avatarId),
+        colorId: textOrNull(player.colorId),
+        isMe: player.isMe === true,
+      };
+    }),
+  };
+};
+
+// A game from the waiting room, once the host has pressed Start: 5 minutes from the start to finish.
+export const startedBattleGame = (game: BattleGame, startedAt: number): BattleGame => ({
+  ...game,
+  startedAt,
+  finishBy: game.finishBy || startedAt + BATTLE_PLAY_MS,
+});
+
 export const parseBattleGame = (data: unknown, phoneNow = Date.now()): BattleGame | null => {
   const record = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
   if (!record || typeof record.code !== 'string') return null;
@@ -298,6 +353,7 @@ export const parseBattleGame = (data: unknown, phoneNow = Date.now()): BattleGam
     seed: record.seed,
     pairsPerSet: typeof record.pairsPerSet === 'number' ? record.pairsPerSet : BATTLE_PAIRS_PER_SET,
     closesAt: toTime(record.closesAt),
+    startedAt: startedAtOf(record, phoneNow),
     finishBy: toTime(record.finishBy),
     guestName: textOrNull(record.guestName),
     guestAvatarId: textOrNull(record.guestAvatar),
@@ -383,6 +439,7 @@ const BATTLE_ERRORS: Record<string, string> = {
   battle_guest_cannot_start: bilingual('Sign in to start a battle. Without an account, you can join one.', 'Connecte-toi pour lancer une battle. Sans compte, tu peux en rejoindre une.'),
   battle_guest_name: bilingual('Pick a name with the dice, then try again.', 'Tire un nom avec le dé, puis réessaie.'),
   battle_name_taken: bilingual('Someone already has this name here. Pick another one.', 'Quelqu’un a déjà ce nom ici. Choisis-en un autre.'),
+  battle_not_started: bilingual('The battle has not started yet.', 'La battle n’a pas encore commencé.'),
 };
 
 // The server's reason (battle_closed, ...), or null when the request got no answer from it.

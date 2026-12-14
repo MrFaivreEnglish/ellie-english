@@ -2,9 +2,11 @@
 // time plus 5 seconds for each mistake. Opened from a vocabulary lesson ("Battle", to start one and share its
 // code) or from Challenges (to join with a code, or to pick a game and a topic and start one). Without an account, a player joins as a guest
 // under a drawn name and avatar (GUEST_BATTLES_OPEN); starting a battle needs an account.
-// Steps: start (the code to share, then Play) or join (type the code) -> play -> results, which refresh while
-// the battle runs. See battleLogic.ts and the battle migrations in supabase/migrations.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+// Every game opens in a waiting room: the host shows the code, players join and see the others arrive, and
+// the host's Start gives everyone the same 3, 2, 1 (server time). The host plays too or only runs the board.
+// Steps: ready (the host's waiting room) or join (type the code) -> lobby (a player waiting) -> play ->
+// results, which refresh while the battle runs. See battleLogic.ts and the battle migrations.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -22,7 +24,17 @@ import VocabularyMatching from '../vocabulary/VocabularyMatching';
 import { useVocabularyGame } from '../vocabulary/useVocabularyGame';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { GUEST_BATTLES_OPEN } from '../play/challengesAccess';
-import { BattleRequestError, createBattle, fetchBattleResults, finishBattle, joinBattle, leaveBattle, type BattleAs } from './battleApi';
+import {
+  BattleRequestError,
+  createBattle,
+  fetchBattleLobby,
+  fetchBattleResults,
+  finishBattle,
+  joinBattle,
+  leaveBattle,
+  startBattle,
+  type BattleAs,
+} from './battleApi';
 import BattleResultsView from './BattleResultsView';
 import BattleWritingGame from './BattleWritingGame';
 import BattleGrammarGame from './BattleGrammarGame';
@@ -37,13 +49,17 @@ import {
   CountdownPill,
   GuestNameCard,
   InfoPill,
+  LobbyPlayers,
   OverallStandings,
-  PlayerRow,
   StartBattleChoices,
+  StartCountdown,
   useBattleInk,
 } from './BattleParts';
 import {
+  BATTLE_BOARD_REFRESH_MS,
   BATTLE_GAME_INFO,
+  BATTLE_LOBBY_REFRESH_MS,
+  BATTLE_NEXT_REFRESH_MS,
   BATTLE_PAIRS_PER_SET,
   battleRefreshDelayMs,
   battleResultsSignature,
@@ -52,8 +68,10 @@ import {
   battleWaitingForNext,
   cleanBattleCode,
   isCompleteBattleCode,
+  startedBattleGame,
   type BattleGame,
   type BattleGameKind,
+  type BattleLobby,
   type BattleResults,
   type BattleTopic,
 } from './battleLogic';
@@ -63,6 +81,7 @@ type Step =
   | { kind: 'enterCode' }
   | { kind: 'busy'; label: string }
   | { kind: 'ready'; code: string; roomCode: string; round: number; closesAt: number; clockOffsetMs: number }
+  | { kind: 'lobby'; game: BattleGame }
   | { kind: 'playing'; game: BattleGame }
   | { kind: 'results'; code: string }
   | { kind: 'error'; message: string; retry?: () => void };
@@ -74,11 +93,24 @@ const FINISH_TRIES = 3;
 const FINISH_RETRY_MS = 1500;
 // A guest whose drawn name is taken in this battle draws again, this many times.
 const NAME_TRIES = 3;
+// Players between games check for the next one every 8 s for about 3 minutes, then more slowly.
+const NEXT_FAST_REFRESHES = 20;
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 // The server's reason for refusing, or null when it was not reached.
 const reasonOf = (error: unknown) => (error instanceof BattleRequestError ? error.reason : null);
 const messageOf = (error: unknown) => (error as Error)?.message || battleErrorMessage(error);
+
+const serverNow = (clockOffsetMs: number) => Date.now() + clockOffsetMs;
+
+// The countdown first when the game has not begun yet, then the game.
+function BattleStartGate({ game, children }: { game: BattleGame; children: React.ReactNode }) {
+  const [go, setGo] = useState(() => !game.startedAt || game.startedAt <= serverNow(game.clockOffsetMs));
+  if (!go && game.startedAt) {
+    return <StartCountdown startsAt={game.startedAt} clockOffsetMs={game.clockOffsetMs} onDone={() => setGo(true)} />;
+  }
+  return <>{children}</>;
+}
 
 function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished: (timeMs: number, mistakes: number) => void }) {
   const { colors, isDarkMode } = useTheme();
@@ -113,6 +145,7 @@ function BattleMatchingGame({ game, onFinished }: { game: BattleGame; onFinished
         mistakes={matchingMistakeCount}
         finishBy={game.finishBy}
         clockOffsetMs={game.clockOffsetMs}
+        code={game.roomCode}
       />
       <VocabularyMatching
         gameState={gameState}
@@ -158,6 +191,7 @@ export default function BattleScreen() {
   const [typedCode, setTypedCode] = useState(cleanBattleCode(params?.code ?? ''));
   const [guestIdentity, setGuestIdentity] = useState<GuestIdentity>(() => randomGuestIdentity());
   const [results, setResults] = useState<BattleResults | null>(null);
+  const [lobby, setLobby] = useState<BattleLobby | null>(null);
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
   const [unsentResult, setUnsentResult] = useState<FinishedResult | null>(null);
@@ -178,6 +212,7 @@ export default function BattleScreen() {
       const code = await createBattle(topic, BATTLE_PAIRS_PER_SET);
       const first = await fetchBattleResults(code);
       setResults(first);
+      setLobby(null);
       setStep({
         kind: 'ready',
         code,
@@ -242,7 +277,8 @@ export default function BattleScreen() {
             colorId: game.guestColorId ?? identity.colorId,
           });
         }
-        setStep({ kind: 'playing', game });
+        setLobby(null);
+        setStep({ kind: game.startedAt == null ? 'lobby' : 'playing', game });
         return;
       } catch (error) {
         if (reasonOf(error) === 'battle_name_taken' && attempt < NAME_TRIES) {
@@ -257,6 +293,27 @@ export default function BattleScreen() {
       }
     }
   }, [battleAs, guestIdentity]);
+
+  // The host's Start. Playing too joins first, so the host gets the same countdown as everyone; only hosting
+  // goes straight to the board, which follows the players live.
+  const startGame = useCallback(async (code: string, play: boolean) => {
+    triggerSelectionHaptic();
+    setStep({ kind: 'busy', label: 'Starting...' });
+    try {
+      const game = play ? await joinBattle(code, battleAs) : null;
+      const started = await startBattle(code);
+      setLobby(null);
+      if (game && started.startedAt) {
+        setStep({ kind: 'playing', game: startedBattleGame({ ...game, clockOffsetMs: started.clockOffsetMs }, started.startedAt) });
+        return;
+      }
+      resultsSignatureRef.current = '';
+      setStep({ kind: 'results', code });
+      void fetchBattleResults(code, battleAs).then(setResults).catch(() => {});
+    } catch (error) {
+      setStep({ kind: 'error', message: messageOf(error), retry: () => void startGame(code, play) });
+    }
+  }, [battleAs]);
 
   // From the code box on Challenges: a signed-in player joins at once (a guest first sees their drawn name).
   const autoJoinedRef = useRef<string | null>(null);
@@ -345,7 +402,7 @@ export default function BattleScreen() {
     return () => subscription.remove();
   }, []);
   const worthRefreshing = (latest: BattleResults) => battleStillRunning(latest) || battleWaitingForNext(latest);
-  const watchedCode = step.kind === 'ready' || step.kind === 'results' ? step.code : null;
+  const watchedCode = step.kind === 'results' ? step.code : null;
   const keepRefreshing = watchedCode != null && (results == null || worthRefreshing(results));
   useEffect(() => {
     if (!watchedCode || !keepRefreshing || !isFocused || !appActive) return undefined;
@@ -353,13 +410,23 @@ export default function BattleScreen() {
     let stopped = false;
     // Back on the screen: catch up at the normal pace.
     unchangedRefreshesRef.current = 0;
+    // The host's board follows a running game closely; players between games look for the next one often
+    // enough to reach its waiting room in time.
+    const delay = () => {
+      const latest = resultsRef.current;
+      if (latest?.isCreator && battleStillRunning(latest)) return BATTLE_BOARD_REFRESH_MS;
+      if (latest && !battleStillRunning(latest) && battleWaitingForNext(latest) && unchangedRefreshesRef.current < NEXT_FAST_REFRESHES) {
+        return BATTLE_NEXT_REFRESH_MS;
+      }
+      return battleRefreshDelayMs(unchangedRefreshesRef.current);
+    };
     const schedule = () => {
       timer = setTimeout(async () => {
         const latest = resultsRef.current;
         if (stopped || (latest && !worthRefreshing(latest))) return;
         await loadResults(watchedCode);
         if (!stopped) schedule();
-      }, battleRefreshDelayMs(unchangedRefreshesRef.current));
+      }, delay());
     };
     schedule();
     return () => {
@@ -367,6 +434,62 @@ export default function BattleScreen() {
       if (timer) clearTimeout(timer);
     };
   }, [appActive, isFocused, keepRefreshing, loadResults, watchedCode]);
+
+  // The waiting room refreshes every 3 seconds: the host sees who has joined, players see the Start.
+  const lobbyCode = step.kind === 'ready' ? step.code : step.kind === 'lobby' ? step.game.code : null;
+  const stepRef = useRef(step);
+  stepRef.current = step;
+  useEffect(() => {
+    if (!lobbyCode || !isFocused || !appActive) return undefined;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const check = async () => {
+      try {
+        const fresh = await fetchBattleLobby(lobbyCode, battleAs);
+        if (stopped) return;
+        setLobby(fresh);
+        const current = stepRef.current;
+        if (current.kind === 'lobby' && fresh.startedAt) {
+          setStep({ kind: 'playing', game: startedBattleGame({ ...current.game, clockOffsetMs: fresh.clockOffsetMs }, fresh.startedAt) });
+          return;
+        }
+        if (current.kind === 'lobby' && serverNow(fresh.clockOffsetMs) > fresh.closesAt) {
+          setStep({ kind: 'error', message: 'The host did not start this battle in time.' });
+          return;
+        }
+      } catch (error) {
+        if (stopped) return;
+        if (stepRef.current.kind === 'lobby' && reasonOf(error) != null) {
+          setStep({ kind: 'error', message: messageOf(error) });
+          return;
+        }
+      }
+      if (!stopped) timer = setTimeout(() => void check(), BATTLE_LOBBY_REFRESH_MS);
+    };
+    void check();
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [appActive, battleAs, isFocused, lobbyCode]);
+
+  // Leaving the waiting room is free: the player is only taken off the list.
+  const waitingCode = step.kind === 'lobby' ? step.game.code : null;
+  useEffect(() => {
+    if (!waitingCode) return undefined;
+    return navigation.addListener('beforeRemove', () => {
+      void leaveBattle(waitingCode, battleAs).catch(() => {});
+    });
+  }, [battleAs, navigation, waitingCode]);
+
+  // When the host opens the next game, players on the results go to its waiting room by themselves.
+  const autoNextRef = useRef<string | null>(null);
+  const nextCode = step.kind === 'results' && results && !results.isCreator ? results.next?.code ?? null : null;
+  useEffect(() => {
+    if (!nextCode || !isFocused || autoNextRef.current === nextCode) return;
+    autoNextRef.current = nextCode;
+    void join(nextCode);
+  }, [isFocused, join, nextCode]);
 
   const card = [styles.card, { backgroundColor: colors.card, borderColor: colors.border }];
   const hero = [styles.card, styles.hero, { backgroundColor: soft, borderColor: BATTLE_COLORS.fill }];
@@ -381,23 +504,6 @@ export default function BattleScreen() {
       {action ? <ChunkyButton label={action.label} onPress={action.onPress} style={styles.fullWidth} /> : null}
     </View>
   );
-
-  const renderPlayers = () => {
-    if (!results) return null;
-    if (results.players.length === 0) {
-      return (
-        <View style={styles.emptyPlayers}>
-          <ActivityIndicator color={ink} size="small" />
-          <Text style={[styles.cardBody, { color: colors.secondaryText }]}>Nobody has joined yet.</Text>
-        </View>
-      );
-    }
-    let place = 0;
-    return results.players.map((player, index) => {
-      if (player.finished) place += 1;
-      return <PlayerRow key={`${player.name}-${index}`} player={player} place={player.finished ? place : null} />;
-    });
-  };
 
   const renderOverall = (latest: BattleResults | null) =>
     latest?.overall && latest.overall.length > 0 && latest.round > 1
@@ -450,9 +556,43 @@ export default function BattleScreen() {
         <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>{`Next game · Game ${next.round}`}</Text>
         {renderGameChip(next.game, next.lessonTitle)}
         <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
-          One try, and the clock starts at once.
+          Join the waiting room. The game starts when the host is ready.
         </Text>
-        <ChunkyButton label="Play" icon="play-arrow" onPress={() => void join(next.code)} style={styles.fullWidth} />
+        <ChunkyButton label="Join" icon="login" onPress={() => void join(next.code)} style={styles.fullWidth} />
+      </View>
+    );
+  };
+
+  const renderLobbyPlayers = (emptyLine: string) => {
+    const players = lobby?.players ?? [];
+    return (
+      <View style={card}>
+        <View style={styles.cardHeader}>
+          <Text style={[styles.cardTitle, { color: colors.text }]}>Players</Text>
+          {players.length > 0 ? (
+            <View style={[styles.countBadge, { backgroundColor: soft }]}>
+              <Text style={[styles.countText, { color: ink }]}>{players.length}</Text>
+            </View>
+          ) : null}
+        </View>
+        {players.length > 0 ? <LobbyPlayers players={players} /> : (
+          <View style={styles.emptyPlayers}>
+            <ActivityIndicator color={ink} size="small" />
+            <Text style={[styles.cardBody, { color: colors.secondaryText }]}>{emptyLine}</Text>
+          </View>
+        )}
+      </View>
+    );
+  };
+
+  // While a game runs, the host keeps the code in view so late players can still join.
+  const renderLateJoinCode = (latest: BattleResults | null) => {
+    if (!latest?.isCreator || serverNow(latest.clockOffsetMs) > latest.closesAt) return null;
+    return (
+      <View style={hero}>
+        <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>Code</Text>
+        <CodeTiles code={latest.roomCode} />
+        <CountdownPill serverTime={latest.closesAt} clockOffsetMs={latest.clockOffsetMs} label="Late players can join for" />
       </View>
     );
   };
@@ -528,7 +668,7 @@ export default function BattleScreen() {
                   : step.round > 1 ? `Same code · Game ${step.round}` : 'Share this code'}
               </Text>
               <CodeTiles code={step.roomCode} />
-              <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" />
+              <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Waiting room open for" />
               {canShareCode ? (
                 <ChunkyButton
                   label="Share the code"
@@ -542,33 +682,55 @@ export default function BattleScreen() {
               <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
                 {`${BATTLE_GAME_INFO[results?.game ?? 'matching'].summary} Time + 5 s per ${BATTLE_GAME_INFO[results?.game ?? 'matching'].mistake}. One try each.`}
               </Text>
-              <ChunkyButton label="Play" icon="play-arrow" onPress={() => void join(step.code)} style={styles.fullWidth} />
+              <ChunkyButton label="Start and play" icon="play-arrow" onPress={() => void startGame(step.code, true)} style={styles.fullWidth} />
+              <ChunkyButton
+                label="Start, I'm only hosting"
+                icon="cast-for-education"
+                variant="secondary"
+                onPress={() => void startGame(step.code, false)}
+                style={styles.fullWidth}
+              />
+              <Text style={[styles.hint, { color: colors.secondaryText }]}>
+                Everyone gets a 3, 2, 1 and starts together. Late players can still join for 3 minutes.
+              </Text>
             </View>
-            <View style={card}>
-              <View style={styles.cardHeader}>
-                <Text style={[styles.cardTitle, { color: colors.text }]}>Players</Text>
-                {results && results.players.length > 0 ? (
-                  <View style={[styles.countBadge, { backgroundColor: soft }]}>
-                    <Text style={[styles.countText, { color: ink }]}>{results.players.length}</Text>
-                  </View>
-                ) : null}
-              </View>
-              {renderPlayers()}
-            </View>
+            {renderLobbyPlayers('Waiting for players to join...')}
             {renderOverall(results)}
+          </View>
+        );
+      case 'lobby':
+        return (
+          <View>
+            <View style={hero}>
+              <Text style={[styles.heroTitle, { color: colors.text }]}>{"You're in!"}</Text>
+              {renderGameChip(step.game.game, step.game.lessonTitle)}
+              <View style={styles.waitingRow}>
+                <ActivityIndicator color={ink} size="small" />
+                <Text style={[styles.cardBody, { color: colors.secondaryText }]} accessibilityLiveRegion="polite">
+                  Waiting for the host to start...
+                </Text>
+              </View>
+              <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>Code</Text>
+              <CodeTiles code={step.game.roomCode} />
+            </View>
+            {renderLobbyPlayers('Joining...')}
           </View>
         );
       case 'playing':
       {
         const onFinished = (timeMs: number, mistakes: number) => handleFinished(step.game.code, timeMs, mistakes);
-        if (step.game.game === 'writing') return <BattleWritingGame game={step.game} onFinished={onFinished} />;
-        if (step.game.game === 'grammar') return <BattleGrammarGame game={step.game} onFinished={onFinished} />;
-        return <BattleMatchingGame game={step.game} onFinished={onFinished} />;
+        const game = step.game.game === 'writing'
+          ? <BattleWritingGame game={step.game} onFinished={onFinished} />
+          : step.game.game === 'grammar'
+            ? <BattleGrammarGame game={step.game} onFinished={onFinished} />
+            : <BattleMatchingGame game={step.game} onFinished={onFinished} />;
+        return <BattleStartGate key={step.game.code} game={step.game}>{game}</BattleStartGate>;
       }
       case 'results':
         return (
           <View>
             {results ? renderNextGameReady(results) : null}
+            {renderLateJoinCode(results)}
             {unsentResult ? (
               <ChunkyButton
                 label="Send my result again"
@@ -650,6 +812,8 @@ const styles = StyleSheet.create({
   countBadge: { borderRadius: 999, minWidth: 28, paddingHorizontal: 8, paddingVertical: 2, alignItems: 'center' },
   countText: { fontSize: 14, fontWeight: '900' },
   emptyPlayers: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  waitingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  hint: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   resendButton: { marginBottom: 14 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   flexButton: { flexGrow: 1, flexBasis: 160 },
