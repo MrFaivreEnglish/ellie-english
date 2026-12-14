@@ -165,13 +165,13 @@ describe('Shiny Ellie appearance preferences', () => {
     });
   });
 
-  it('never enables Pixel mode while the achievement is locked', async () => {
+  it('keeps the Pixel choice without unlocking Shiny Ellie', async () => {
     store[SHINY_ELLIE_UNLOCKED_KEY] = 'false';
     store[SHINY_ELLIE_MODE_KEY] = 'true';
 
     await expect(getShinyEllieProgress()).resolves.toEqual({
       unlocked: false,
-      mode: false,
+      mode: true,
       colorVariant: 'cool',
       presentationMode: false,
     });

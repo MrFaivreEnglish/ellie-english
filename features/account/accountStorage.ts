@@ -843,6 +843,14 @@ export const fetchLeaderboard = async (scope: 'week' | 'year' | 'all', now = Dat
 
 // The signed-in student's result for the week that has just finished; features/leaderboard/weekResultsLogic.ts
 // (parseWeekResults) reads it.
+export const fetchWeeksWon = async (): Promise<number | null> => {
+  const authSession = await getActiveAuthSession();
+  if (!authSession) return null;
+  const { data, error } = await getSupabaseClient().rpc('my_weeks_won');
+  if (error || typeof data !== 'number') return null;
+  return data;
+};
+
 export const fetchWeekResults = async (): Promise<unknown> => {
   const authSession = await getActiveAuthSession();
 

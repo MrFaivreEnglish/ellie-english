@@ -37,6 +37,31 @@ export const BATTLE_COLORS = {
   inkDark: '#F59BBE',
 };
 
+export const BATTLE_GAME_LOOK = {
+  matching: { icon: 'extension', light: '#0B7A67', dark: '#4FD8C0' },
+  writing: { icon: 'keyboard', light: '#9A5B00', dark: '#FFC94D' },
+  grammar: { icon: 'spellcheck', light: '#1565B5', dark: '#74B6FF' },
+} as const;
+
+const PLACE_MEDALS: Record<number, { fill: string; ink: string }> = {
+  1: { fill: '#F2B544', ink: '#3D2A00' },
+  2: { fill: '#C3CDDA', ink: '#1F2937' },
+  3: { fill: '#D98E5A', ink: '#3A1A06' },
+};
+
+function PlaceBadge({ place }: { place: number | null }) {
+  const { colors } = useTheme();
+  const medal = place != null ? PLACE_MEDALS[place] : undefined;
+  if (!medal) {
+    return <Text style={[styles.place, { color: colors.secondaryText }]}>{place ? `${place}` : ''}</Text>;
+  }
+  return (
+    <View style={[styles.placeMedal, { backgroundColor: medal.fill }]}>
+      <Text style={[styles.placeMedalText, { color: medal.ink }]}>{place}</Text>
+    </View>
+  );
+}
+
 export const useBattleInk = () => {
   const { isDarkMode } = useTheme();
   return {
@@ -254,7 +279,7 @@ export function PlayerRow({ player, place }: { player: BattlePlayer; place: numb
         ? `${place}. ${player.name}${player.isMe ? ' (you)' : ''}, ${formatBattleTime(player.scoreMs ?? 0)}`
         : `${player.name}${player.isMe ? ' (you)' : ''}, ${player.left ? 'left the battle' : 'still playing'}`}
     >
-      <Text style={[styles.place, { color: colors.secondaryText }]}>{place ? `${place}` : ''}</Text>
+      <PlaceBadge place={place} />
       <AccountAvatar avatarId={player.avatarId} colorId={player.colorId} size={38} />
       <View style={styles.rowCopy}>
         <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
@@ -305,7 +330,7 @@ export function OverallStandings({ rows, games, final = false }: { rows: BattleO
           accessible
           accessibilityLabel={`${places[index]}. ${row.name}${row.isMe ? ' (you)' : ''}, ${row.points} points, plus ${row.lastPoints} this game`}
         >
-          <Text style={[styles.place, { color: colors.secondaryText }]}>{places[index]}</Text>
+          <PlaceBadge place={places[index]} />
           <AccountAvatar avatarId={row.avatarId} colorId={row.colorId} size={38} />
           <View style={styles.rowCopy}>
             <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
@@ -419,16 +444,22 @@ const START_CHOICES: Record<BattleGameKind, { title: string; line: string; icon:
 const THEME_CHOICE = { title: 'Tournament', line: 'Several games in a row, overall points', icon: 'emoji-events' as const };
 
 export function StartBattleChoices({ onPick, onPickTheme }: { onPick: (game: BattleGameKind) => void; onPickTheme?: () => void }) {
-  const { colors } = useTheme();
-  const { ink, soft } = useBattleInk();
+  const { colors, isDarkMode } = useTheme();
   const reducedMotion = useReducedMotion();
   const entries = [
-    ...BATTLE_GAMES.map((game) => ({ key: game as string, choice: START_CHOICES[game], label: `Start a ${START_CHOICES[game].title} battle`, onPress: () => onPick(game) })),
-    ...(onPickTheme ? [{ key: 'theme', choice: THEME_CHOICE, label: 'Start a tournament', onPress: onPickTheme }] : []),
+    ...BATTLE_GAMES.map((game) => ({
+      key: game as string,
+      choice: START_CHOICES[game],
+      label: `Start a ${START_CHOICES[game].title} battle`,
+      onPress: () => onPick(game),
+      ink: isDarkMode ? BATTLE_GAME_LOOK[game].dark : BATTLE_GAME_LOOK[game].light,
+    })),
+    ...(onPickTheme ? [{ key: 'theme', choice: THEME_CHOICE, label: 'Start a tournament', onPress: onPickTheme, ink: BATTLE_COLORS.fill }] : []),
   ];
   return (
     <View style={styles.choices}>
-      {entries.map(({ key, choice, label, onPress }) => {
+      {entries.map(({ key, choice, label, onPress, ink }) => {
+        const featured = key === 'theme';
         return (
           <Pressable
             key={key}
@@ -439,21 +470,21 @@ export function StartBattleChoices({ onPick, onPickTheme }: { onPick: (game: Bat
             style={({ pressed }) => [
               styles.choice,
               {
-                backgroundColor: colors.card,
-                borderColor: colors.border,
-                boxShadow: pressed ? `0px 1px 0px ${colors.border}` : `0px 3px 0px ${colors.border}`,
+                backgroundColor: featured ? BATTLE_COLORS.button : colors.card,
+                borderColor: featured ? BATTLE_COLORS.button : colors.border,
+                boxShadow: `0px ${pressed ? 1 : 3}px 0px ${featured ? BATTLE_COLORS.edge : colors.border}`,
                 transform: [{ translateY: pressed && !reducedMotion ? 2 : 0 }],
               },
             ]}
           >
-            <View style={[styles.choiceIcon, { backgroundColor: soft }]}>
-              <MaterialIcons name={choice.icon} size={22} color={ink} />
+            <View style={[styles.choiceIcon, { backgroundColor: featured ? 'rgba(255,255,255,0.22)' : `${ink}${isDarkMode ? '33' : '1F'}` }]}>
+              <MaterialIcons name={choice.icon} size={22} color={featured ? '#FFFFFF' : ink} />
             </View>
             <View style={styles.choiceCopy}>
-              <Text style={[styles.choiceTitle, { color: colors.text }]}>{choice.title}</Text>
-              <Text style={[styles.choiceLine, { color: colors.secondaryText }]}>{choice.line}</Text>
+              <Text style={[styles.choiceTitle, { color: featured ? '#FFFFFF' : colors.text }]}>{choice.title}</Text>
+              <Text style={[styles.choiceLine, { color: featured ? 'rgba(255,255,255,0.9)' : colors.secondaryText }]}>{choice.line}</Text>
             </View>
-            <MaterialIcons name="chevron-right" size={24} color={colors.secondaryText} />
+            <MaterialIcons name="chevron-right" size={24} color={featured ? '#FFFFFF' : colors.secondaryText} />
           </Pressable>
         );
       })}
@@ -503,7 +534,9 @@ const styles = StyleSheet.create({
   guestName: { fontSize: 20, lineHeight: 24, fontWeight: '900' },
   dice: { width: 48, height: 48, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, paddingHorizontal: 8, borderRadius: 14 },
-  place: { width: 18, fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  place: { width: 26, fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  placeMedal: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  placeMedalText: { fontSize: 14, fontWeight: '900' },
   rowCopy: { flex: 1, minWidth: 0 },
   name: { fontSize: 16, fontWeight: '800' },
   guestTag: { fontSize: 12, fontWeight: '600' },

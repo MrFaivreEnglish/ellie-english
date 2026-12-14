@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
 import Text from '../../shared/ThemedText';
-import MaterialIcons from '../../shared/ThemedMaterialIcon';
 import useReducedMotion from '../../shared/useReducedMotion';
 import { vocabRushColors, vocabRushColorsForTheme } from './vocabRushColors';
 import { shuffleArray } from '../vocabularyUtils';
@@ -11,21 +10,11 @@ import { triggerSelectionHaptic, triggerSuccessHaptic, triggerWarningHaptic } fr
 import { awardActivityXPOnceToday, previewActivityXPOnceToday } from '../../progress/xpStorage';
 import { recordPracticeToday } from '../../progress/streakStorage';
 import { useTheme } from '../../settings/ThemeContext';
-import { getMenuCopy } from '../../shared/menuCopy';
-import { HOME_MENU_ROUTE_COLORS, SHINY_HOME_MENU_ROUTE_COLORS } from '../../shared/homeMenuColors';
-import { getAndroidBottomBarColor } from '../../shared/appChromeColors';
-import { isApkLayoutPreviewEnabled } from '../../shared/apkPreview';
 import VocabRushGameOverCard from './VocabRushGameOverCard';
 import VocabularyCompletionModal from '../VocabularyCompletionModal';
 import { fontFamilyForWeight } from './vocabRushFonts';
 import type { Word } from '../../../types/VocabularyTypes';
-import {
-  DESKTOP_WEB_MIN_WIDTH,
-  getBottomSafeAreaInset,
-  getWebLessonScale,
-  LARGE_WIDTH,
-  NARROW_TRAY_WIDTH,
-} from '../../shared/responsiveLayout';
+import { getBottomSafeAreaInset, getWebLessonScale } from '../../shared/responsiveLayout';
 
 const BOARD_SIZE = 6;
 
@@ -35,7 +24,7 @@ const COMBO_BONUS_STREAK_THRESHOLD = 30;
 const COMBO_BONUS_MULTIPLIER = 1.5;
 
 const WRONG_PAIR_LOCKOUT_MS = 650;
-const REFILL_DELAY_MS = 150;
+const REFILL_DELAY_MS = 210;
 const GRID_MAX_WIDTH = 820;
 const GRID_COLUMN_GAP = 60;
 
@@ -48,11 +37,15 @@ const CARD_ENTER_OFFSET = 16;
 const CARD_ENTER_SCALE = 0.84;
 const CARD_ENTER_ROW_STAGGER_MS = 95;
 
-const CARD_REFILL_ENTER_MS = 300;
-const CARD_REFILL_OFFSET = 6;
-const CARD_REFILL_SCALE = 0.97;
+const CARD_REFILL_ENTER_MS = 340;
+const CARD_REFILL_OFFSET = 10;
+const CARD_REFILL_SCALE = 0.6;
+const CARD_REFILL_PAIR_STAGGER_MS = 70;
 
-const CARD_EXIT_MS = 130;
+const CARD_EXIT_POP_MS = 70;
+const CARD_EXIT_MS = 150;
+const PLACEHOLDER_IN_MS = 180;
+const SHAKE_STEP_MS = 45;
 
 type ModeKey = 'easy' | 'normal' | 'hard' | 'impossible';
 
@@ -86,14 +79,11 @@ const MAX_CHROME_SCALE = 1.9;
 type BoardCard = { pairId: string; word: Word };
 type BoardColumn = (BoardCard | null)[];
 
-type NavKey = 'grammar' | 'vocabulary' | 'lessons' | 'settings';
-
 export type VocabRushGameProps = {
   words: Word[];
   startingScore?: number;
   startingStreak?: number;
   onBack: () => void;
-  onNavigate: (key: NavKey) => void;
   onGoToAccount?: (destination?: 'leaderboard') => void;
 };
 
@@ -119,15 +109,13 @@ export default function VocabRushGame({
   startingScore = 0,
   startingStreak = 0,
   onBack,
-  onNavigate,
   onGoToAccount,
 }: VocabRushGameProps) {
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
-  const { colors: themeColors, isDarkMode, isShinyElliePresentationMode } = useTheme();
+  const { colors: themeColors, isDarkMode } = useTheme();
   const colors = vocabRushColorsForTheme(isDarkMode, themeColors);
   const desktopUiScale = getWebLessonScale(windowWidth, windowHeight);
-  const menuCopy = getMenuCopy();
 
   const wrongBg = isDarkMode ? '#3A1512' : '#ffe0da';
   const wrongBorderColor = '#f47b74';
@@ -141,6 +129,7 @@ export default function VocabRushGame({
   const [board, setBoard] = useState<{ en: BoardColumn; fr: BoardColumn }>({ en: initial.en, fr: initial.fr });
   const [selected, setSelected] = useState<{ en: number | null; fr: number | null }>({ en: null, fr: null });
   const [wrongPair, setWrongPair] = useState<{ en: number; fr: number } | null>(null);
+  const [justMatched, setJustMatched] = useState<{ en: number; fr: number } | null>(null);
   const [inputLocked, setInputLocked] = useState(false);
   const [matchedCount, setMatchedCount] = useState(0);
   const [score, setScore] = useState(startingScore);
@@ -172,7 +161,7 @@ export default function VocabRushGame({
   const timerPulseAnim = useRef(new Animated.Value(1)).current;
   const timerPulseLoopRef = useRef<Animated.CompositeAnimation | null>(null);
 
-  type CardAnim = { opacity: Animated.Value; scale: Animated.Value; translateY: Animated.Value };
+  type CardAnim = { opacity: Animated.Value; scale: Animated.Value; translateY: Animated.Value; translateX: Animated.Value };
   const cardAnimsRef = useRef<Map<string, CardAnim>>(new Map());
   const prevPairIdsRef = useRef<Map<string, string | null>>(new Map());
 
@@ -189,6 +178,7 @@ export default function VocabRushGame({
         opacity: new Animated.Value(0),
         scale: new Animated.Value(CARD_ENTER_SCALE),
         translateY: new Animated.Value(CARD_ENTER_OFFSET),
+        translateX: new Animated.Value(0),
       };
       cardAnimsRef.current.set(slotKey, anim);
     }
@@ -197,15 +187,26 @@ export default function VocabRushGame({
 
   const playExitAnimation = (slotKey: string) => {
     const anim = getCardAnim(slotKey);
-    Animated.parallel([
-      Animated.timing(anim.opacity, { toValue: 0, duration: CARD_EXIT_MS, easing: Easing.in(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
-      Animated.timing(anim.scale, { toValue: 0.86, duration: CARD_EXIT_MS, easing: Easing.in(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
-      Animated.timing(anim.translateY, { toValue: -CARD_REFILL_OFFSET, duration: CARD_EXIT_MS, easing: Easing.in(Easing.cubic), useNativeDriver: Platform.OS !== 'web' }),
+    const native = Platform.OS !== 'web';
+    Animated.sequence([
+      Animated.timing(anim.scale, { toValue: 1.08, duration: CARD_EXIT_POP_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+      Animated.parallel([
+        Animated.timing(anim.opacity, { toValue: 0, duration: CARD_EXIT_MS, easing: Easing.in(Easing.quad), useNativeDriver: native }),
+        Animated.timing(anim.scale, { toValue: 0.55, duration: CARD_EXIT_MS, easing: Easing.in(Easing.back(1.5)), useNativeDriver: native }),
+      ]),
     ]).start();
   };
 
+  const playShake = (slotKey: string) => {
+    const { translateX } = getCardAnim(slotKey);
+    const native = Platform.OS !== 'web';
+    const step = (toValue: number) => Animated.timing(translateX, { toValue, duration: SHAKE_STEP_MS, easing: Easing.linear, useNativeDriver: native });
+    Animated.sequence([step(-7), step(7), step(-5), step(4), step(0)]).start();
+  };
+
   useEffect(() => {
-    const entering: { slotKey: string; index: number }[] = [];
+    const entering: { slotKey: string; index: number; pairId: string }[] = [];
+    const emptied: string[] = [];
 
     (['en', 'fr'] as const).forEach((column) => {
       board[column].forEach((slot, index) => {
@@ -214,29 +215,44 @@ export default function VocabRushGame({
         const prevPairId = prevPairIdsRef.current.get(slotKey);
 
         if (currentPairId && currentPairId !== prevPairId) {
-          entering.push({ slotKey, index });
+          entering.push({ slotKey, index, pairId: currentPairId });
+        } else if (!currentPairId && prevPairId) {
+          emptied.push(slotKey);
         }
 
         prevPairIdsRef.current.set(slotKey, currentPairId);
       });
     });
 
+    const native = Platform.OS !== 'web';
+
+    emptied.forEach((slotKey) => {
+      const anim = getCardAnim(slotKey);
+      anim.opacity.setValue(0);
+      anim.scale.setValue(0.9);
+      anim.translateY.setValue(0);
+      Animated.parallel([
+        Animated.timing(anim.opacity, { toValue: 1, duration: PLACEHOLDER_IN_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+        Animated.timing(anim.scale, { toValue: 1, duration: PLACEHOLDER_IN_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+      ]).start();
+    });
+
     if (entering.length === 0) return;
 
-    const native = Platform.OS !== 'web';
     const isOpeningDeal = openingDealRef.current;
 
     if (!isOpeningDeal) {
-      // Refill after a match: appear right away, no stagger, no held clock.
-      entering.forEach(({ slotKey }) => {
+      const pairOrder = [...new Set(entering.map((card) => card.pairId))];
+      entering.forEach(({ slotKey, pairId }) => {
         const anim = getCardAnim(slotKey);
+        const delay = pairOrder.indexOf(pairId) * CARD_REFILL_PAIR_STAGGER_MS;
         anim.opacity.setValue(0);
         anim.scale.setValue(CARD_REFILL_SCALE);
         anim.translateY.setValue(CARD_REFILL_OFFSET);
         Animated.parallel([
-          Animated.timing(anim.opacity, { toValue: 1, duration: CARD_REFILL_ENTER_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
-          Animated.timing(anim.scale, { toValue: 1, duration: CARD_REFILL_ENTER_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
-          Animated.timing(anim.translateY, { toValue: 0, duration: CARD_REFILL_ENTER_MS, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+          Animated.timing(anim.opacity, { toValue: 1, delay, duration: CARD_REFILL_ENTER_MS * 0.6, easing: Easing.out(Easing.quad), useNativeDriver: native }),
+          Animated.timing(anim.scale, { toValue: 1, delay, duration: CARD_REFILL_ENTER_MS, easing: Easing.out(Easing.back(1.8)), useNativeDriver: native }),
+          Animated.timing(anim.translateY, { toValue: 0, delay, duration: CARD_REFILL_ENTER_MS, easing: Easing.out(Easing.back(1.8)), useNativeDriver: native }),
         ]).start();
       });
       return;
@@ -432,10 +448,12 @@ export default function VocabRushGame({
       setMatchedCount((c) => c + 1);
       setSelected({ en: null, fr: null });
       setInputLocked(true);
+      setJustMatched({ en: enIndex, fr: frIndex });
       playExitAnimation(`en-${enIndex}`);
       playExitAnimation(`fr-${frIndex}`);
 
       setTimeout(() => {
+        setJustMatched(null);
         pendingRefillSlotsRef.current.push({ enIndex, frIndex });
 
         if (pendingRefillSlotsRef.current.length < 2 && queueRef.current.length > 0) {
@@ -481,6 +499,8 @@ export default function VocabRushGame({
       setComboBonusActive(false);
       setInputLocked(true);
       setWrongPair({ en: enIndex, fr: frIndex });
+      playShake(`en-${enIndex}`);
+      playShake(`fr-${frIndex}`);
 
       setTimeout(() => {
         setSelected({ en: null, fr: null });
@@ -509,41 +529,7 @@ export default function VocabRushGame({
   };
 
 
-  const useApkPreviewLayout = isApkLayoutPreviewEnabled();
-  const isAndroidTabBarLayout = Platform.OS === 'android' || useApkPreviewLayout;
-  const isWebTabBarLocal = Platform.OS === 'web' && !useApkPreviewLayout;
-  const isMobileWebTabBar = isWebTabBarLocal && windowWidth < DESKTOP_WEB_MIN_WIDTH;
-  const isCompactTabBar = windowWidth < NARROW_TRAY_WIDTH;
-  const isLargeTabBar = windowWidth >= LARGE_WIDTH;
-  const tabBarScale = isWebTabBarLocal ? desktopUiScale : 1;
-  const tabBarIconSize = isMobileWebTabBar
-    ? 26
-    : Math.round((isCompactTabBar ? 22 : isLargeTabBar ? 23 : 22) * tabBarScale);
-  const tabBarLabelFontSize = Math.round((isCompactTabBar ? 11 : isLargeTabBar ? 12 : 11) * tabBarScale);
-  const tabBarLabelLineHeight = Math.round((isCompactTabBar ? 13 : isLargeTabBar ? 14 : 13) * tabBarScale);
-
-
-  const androidSystemNavInset = isAndroidTabBarLayout ? getBottomSafeAreaInset(insets.bottom, 24) : 0;
-  const tabBarBaseHeight = isWebTabBarLocal
-    ? Math.round((isCompactTabBar ? 58 : isLargeTabBar ? 60 : 58) * tabBarScale)
-    : (isCompactTabBar ? 48 : isLargeTabBar ? 50 : 48);
-  const tabBarHeight = tabBarBaseHeight + androidSystemNavInset;
-  const tabBarBackgroundColor = isDarkMode
-    ? themeColors.card
-    : isAndroidTabBarLayout
-      ? getAndroidBottomBarColor(isDarkMode, themeColors)
-      : 'rgba(255, 255, 255, 0.82)';
-  const tabBarBorderColor = isAndroidTabBarLayout ? 'transparent' : themeColors.border;
-  const tabBarTopBorderWidth = isAndroidTabBarLayout ? 0 : StyleSheet.hairlineWidth;
-  const tabRouteColors: Record<string, string> = isShinyElliePresentationMode ? SHINY_HOME_MENU_ROUTE_COLORS : HOME_MENU_ROUTE_COLORS;
-
-  const navItems: { key: NavKey; route: string; icon: ComponentProps<typeof MaterialIcons>['name']; label: string }[] = [
-    { key: 'grammar', route: 'Grammar', icon: 'edit', label: menuCopy.home.grammarTitle },
-    { key: 'vocabulary', route: 'Vocabulary', icon: 'style', label: isCompactTabBar ? 'Vocab' : menuCopy.home.vocabularyTitle },
-    { key: 'lessons', route: 'Lessons', icon: 'menu-book', label: isCompactTabBar ? menuCopy.lessons.chapters : menuCopy.lessons.header },
-    { key: 'settings', route: 'Settings', icon: 'settings', label: menuCopy.home.settingsTitle },
-  ];
-
+  const bottomInset = getBottomSafeAreaInset(insets.bottom, 0);
 
   const horizontalPadding = windowWidth < 480 ? 20 : Math.round(48 * desktopUiScale);
   const columnGap = windowWidth < 480 ? Math.round(GRID_COLUMN_GAP * 0.4) : Math.round(GRID_COLUMN_GAP * desktopUiScale);
@@ -552,7 +538,7 @@ export default function VocabRushGame({
   const columnWidth = Math.max(50, (gridContentWidth - columnGap) / 2);
 
 
-  const availableHeight = Math.max(300, windowHeight - insets.top - tabBarHeight);
+  const availableHeight = Math.max(300, windowHeight - insets.top - bottomInset);
   const chromeScale = clampNum(availableHeight / CHROME_REFERENCE_HEIGHT, MIN_CHROME_SCALE, MAX_CHROME_SCALE);
   const sc = (base: number) => Math.round(base * chromeScale);
 
@@ -573,12 +559,16 @@ export default function VocabRushGame({
   const statsRowHeight = Math.max(timerFontSize, statLabelFontSize + statValueFontSize + 2);
   const instructionLineHeight = instructionFontSize + 6;
 
+  const gridBottomSpace = Math.max(14, sc(28));
+  const comboBonusHeight = comboBonusAvailable || comboBonusActive ? 44 : 0;
   const chromeHeight =
     containerPaddingV +
     backButtonSize +
     statsMarginTop + statsRowHeight +
+    comboBonusHeight +
     instructionMarginTop + instructionLineHeight +
-    gridMarginTop;
+    gridMarginTop +
+    gridBottomSpace;
 
   const chromeSafetyMargin = 20;
   const gridHeight = Math.max(boardSize * 30, availableHeight - chromeHeight - chromeSafetyMargin);
@@ -594,7 +584,7 @@ export default function VocabRushGame({
     const anim = getCardAnim(slotKey);
     const animatedStyle = {
       opacity: anim.opacity,
-      transform: [{ scale: anim.scale }, { translateY: anim.translateY }],
+      transform: [{ scale: anim.scale }, { translateY: anim.translateY }, { translateX: anim.translateX }],
     };
 
     if (!slot) {
@@ -614,6 +604,7 @@ export default function VocabRushGame({
     }
 
     const isSelected = selected[column] === index;
+    const isMatched = justMatched?.[column] === index;
     const isWrong = wrongPair?.[column] === index;
     const isDimmed = wrongPair !== null && !isWrong;
     const text = column === 'en' ? slot.word.english : slot.word.french;
@@ -625,7 +616,9 @@ export default function VocabRushGame({
           style={[
             styles.card,
             { width: '100%', height: '100%' },
-            isWrong
+            isMatched
+              ? { backgroundColor: colors.matchedBg, borderWidth: 2, borderColor: colors.matchedBorder }
+              : isWrong
               ? { backgroundColor: wrongBg, borderWidth: 1.5, borderColor: wrongBorderColor }
               : isSelected
                 ? [styles.cardSelected, { backgroundColor: colors.cardSelectedBg }]
@@ -638,7 +631,7 @@ export default function VocabRushGame({
             style={[
               styles.cardText,
               { fontSize: cardFontSize, color: colors.cardText },
-              isWrong ? { color: wrongTextColor } : isSelected && { color: colors.cardSelectedText },
+              isMatched ? { color: colors.matchedCheck } : isWrong ? { color: wrongTextColor } : isSelected && { color: colors.cardSelectedText },
             ]}
             numberOfLines={2}
             adjustsFontSizeToFit
@@ -656,7 +649,7 @@ export default function VocabRushGame({
       <View
         style={[
           styles.content,
-          { paddingTop: containerPaddingV + insets.top, paddingHorizontal: horizontalPadding },
+          { paddingTop: containerPaddingV + insets.top, paddingBottom: bottomInset, paddingHorizontal: horizontalPadding },
         ]}
       >
         <View style={styles.headerRow}>
@@ -726,44 +719,6 @@ export default function VocabRushGame({
         </View>
 
         <View style={styles.spacer} />
-      </View>
-
-      <View
-        style={[
-          styles.bottomNav,
-          {
-            height: tabBarHeight,
-            paddingBottom: androidSystemNavInset,
-            backgroundColor: tabBarBackgroundColor,
-            borderTopWidth: tabBarTopBorderWidth,
-            borderTopColor: tabBarBorderColor,
-          },
-        ]}
-      >
-        {navItems.map((item) => {
-          const active = item.route === 'Vocabulary';
-          const iconColor = active ? (tabRouteColors[item.route] ?? themeColors.primary) : themeColors.secondaryText;
-          const labelColor = active ? themeColors.text : themeColors.secondaryText;
-
-          return (
-            <Pressable
-              key={item.key}
-              onPress={() => onNavigate(item.key)}
-              style={[styles.navItem, isMobileWebTabBar && styles.navItemMobileWeb]}
-              accessibilityRole="button"
-              accessibilityLabel={item.label}
-            >
-              <View style={[styles.tabIconPill, isMobileWebTabBar && styles.tabIconPillMobileWeb]}>
-                <MaterialIcons name={item.icon} size={tabBarIconSize} color={iconColor} />
-              </View>
-              {!isMobileWebTabBar && (
-                <Text style={{ color: labelColor, fontSize: tabBarLabelFontSize, lineHeight: tabBarLabelLineHeight, textAlign: 'center' }}>
-                  {item.label}
-                </Text>
-              )}
-            </Pressable>
-          );
-        })}
       </View>
 
       <VocabRushGameOverCard
@@ -995,29 +950,6 @@ const styles = StyleSheet.create({
   spacer: {
     flex: 1,
     minHeight: 0,
-  },
-  bottomNav: {
-    flexDirection: 'row',
-    width: '100%',
-  },
-  navItem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 3,
-  },
-  navItemMobileWeb: {
-    paddingTop: 0,
-  },
-  tabIconPill: {
-    width: 44,
-    height: 28,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tabIconPillMobileWeb: {
-    width: 52,
-    height: 44,
   },
   overlay: {
     position: 'absolute',

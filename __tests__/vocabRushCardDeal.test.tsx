@@ -33,7 +33,6 @@ const renderGame = () => {
       startingScore={0}
       startingStreak={0}
       onBack={jest.fn()}
-      onNavigate={jest.fn()}
       onGoToAccount={jest.fn()}
     />
   );

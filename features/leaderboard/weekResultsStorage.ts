@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { fetchWeekResults } from '../account/accountStorage';
+import { fetchWeekResults, fetchWeeksWon } from '../account/accountStorage';
 import { syncDailyXpToCloud } from '../progress/dailyXpStorage';
 import { parseWeekResults, type WeekResults } from './weekResultsLogic';
 
@@ -62,4 +62,29 @@ export const loadWeekResults = async (accountId: string): Promise<WeekResults | 
 
 export const forgetWeekResultsCache = () => {
   cached = null;
+};
+
+const pixelCheckKey = (accountId: string) => `@ellie_pixel_reward_checked_v1_${accountId}`;
+
+export type WeekWinCheck = 'new' | 'known' | 'no';
+
+// Pixel mode is the reward for winning a week: asked at most once a day, remembered for good once won.
+export const checkWeekWin = async (accountId: string): Promise<WeekWinCheck> => {
+  try {
+    const stored = await AsyncStorage.getItem(pixelCheckKey(accountId));
+    if (stored === 'won') return 'known';
+    if (stored === todayKey()) return 'no';
+    const won = await fetchWeeksWon();
+    if (won == null) return 'no';
+    await AsyncStorage.setItem(pixelCheckKey(accountId), won > 0 ? 'won' : todayKey());
+    return won > 0 ? 'new' : 'no';
+  } catch {
+    return 'no';
+  }
+};
+
+export const rememberWeekWin = async (accountId: string) => {
+  try {
+    await AsyncStorage.setItem(pixelCheckKey(accountId), 'won');
+  } catch {}
 };

@@ -49,6 +49,7 @@ import {
   type LocalStudentProgressSnapshot,
 } from '../progress/studentProgressStorage';
 import { getShinyEllieProgress } from '../progress/shinyEllieStorage';
+import { checkWeekWin } from '../leaderboard/weekResultsStorage';
 import { getXP, takeOwnerXpReset } from '../progress/xpStorage';
 import { useTheme } from '../settings/ThemeContext';
 import {
@@ -282,17 +283,17 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
       progressSyncFailed = true;
     }
 
+    const weekWin = await checkWeekWin(nextSession.user.id);
     updateShinyEllieProgress(
       mergedProgress.shinyEllie.unlocked,
-      mergedProgress.shinyEllie.unlocked
-        ? preferredShinyEllieMode ?? mergedProgress.shinyEllie.mode
-        : false,
+      weekWin === 'new' || (preferredShinyEllieMode ?? mergedProgress.shinyEllie.mode),
       mergedProgress.shinyEllie.unlocked
         ? preferredShinyEllieColorVariant ?? mergedProgress.shinyEllie.colorVariant
         : 'cool',
       mergedProgress.shinyEllie.unlocked
         ? mergedProgress.shinyEllie.presentationMode
-        : false
+        : false,
+      weekWin !== 'no'
     );
 
     await setLocalProgressOwner(nextSession.user.id);
@@ -555,7 +556,8 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
         restoredShinyEllie.unlocked,
         restoredShinyEllie.mode,
         restoredShinyEllie.colorVariant,
-        restoredShinyEllie.presentationMode
+        restoredShinyEllie.presentationMode,
+        false
       );
       await clearLocalProgressOwner();
       await clearAccountSession();

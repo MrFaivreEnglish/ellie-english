@@ -44,7 +44,7 @@ export const getShinyEllieProgress = async (): Promise<ShinyEllieProgress> => {
       unlocked,
 
 
-      mode: unlocked && (savedMode === null || savedMode === 'true'),
+      mode: savedMode === 'true' || (savedMode === null && unlocked),
       colorVariant: unlocked && savedColorVariant !== 'cool' ? 'warm' : 'cool',
       presentationMode: unlocked && (savedPresentationMode === null || savedPresentationMode === 'true'),
     };

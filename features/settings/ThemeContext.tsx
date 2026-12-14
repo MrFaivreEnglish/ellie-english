@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance, Platform, useColorScheme } from 'react-native';
 import { hapticsAreSupported, setHapticsEnabled } from '../shared/haptics';
@@ -12,6 +12,8 @@ import {
   type ShinyEllieColorVariant,
 } from '../progress/shinyEllieStorage';
 import { ENABLE_SHINY_ELLIE_COLOR_MODE } from '../../lib/featureFlags';
+
+const PIXEL_MODE_WON_KEY = '@pixel_mode_won';
 import { DESIGN_ACCENTS } from '../shared/uiPrimitives';
 import { APP_LIGHT_COLORWAYS, FRESH_COLORS } from '../shared/freshDirection';
 import {
@@ -118,6 +120,8 @@ isTypingStrictMode: boolean;
   shinyEllieColorVariant: ShinyEllieColorVariant;
   isWarmColorVariant: boolean;
   unlockShinyEllie: () => void;
+  isPixelUnlocked: boolean;
+  unlockPixelMode: () => void;
   toggleShinyEllieMode: () => void;
   updateShinyEllieMode: (value: boolean) => void;
   updateShinyElliePresentationMode: (value: boolean) => void;
@@ -126,7 +130,8 @@ isTypingStrictMode: boolean;
     unlocked: boolean,
     mode: boolean,
     colorVariant?: ShinyEllieColorVariant,
-    presentationMode?: boolean
+    presentationMode?: boolean,
+    pixelWon?: boolean
   ) => void;
   applyAccountPreferences: (snapshot: AccountPreferenceSnapshot) => void;
 };
@@ -260,6 +265,8 @@ isTypingStrictMode: false,
   shinyEllieColorVariant: 'cool',
   isWarmColorVariant: false,
   unlockShinyEllie: () => {},
+  isPixelUnlocked: false,
+  unlockPixelMode: () => {},
   toggleShinyEllieMode: () => {},
   updateShinyEllieMode: () => {},
   updateShinyElliePresentationMode: () => {},
@@ -289,6 +296,10 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
   const [isAndroidStatusBarEnabled, setIsAndroidStatusBarEnabled] = useState(true);
   const [isShinyEllieUnlocked, setIsShinyEllieUnlocked] = useState(false);
   const [isShinyEllieMode, setIsShinyEllieMode] = useState(false);
+  const [hasWonPixelMode, setHasWonPixelMode] = useState(false);
+  const hasWonPixelModeRef = useRef(false);
+  const isShinyEllieModeRef = useRef(false);
+  isShinyEllieModeRef.current = isShinyEllieMode;
   const [isShinyElliePresentationMode, setIsShinyElliePresentationMode] = useState(false);
   const [shinyEllieColorVariant, setShinyEllieColorVariant] = useState<ShinyEllieColorVariant>('cool');
 
@@ -416,9 +427,12 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
         }
 
         const shinyEllieUnlocked = savedShinyEllieUnlocked === 'true';
+        const pixelWon = (await AsyncStorage.getItem(PIXEL_MODE_WON_KEY)) === 'true';
+        hasWonPixelModeRef.current = pixelWon;
+        setHasWonPixelMode(pixelWon);
         const shinyEllieMode = ENABLE_SHINY_ELLIE_COLOR_MODE
-          && shinyEllieUnlocked
-          && (savedShinyEllieMode === null || savedShinyEllieMode === 'true');
+          && (shinyEllieUnlocked || pixelWon)
+          && (savedShinyEllieMode === null ? shinyEllieUnlocked : savedShinyEllieMode === 'true');
         const nextShinyEllieColorVariant: ShinyEllieColorVariant =
           shinyEllieUnlocked && savedShinyEllieColorVariant !== 'cool' ? 'warm' : 'cool';
         const shinyElliePresentationMode = shinyEllieUnlocked
@@ -661,8 +675,18 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
     persistBoolean(ANDROID_STATUS_BAR_ENABLED_KEY, value);
   }, []);
 
+  const unlockPixelMode = useCallback(() => {
+    if (hasWonPixelModeRef.current || !ENABLE_SHINY_ELLIE_COLOR_MODE) return;
+    hasWonPixelModeRef.current = true;
+    setHasWonPixelMode(true);
+    setIsShinyEllieMode(true);
+    AsyncStorage.multiSet([[PIXEL_MODE_WON_KEY, 'true'], [SHINY_ELLIE_MODE_KEY, 'true']])
+      .catch(() => {})
+      .then(syncAccountPreferences);
+  }, []);
+
   const unlockShinyEllie = useCallback(() => {
-    const nextMode = ENABLE_SHINY_ELLIE_COLOR_MODE;
+    const nextMode = ENABLE_SHINY_ELLIE_COLOR_MODE && (hasWonPixelModeRef.current ? isShinyEllieModeRef.current : true);
     setIsShinyEllieUnlocked(true);
     setIsShinyEllieMode(nextMode);
     setIsShinyElliePresentationMode(true);
@@ -672,8 +696,10 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
     }).then(syncAccountPreferences);
   }, []);
 
+  const isPixelUnlocked = isShinyEllieUnlocked || hasWonPixelMode;
+
   const toggleShinyEllieMode = useCallback(() => {
-    if (!ENABLE_SHINY_ELLIE_COLOR_MODE || !isShinyEllieUnlocked) {
+    if (!ENABLE_SHINY_ELLIE_COLOR_MODE || !isPixelUnlocked) {
       setIsShinyEllieMode(false);
       persistBoolean(SHINY_ELLIE_MODE_KEY, false);
       return;
@@ -691,10 +717,10 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
       }).then(syncAccountPreferences);
       return next;
     });
-  }, [isShinyElliePresentationMode, isShinyEllieUnlocked, shinyEllieColorVariant]);
+  }, [isPixelUnlocked, isShinyElliePresentationMode, isShinyEllieUnlocked, shinyEllieColorVariant]);
 
   const updateShinyEllieMode = useCallback((value: boolean) => {
-    const next = ENABLE_SHINY_ELLIE_COLOR_MODE && isShinyEllieUnlocked ? value : false;
+    const next = ENABLE_SHINY_ELLIE_COLOR_MODE && isPixelUnlocked ? value : false;
     setIsShinyEllieMode(next);
     saveShinyEllieProgress({
       unlocked: isShinyEllieUnlocked,
@@ -704,7 +730,7 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
     }).catch((error) => {
       console.error('Failed to save Shiny Ellie mode:', error);
     }).then(syncAccountPreferences);
-  }, [isShinyElliePresentationMode, isShinyEllieUnlocked, shinyEllieColorVariant]);
+  }, [isPixelUnlocked, isShinyElliePresentationMode, isShinyEllieUnlocked, shinyEllieColorVariant]);
 
   const updateShinyElliePresentationMode = useCallback((value: boolean) => {
     const next = isShinyEllieUnlocked ? value : false;
@@ -736,9 +762,15 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
     unlocked: boolean,
     mode: boolean,
     colorVariant: ShinyEllieColorVariant = 'warm',
-    presentationMode: boolean = true
+    presentationMode: boolean = true,
+    pixelWon: boolean = hasWonPixelModeRef.current
   ) => {
-    const nextMode = unlocked && ENABLE_SHINY_ELLIE_COLOR_MODE ? mode : false;
+    const nextMode = (unlocked || pixelWon) && ENABLE_SHINY_ELLIE_COLOR_MODE ? mode : false;
+    if (pixelWon !== hasWonPixelModeRef.current) {
+      hasWonPixelModeRef.current = pixelWon;
+      setHasWonPixelMode(pixelWon);
+      AsyncStorage.setItem(PIXEL_MODE_WON_KEY, pixelWon ? 'true' : 'false').catch(() => {});
+    }
     const nextColorVariant = unlocked ? colorVariant : 'cool';
     const nextPresentationMode = unlocked ? presentationMode : false;
     setIsShinyEllieUnlocked(unlocked);
@@ -794,9 +826,9 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
 
     return {
       ...palette,
-      visualStyle: isShinyEllieMode ? 'pixel' as const : 'normal' as const,
+      visualStyle: isShinyEllieMode && isPixelUnlocked ? 'pixel' as const : 'normal' as const,
     };
-  }, [isDarkMode, isShinyEllieMode, isWarmColorVariant]);
+  }, [isDarkMode, isPixelUnlocked, isShinyEllieMode, isWarmColorVariant]);
   const textScale = useMemo(() => TEXT_SCALE_BY_LEVEL[textSizeLevel], [textSizeLevel]);
 
 
@@ -866,6 +898,8 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
     shinyEllieColorVariant,
     isWarmColorVariant,
     unlockShinyEllie,
+    isPixelUnlocked,
+    unlockPixelMode,
     toggleShinyEllieMode,
     updateShinyEllieMode,
     updateShinyElliePresentationMode,
@@ -918,6 +952,8 @@ const [isTypingStrictMode, setIsTypingStrictMode] = useState(false);
     shinyEllieColorVariant,
     isWarmColorVariant,
     unlockShinyEllie,
+    isPixelUnlocked,
+    unlockPixelMode,
     toggleShinyEllieMode,
     updateShinyEllieMode,
     updateShinyElliePresentationMode,

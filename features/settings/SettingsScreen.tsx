@@ -54,6 +54,7 @@ export default function SettingsScreen() {
     isAndroidStatusBarEnabled,
     toggleAndroidStatusBar,
     isShinyEllieUnlocked,
+    isPixelUnlocked,
     isShinyEllieMode,
     updateShinyEllieMode,
     isShinyElliePresentationMode,
@@ -510,7 +511,7 @@ export default function SettingsScreen() {
         </View>
       </View>
 
-      {ENABLE_SHINY_ELLIE_COLOR_MODE && isShinyEllieUnlocked && (
+      {ENABLE_SHINY_ELLIE_COLOR_MODE && (
         <View style={styles.section}>
           <Text style={[styles.sectionTitle, { color: colors.secondaryText }]}>{copy.extras}</Text>
           <View
@@ -520,51 +521,71 @@ export default function SettingsScreen() {
               pixelSurfaceStyle,
             ]}
           >
-            <Text
-              style={[
-                styles.subsectionTitle,
-                {
-                  backgroundColor: settingsSubsectionBackground,
-                  borderBottomColor: settingsRowBorder,
-                  color: settingsSubsectionText,
-                },
-              ]}
-            >
-              {copy.shinyEllieTitle} · {copy.shinyEllieDescription}
-            </Text>
-            {renderChoiceSetting({
-              icon: 'auto-awesome',
-              title: copy.shinyElliePresentationTitle,
-              description: copy.shinyElliePresentationDescription,
-              value: isShinyElliePresentationMode ? 'shiny' : 'normal',
-              options: [
-                { value: 'normal', label: 'Normal' },
-                { value: 'shiny', label: 'Shiny' },
-              ] as const,
-              onValueChange: (value) => updateShinyElliePresentationMode(value === 'shiny'),
-            })}
-            {renderChoiceSetting({
-              icon: 'style',
-              title: copy.shinyEllieLookTitle,
-              description: copy.shinyEllieLookDescription,
+            {isPixelUnlocked ? renderChoiceSetting({
+              icon: 'videogame-asset',
+              title: copy.pixelModeTitle,
+              description: copy.pixelModeDescription,
               value: isShinyEllieMode ? 'pixel' : 'normal',
               options: [
                 { value: 'normal', label: 'Normal' },
                 { value: 'pixel', label: 'Pixel' },
               ] as const,
               onValueChange: (value) => updateShinyEllieMode(value === 'pixel'),
-            })}
-            {renderChoiceSetting({
-              icon: 'palette',
-              title: copy.shinyElliePaletteTitle,
-              description: copy.shinyElliePaletteDescription,
-              value: shinyEllieColorVariant,
-              options: [
-                { value: 'cool', label: 'Cool' },
-                { value: 'warm', label: 'Warm' },
-              ] as const,
-              onValueChange: updateShinyEllieColorVariant,
-            })}
+            }) : (
+              <View
+                style={[styles.settingItem, { borderBottomColor: settingsRowBorder }]}
+                accessible
+                accessibilityLabel={`${copy.pixelModeTitle}, locked. ${copy.pixelModeLocked}`}
+              >
+                <View style={styles.settingTextContainer}>
+                  <View style={[styles.settingIconBox, { backgroundColor: settingsIconBackground }]}>
+                    <MaterialIcons name="lock" size={Math.round(20 * desktopScale)} color={settingsIconColor} />
+                  </View>
+                  <View style={styles.settingCopy}>
+                    <Text style={[styles.settingText, { color: colors.text }]}>{copy.pixelModeTitle}</Text>
+                    <Text style={[styles.settingDescription, { color: colors.secondaryText }]}>{copy.pixelModeLocked}</Text>
+                  </View>
+                </View>
+              </View>
+            )}
+            {isShinyEllieUnlocked && (
+              <>
+              <Text
+                style={[
+                  styles.subsectionTitle,
+                  {
+                    backgroundColor: settingsSubsectionBackground,
+                    borderBottomColor: settingsRowBorder,
+                    color: settingsSubsectionText,
+                  },
+                ]}
+              >
+                {copy.shinyEllieTitle} · {copy.shinyEllieDescription}
+              </Text>
+              {renderChoiceSetting({
+                icon: 'auto-awesome',
+                title: copy.shinyElliePresentationTitle,
+                description: copy.shinyElliePresentationDescription,
+                value: isShinyElliePresentationMode ? 'shiny' : 'normal',
+                options: [
+                  { value: 'normal', label: 'Normal' },
+                  { value: 'shiny', label: 'Shiny' },
+                ] as const,
+                onValueChange: (value) => updateShinyElliePresentationMode(value === 'shiny'),
+              })}
+              {renderChoiceSetting({
+                icon: 'palette',
+                title: copy.shinyElliePaletteTitle,
+                description: copy.shinyElliePaletteDescription,
+                value: shinyEllieColorVariant,
+                options: [
+                  { value: 'cool', label: 'Cool' },
+                  { value: 'warm', label: 'Warm' },
+                ] as const,
+                onValueChange: updateShinyEllieColorVariant,
+              })}
+              </>
+            )}
           </View>
         </View>
       )}

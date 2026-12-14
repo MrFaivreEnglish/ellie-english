@@ -46,16 +46,6 @@ export default function VocabRushScreen({ navigation }: any) {
   };
 
   // Vocab Rush sits on the root stack, opened from Play, so tabs are reached through MainTabs.
-  const handleNavigate = (key: 'grammar' | 'vocabulary' | 'lessons' | 'settings') => {
-    if (key === 'vocabulary') {
-      navigation?.navigate?.('MainTabs', { screen: 'Vocabulary', params: { screen: 'VocabularyList' } });
-      return;
-    }
-
-    const tabName = key === 'grammar' ? 'Grammar' : key === 'lessons' ? 'Lessons' : 'Settings';
-    navigation?.navigate?.('MainTabs', { screen: tabName });
-  };
-
   const handleGoToAccount = (destination?: 'leaderboard') => {
     if (destination === 'leaderboard') navigation?.navigate?.('Leaderboard');
     else navigation?.navigate?.('Account', { openAvatarPicker: true });
@@ -75,7 +65,6 @@ export default function VocabRushScreen({ navigation }: any) {
       startingScore={0}
       startingStreak={0}
       onBack={goBack}
-      onNavigate={handleNavigate}
       onGoToAccount={handleGoToAccount}
     />
   );

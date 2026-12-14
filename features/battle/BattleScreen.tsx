@@ -28,6 +28,7 @@ import BattleWritingGame from './BattleWritingGame';
 import BattleGrammarGame from './BattleGrammarGame';
 import {
   BATTLE_COLORS,
+  BATTLE_GAME_LOOK,
   BattleGameHeader,
   ChunkyButton,
   CodeInput,
@@ -144,7 +145,7 @@ export default function BattleScreen() {
   const route = useRoute<RouteProp<RootStackParamList, 'Battle'>>();
   const params = route.params;
   const insets = useSafeAreaInsets();
-  const { colors, isAndroidStatusBarEnabled } = useTheme();
+  const { colors, isAndroidStatusBarEnabled, isDarkMode } = useTheme();
   const { ink, soft } = useBattleInk();
   const { session, isConfigured } = useAccount();
   const topInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
@@ -403,6 +404,19 @@ export default function BattleScreen() {
       ? <OverallStandings rows={latest.overall} games={latest.round} final={!!tournament && series.length === 0} />
       : null;
 
+  const renderGameChip = (game: BattleGameKind, topic?: string) => {
+    const gameInk = isDarkMode ? BATTLE_GAME_LOOK[game].dark : BATTLE_GAME_LOOK[game].light;
+    return (
+      <View style={styles.gameChipWrap}>
+        <View style={[styles.gameChip, { backgroundColor: `${gameInk}${isDarkMode ? '33' : '1F'}` }]}>
+          <MaterialIcons name={BATTLE_GAME_LOOK[game].icon} size={16} color={gameInk} />
+          <Text style={[styles.gameChipText, { color: gameInk }]}>{BATTLE_GAME_INFO[game].name}</Text>
+        </View>
+        {topic ? <Text style={[styles.gameTopic, { color: colors.text }]} numberOfLines={2}>{topic}</Text> : null}
+      </View>
+    );
+  };
+
   const renderNextGameChoice = (roomCode: string) => (
     <View style={card}>
       {series.length > 0 ? (
@@ -434,7 +448,7 @@ export default function BattleScreen() {
     return (
       <View style={hero}>
         <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>{`Next game · Game ${next.round}`}</Text>
-        <Text style={[styles.heroTitle, { color: ink }]}>{`${BATTLE_GAME_INFO[next.game].name} - ${next.lessonTitle}`}</Text>
+        {renderGameChip(next.game, next.lessonTitle)}
         <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
           One try, and the clock starts at once.
         </Text>
@@ -525,9 +539,9 @@ export default function BattleScreen() {
                   style={styles.fullWidth}
                 />
               ) : null}
+              {renderGameChip(results?.game ?? 'matching', results?.lessonTitle)}
               <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
-                <Text style={[styles.strong, { color: colors.text }]}>{results?.lessonTitle ?? 'Battle'}</Text>
-                {`  ·  ${BATTLE_GAME_INFO[results?.game ?? 'matching'].name}. ${BATTLE_GAME_INFO[results?.game ?? 'matching'].summary} Time + 5 s per ${BATTLE_GAME_INFO[results?.game ?? 'matching'].mistake}. One try each.`}
+                {`${BATTLE_GAME_INFO[results?.game ?? 'matching'].summary} Time + 5 s per ${BATTLE_GAME_INFO[results?.game ?? 'matching'].mistake}. One try each.`}
               </Text>
               <ChunkyButton label="Play" icon="play-arrow" onPress={() => void join(step.code)} style={styles.fullWidth} />
             </View>
@@ -643,4 +657,8 @@ const styles = StyleSheet.create({
   flexButton: { flexGrow: 1, flexBasis: 160 },
   gameWrap: { gap: 6 },
   seriesNext: { gap: 8, marginBottom: 4 },
+  gameChipWrap: { alignItems: 'center', gap: 6 },
+  gameChip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5 },
+  gameChipText: { fontSize: 14, fontWeight: '900' },
+  gameTopic: { fontSize: 20, fontWeight: '900', textAlign: 'center' },
 });

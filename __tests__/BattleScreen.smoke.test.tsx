@@ -389,7 +389,7 @@ describe('BattleScreen', () => {
     act(() => mockGame.finish?.());
     await flush();
 
-    expect(screen.getByText('Grammar - Tenses')).toBeTruthy();
+    expect(screen.getByText('Tenses')).toBeTruthy();
     expect(screen.queryByText('New game, same code')).toBeNull();
     mockJoin.mockClear();
     fireEvent.press(screen.getByText('Play'));

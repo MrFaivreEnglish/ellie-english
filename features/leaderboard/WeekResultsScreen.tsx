@@ -23,6 +23,8 @@ import { triggerSuccessHaptic } from '../shared/haptics';
 import { BEST_SUCCESS_SOUND, BIG_SUCCESS_SOUND, restartSoundEffect, SOUND_EFFECT_OPTIONS } from '../shared/soundEffects';
 import AccountAvatar from '../account/AccountAvatar';
 import { useAccount } from '../account/AccountContext';
+import { useTheme } from '../settings/ThemeContext';
+import { rememberWeekWin } from './weekResultsStorage';
 import { avatarColourFor, initialOf, type LeaderboardRow } from './leaderboardLogic';
 import {
   climbStickerLabel,
@@ -446,6 +448,7 @@ export default function WeekResultsScreen() {
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const { accountAvatarId, accountAvatarColorId, session } = useAccount();
+  const { isPixelUnlocked, unlockPixelMode } = useTheme();
   const reducedMotion = useReducedMotion();
   const place = results.place ?? 0;
   const kind = weekResultsKind(Math.max(place, 1));
@@ -454,6 +457,14 @@ export default function WeekResultsScreen() {
   const medalPlace = (kind === 'medal' ? place : 1) as 1 | 2 | 3;
   const animate = !replay && !reducedMotion;
   const announcement = weekResultsAnnouncement(results);
+
+  const wonPixelMode = React.useRef(place === 1 && !isPixelUnlocked).current;
+  const accountId = session?.user.id;
+  React.useEffect(() => {
+    if (place !== 1) return;
+    unlockPixelMode();
+    if (accountId) void rememberWeekWin(accountId);
+  }, [accountId, place, unlockPixelMode]);
 
   const bigPlayer = useAudioPlayer(kind === 'medal' && place === 1 ? BEST_SUCCESS_SOUND : BIG_SUCCESS_SOUND, SOUND_EFFECT_OPTIONS);
 
@@ -689,6 +700,12 @@ export default function WeekResultsScreen() {
         <Animated.View style={[styles.whiteCard, styles.front, { boxShadow: `0px 4px 0px ${medal.cardEdge}` }, riseStyle(values.topCard)]}>
           <MiniPodium top={top} steps={values.podium} markMe />
         </Animated.View>
+        {wonPixelMode ? (
+          <Animated.View style={[styles.pixelReward, styles.front, riseStyle(values.topCard)]} accessible accessibilityLabel="Pixel mode unlocked. Turn it on or off in Settings.">
+            <Text style={styles.pixelRewardTitle}>🎮 Pixel mode unlocked!</Text>
+            <Text style={styles.pixelRewardText}>Turn it on or off in Settings</Text>
+          </Animated.View>
+        ) : null}
         <View style={[styles.bottom, styles.front]}>{button}</View>
       </>
     );
@@ -880,6 +897,9 @@ const styles = StyleSheet.create({
 
   bottom: { marginTop: 'auto', gap: 12, paddingTop: 8 },
   zeroLine: { color: '#475569', fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  pixelReward: { alignSelf: 'stretch', alignItems: 'center', gap: 2, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 18, backgroundColor: '#1E1B4B', boxShadow: '0px 4px 0px #0F0C2E' },
+  pixelRewardTitle: { color: '#FFFFFF', fontSize: 17, fontWeight: '900' },
+  pixelRewardText: { color: '#C7D2FE', fontSize: 13, fontWeight: '700' },
   button: {
     height: 56,
     borderRadius: 18,

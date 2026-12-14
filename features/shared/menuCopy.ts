@@ -92,8 +92,9 @@ type MenuCopy = {
     shinyEllieDescription: string;
     shinyElliePresentationTitle: string;
     shinyElliePresentationDescription: string;
-    shinyEllieLookTitle: string;
-    shinyEllieLookDescription: string;
+    pixelModeTitle: string;
+    pixelModeDescription: string;
+    pixelModeLocked: string;
     shinyElliePaletteTitle: string;
     shinyElliePaletteDescription: string;
     creditsConcept: string;
@@ -274,8 +275,9 @@ const englishCopy: MenuCopy = {
     shinyEllieDescription: 'A Shiny Ellie appeared! Mix any presentation, style, and palette.',
     shinyElliePresentationTitle: 'Ellie mode',
     shinyElliePresentationDescription: 'Choose classic or Shiny Home cards and splash.',
-    shinyEllieLookTitle: 'Visual style',
-    shinyEllieLookDescription: 'Swap the finish without changing the layout.',
+    pixelModeTitle: 'Pixel mode',
+    pixelModeDescription: 'Your reward for winning a week on the leaderboard.',
+    pixelModeLocked: '🏆 Finish 1st in a week on the leaderboard to unlock it.',
     shinyElliePaletteTitle: 'Color variant',
     shinyElliePaletteDescription: 'Choose the cool blue or warm beige palette.',
     creditsConcept: 'Application concept & development: Mr Faivre',
