@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { supabaseAnonKey, supabaseUrl, teacherFeaturesEnabled } from '../../lib/config';
+import { fetchWithTimeout } from '../shared/fetchWithTimeout';
 import { parseChapterEdits, parseLessonEdits, type BuiltInEdits, type ChapterEdit } from './builtInEditsSchema';
 
 const LIVE_CONTENT_CACHE_KEY = 'LIVE_ADMIN_CONTENT_CACHE_V1';
@@ -143,8 +144,11 @@ const cacheSnapshot = async (snapshot: LiveContentSnapshot, packCode: string | n
   } catch {}
 };
 
+// Long enough for the lessons on slow wifi; after that the copy on the phone is used.
+const fetchContent = fetchWithTimeout(12_000);
+
 const postClassPack = (body: Record<string, unknown>) =>
-  fetch(`${supabaseUrl}/rest/v1/rpc/get_class_pack`, {
+  fetchContent(`${supabaseUrl}/rest/v1/rpc/get_class_pack`, {
     method: 'POST',
     headers: {
       apikey: supabaseAnonKey,
@@ -190,7 +194,7 @@ const fetchRemoteSnapshot = async (packCode: string | null): Promise<LiveContent
 
   // Only a row with another version comes back: none means the copy on the phone is current.
   const changedOnly = known ? `&version=neq.${known.version}` : '';
-  const response = await fetch(
+  const response = await fetchContent(
     `${supabaseUrl}/rest/v1/published_admin_content?id=eq.live${changedOnly}&select=version,payload,published_at`,
     {
       headers: {

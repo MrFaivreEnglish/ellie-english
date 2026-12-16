@@ -10,10 +10,16 @@ import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import { getDesktopContentMaxWidth, getTopSafeAreaInset, isDesktopWebWidth } from '../shared/responsiveLayout';
 
 type LicensePackage = { name: string; version: string; license: string; text: number };
-// Built by scripts/open-source-licenses.js (npm run legal:licenses).
-const LICENSES: { packages: LicensePackage[]; texts: string[] } = require('../../content/legal/openSourceLicenses.json');
+type Licenses = { packages: LicensePackage[]; texts: string[] };
+let licenses: Licenses | null = null;
+// Built by scripts/open-source-licenses.js (npm run legal:licenses). Read on first open, not at app start.
+const loadLicenses = (): Licenses => {
+  if (!licenses) licenses = require('../../content/legal/openSourceLicenses.json') as Licenses;
+  return licenses;
+};
 
 export default function OpenSourceLicensesScreen() {
+  const LICENSES = loadLicenses();
   const navigation = useNavigation();
   const { colors, isAndroidStatusBarEnabled } = useTheme();
   const insets = useSafeAreaInsets();

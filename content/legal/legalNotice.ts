@@ -3,7 +3,7 @@
 
 // Where students and parents write for anything about their data.
 export const LEGAL_CONTACT = 'M. Faivre, Collège Jean-Jacques Rousseau, Voujeaucourt';
-export const LEGAL_UPDATED_ON = '13 décembre 2026';
+export const LEGAL_UPDATED_ON = '16 décembre 2026';
 
 export type LegalSection = { title: string; lines: string[]; summary?: boolean };
 
@@ -25,6 +25,7 @@ export const LEGAL_NOTICE: LegalSection[] = [
       'Sans compte : rien. Ta progression reste sur ton appareil. Si l’application plante, un rapport d’erreur part, sans ton nom ni ton compte.',
       'En invité dans une battle : un nom et un avatar tirés au hasard, ton résultat, et un code au hasard gardé sur ton téléphone pour te reconnaître pendant la battle. Tout est effacé peu après la battle, au plus tard la nuit suivante.',
       'Avec un compte : ton identifiant, ton mot de passe (chiffré, personne ne peut le lire), ton nom affiché, ton avatar, tes XP, ta progression, ton code de classe et tes résultats de battle.',
+      'M. Faivre garde une copie de sauvegarde des comptes pendant deux mois au plus. Un compte supprimé disparaît aussi des sauvegardes après ce délai.',
       'Ne mets pas ton nom complet dans ton nom affiché.',
       'Si tu as moins de 15 ans, demande l’accord d’un parent avant de créer un compte.',
     ],

@@ -14,6 +14,10 @@ import type { GrammarPendingXp, GrammarSessionAction } from './grammarSessionRed
 import type { ShowGrammarFeedback } from './useGrammarFeedback';
 import type { ScheduleGrammarQuizTimer } from './useGrammarQuizTimers';
 
+const ANSWER_SPEECH_DELAY_MS = 350;
+// Long enough to hear the answer read aloud before the next question.
+const SPOKEN_ANSWER_HOLD_MS = 1300;
+
 interface GrammarAnswerControllerOptions {
   lesson: GrammarLesson;
   exerciseMode: ExerciseMode;
@@ -123,7 +127,7 @@ export const useGrammarAnswerController = ({
       const answerText = current.answer.trim();
       scheduleTimer('speech', () => {
         speakAnswer(answerText, { rate: 0.88, pitch: 1.0 });
-      }, 700);
+      }, ANSWER_SPEECH_DELAY_MS);
     }
 
     await showSuccessFeedback({
@@ -131,6 +135,7 @@ export const useGrammarAnswerController = ({
       containerRef,
       fallbackTop,
       fallbackHeight,
+      holdMs: isGrammarSpeechEnabled ? SPOKEN_ANSWER_HOLD_MS : undefined,
       onHidden: () => {
         void saved.then(() => dispatchSession({ type: 'FINISH_CORRECT_ANSWER' }));
       },

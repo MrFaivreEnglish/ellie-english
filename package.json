@@ -33,6 +33,7 @@
     "promote:check": "node scripts/promote-live-content.js --check",
     "promote:remove": "node scripts/promote-live-content.js --remove",
     "backup:live": "node scripts/backup-live-content.js",
+    "backup:all": "node scripts/backup-supabase.js",
     "images:thumbs": "node scripts/lesson-thumbnails.js"
   },
   "overrides": {

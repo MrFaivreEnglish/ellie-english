@@ -199,7 +199,7 @@ const darkColors: ThemeColors = {
   dangerText: '#FFEDE7',
   warning: '#FFD166',
   warningSoft: DESIGN_ACCENTS.amber.softDark,
-  buttonBackground: '#5AA8F5',
+  buttonBackground: '#2F7FD0',
   buttonText: '#FFFFFF',
 };
 

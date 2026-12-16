@@ -14,16 +14,15 @@ export interface ShowGrammarFeedbackOptions {
   fallbackTop: number;
   fallbackHeight: number;
   onHidden: () => void;
+  holdMs?: number;
 }
 
 export type ShowGrammarFeedback = (options: ShowGrammarFeedbackOptions) => Promise<void>;
 
-// "Well done!" timing, in one place so it's easy to tune. Longer legs than a snappy pop:
-// the motion should read as gliding rather than punchy, but still well short of the
-// original 420/1400/420 (~2.3s), and without its 30ms lead-in stall.
-const FEEDBACK_IN_MS = 340;
-const FEEDBACK_HOLD_MS = 1200;
-const FEEDBACK_OUT_MS = 300;
+// How long "Well done!" slides in, stays and slides out before the next question.
+const FEEDBACK_IN_MS = 260;
+const FEEDBACK_HOLD_MS = 700;
+const FEEDBACK_OUT_MS = 220;
 
 const isValidFrame = (x: number, y: number, width: number, height: number) => (
   [x, y, width, height].every(Number.isFinite)
@@ -150,7 +149,7 @@ export const useGrammarFeedback = (initialTop: number, initialHeight: number) =>
         setFeedback('');
         options.onHidden();
       });
-    }, FEEDBACK_HOLD_MS);
+    }, options.holdMs ?? FEEDBACK_HOLD_MS);
   }, [feedbackAnim]);
 
   useEffect(() => () => {

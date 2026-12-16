@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { supabaseAnonKey, supabaseUrl } from '../../lib/config';
 import { bilingual } from '../shared/bilingual';
+import { fetchWithTimeout } from '../shared/fetchWithTimeout';
 import { looksLikeEmail } from '../shared/looksLikeEmail';
 import { isNameBlocked } from './nameFilter';
 import { clearPendingCloudUploads, cloudItemId, markCloudUploadPending } from './pendingCloudUploads';
@@ -105,6 +106,7 @@ export const getSupabaseClient = () => {
         persistSession: true,
         detectSessionInUrl: false,
       },
+      global: { fetch: fetchWithTimeout(20_000) },
     });
   }
 

@@ -143,7 +143,7 @@ const GrammarReorderExercise: React.FC<GrammarReorderExerciseProps> = ({
       unlockTimeoutRef.current = setTimeout(() => {
         setIsSubmitLocked(false);
         unlockTimeoutRef.current = null;
-      }, 900);
+      }, 600);
     }
   }, [exercise, userAnswer, isSubmitLocked, selectedWordIds, shuffledWordOptions, onCorrect, onIncorrect]);
 

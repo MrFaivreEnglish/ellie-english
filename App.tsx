@@ -1000,7 +1000,8 @@ export default function App() {
   // A teacher link on a site where teacher features are off leads nowhere.
   if (isTeacherLinkBlocked()) return <UnavailableLinkScreen />;
 
-  if (!pixelFontLoaded || !entryCodeApplied) return null;
+  // On the web the Pixel font downloads, and only Pixel mode uses it: no blank page while it does.
+  if ((!pixelFontLoaded && Platform.OS !== 'web') || !entryCodeApplied) return null;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

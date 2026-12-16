@@ -78,17 +78,17 @@ export default function SplashScreen() {
       try {
         await Font.loadAsync({});
 
-        // About a second in all: Home is ready long before this ends.
+        // Under a second in all: Home is ready long before this ends.
         Animated.sequence([
           Animated.timing(fadeAnim, {
             toValue: 1,
-            duration: 400,
+            duration: 250,
             useNativeDriver: Platform.OS !== 'web',
           }),
-          Animated.delay(500),
+          Animated.delay(300),
           Animated.timing(fadeAnim, {
             toValue: 0,
-            duration: 150,
+            duration: 120,
             useNativeDriver: Platform.OS !== 'web',
           }),
         ]).start(() => {
