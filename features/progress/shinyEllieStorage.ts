@@ -104,9 +104,7 @@ export const mergeShinyEllieCloudItems = async (
     return getShinyEllieProgress();
   }
 
-  // A cloud row is not proof that the Easter egg was found. Only the natural
-  // splash discovery writes this explicit flag, so incomplete/legacy rows
-  // must remain locked.
+  // Only finding the Easter egg on the splash screen sets this flag.
   const unlocked = shinyItem.value?.unlocked === true;
   const progress = {
     unlocked,

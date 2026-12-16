@@ -23,7 +23,7 @@ describe('typing near-misses', () => {
     act(() => result.current.setTypedAnswer('elephent'));
     await act(async () => { await result.current.handleSubmit(); });
     expect(result.current.feedbackEvent?.type).toBe('close');
-    expect(result.current.feedbackEvent?.text).toBe('So close — one more try!');
+    expect(result.current.feedbackEvent?.text).toBe('So close, one more try!');
     expect(recordReviewMistake).not.toHaveBeenCalled();
 
     await act(async () => { await result.current.handleSubmit(); });

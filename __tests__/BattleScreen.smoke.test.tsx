@@ -13,6 +13,7 @@ const mockDispatch = jest.fn();
 const mockConfirm = jest.fn();
 const mockStart = jest.fn();
 const mockLobby = jest.fn();
+const mockCancel = jest.fn((..._args: unknown[]) => Promise.resolve());
 const mockListeners: Record<string, () => void> = {};
 
 jest.mock('../features/account/AccountContext', () => ({
@@ -34,6 +35,7 @@ jest.mock('../features/battle/battleApi', () => ({
   leaveBattle: (...args: unknown[]) => mockLeave(...args),
   startBattle: (...args: unknown[]) => mockStart(...args),
   fetchBattleLobby: (...args: unknown[]) => mockLobby(...args),
+  cancelBattle: (...args: unknown[]) => mockCancel(...args),
 }));
 
 jest.mock('../features/lessons/admin/adminDialogs', () => ({
@@ -260,6 +262,76 @@ describe('BattleScreen', () => {
     expect(mockPreventRemove.mock.calls[mockPreventRemove.mock.calls.length - 1][0]).toBe(false);
     fireEvent.press(screen.getByLabelText(/back/i));
     expect(mockLeave).toHaveBeenCalledWith('K7QPZ', { guest: false });
+  });
+
+  it('closes the battle when the host leaves the waiting room before Start', async () => {
+    mockParams.current = { start: { game: 'matching', lessonTitle: 'Animals', words: game.words } };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results());
+    const screen = render(<BattleScreen />);
+    await flush();
+
+    fireEvent.press(screen.getByLabelText(/back/i));
+    expect(mockCancel).toHaveBeenCalledWith('K7QPZ');
+  });
+
+  it('tells players in the waiting room when the host has closed the battle', async () => {
+    mockJoin.mockResolvedValue({ ...game, startedAt: null, finishBy: 0 });
+    mockLobby.mockRejectedValue(new BattleRequestError('No battle with this code.', 'battle_not_found'));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    await flush();
+
+    expect(screen.getByText('The host closed this battle.')).toBeTruthy();
+  });
+
+  it('ends the game when the time runs out: no score is sent', async () => {
+    jest.useFakeTimers();
+    try {
+      mockJoin.mockResolvedValue({ ...game, finishBy: Date.now() + 2000 });
+      mockResults.mockResolvedValue(results([{ name: 'me', isMe: true, finished: false }], { isCreator: false }));
+      const screen = render(<BattleScreen />);
+      fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+      fireEvent.press(screen.getByText('Play'));
+      await flush();
+      expect(screen.getByTestId('matching-board')).toBeTruthy();
+
+      await act(async () => { jest.advanceTimersByTime(3000); });
+      await flush();
+      expect(screen.queryByTestId('matching-board')).toBeNull();
+      expect(screen.getByText(/Time's up!/)).toBeTruthy();
+      expect(mockFinish).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('tells a player who has finished to stay for the next game', async () => {
+    mockJoin.mockResolvedValue(game);
+    mockResults.mockResolvedValue(results([{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }], { isCreator: false }));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    act(() => mockGame.finish?.());
+    await flush();
+
+    expect(screen.getByText(/Stay on this screen/)).toBeTruthy();
+  });
+
+  it('shows the results to wait for the next game when the code was already played', async () => {
+    mockJoin.mockRejectedValue(new BattleRequestError('Already played.', 'battle_already_played'));
+    mockResults.mockResolvedValue(results([{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }], { isCreator: false }));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    await flush();
+
+    expect(mockResults).toHaveBeenCalledWith('K7QPZ', { guest: false });
+    expect(screen.getByText(/Stay on this screen/)).toBeTruthy();
   });
 
   it('shares the game, the topic and the code, never the player\'s name', async () => {

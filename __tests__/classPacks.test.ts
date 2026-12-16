@@ -97,8 +97,8 @@ describe('joining a class', () => {
   it('never shows a class a lesson the owner keeps for the original Ellie, even if the teacher picked it', async () => {
     const original = (globalThis as any).fetch;
     (globalThis as any).fetch = jest.fn((url: string, init?: any) =>
-      url.includes('published_admin_content') && url.endsWith('select=payload')
-        ? Promise.resolve({ ok: true, json: () => Promise.resolve([{ payload: { lessonEdits: { vocabulary: { '47': { ownerOnly: true } }, grammar: {} } } }]) })
+      url.includes('published_admin_content') && url.endsWith('select=lessonEdits:payload->lessonEdits')
+        ? Promise.resolve({ ok: true, json: () => Promise.resolve([{ lessonEdits: { vocabulary: { '47': { ownerOnly: true } }, grammar: {} } }]) })
         : original(url, init)
     );
     const { packStorage } = loadModules();
@@ -126,8 +126,8 @@ describe('joining a class', () => {
     const snapshot = await live.getLiveContentSnapshot();
     expect(snapshot?.payload.customVocabularyLessons).toEqual([{ id: 'mine' }]);
     // The default Ellie's content is never loaded for a class. The one read of the live row is the short list of
-    // lessons the owner keeps for the original Ellie (select=payload only), which no class may show.
-    expect(calls.some((url) => url.includes('published_admin_content') && !url.includes('select=payload&') && !url.endsWith('select=payload'))).toBe(false);
+    // lessons the owner keeps for the original Ellie (only the edits), which no class may show.
+    expect(calls.some((url) => url.includes('published_admin_content') && !url.endsWith('select=lessonEdits:payload->lessonEdits'))).toBe(false);
   });
 
   it('exposes the teacher settings of the joined class, and none for default Ellie', async () => {

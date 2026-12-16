@@ -26,11 +26,7 @@ export const useResponsiveTokens = (scale: number) => {
   if (__DEV__ && ambientScale !== 1 && scale !== 1) {
     // eslint-disable-next-line no-console
     console.warn(
-      '[useResponsiveTokens] Both an ambient DesktopTypographyProvider scale '
-      + `(${ambientScale}) and this hook's manual scale (${scale}) are active `
-      + 'in the same render tree. This double-applies scale to any Text that '
-      + 'reads both — remove the DesktopTypographyProvider ancestor, or stop '
-      + 'using useResponsiveTokens here.'
+      `[useResponsiveTokens] Text is scaled twice: DesktopTypographyProvider (${ambientScale}) and this hook (${scale}).`
     );
   }
 

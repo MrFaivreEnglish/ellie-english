@@ -60,12 +60,7 @@ export const FULL_XP_SPACING_DAYS = 3;
 
 export type SessionXpItem = { amount: number; replay: boolean };
 
-/**
- * What a finished session is worth: full items plus the replay share of repeated ones,
- * then the perfect-run bonus on the whole, rounded once at the end. Rounding each item on
- * its own would lose the bonus on replays: a 10 XP word at a quarter is 2 or 3 XP whether
- * or not the run was perfect.
- */
+// What a session is worth: new items in full, replays in part, then the perfect bonus, rounded once.
 export const priceSessionXp = (items: SessionXpItem[], perfect: boolean) => {
   let total = 0;
   for (const item of items) {

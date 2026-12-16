@@ -35,7 +35,6 @@ import LegalScreen from './features/legal/LegalScreen';
 import OpenSourceLicensesScreen from './features/legal/OpenSourceLicensesScreen';
 import WeekResultsScreen from "./features/leaderboard/WeekResultsScreen";
 import SearchScreen from "./features/home/SearchScreen";
-import AdminLessonPreviewScreen from "./features/lessons/AdminLessonPreviewScreen";
 import { applyEntryTeacherCode, isTeacherLinkBlocked } from "./features/packs/packStorage";
 import UnavailableLinkScreen from "./features/packs/UnavailableLinkScreen";
 import { Asset } from 'expo-asset';
@@ -528,13 +527,6 @@ function RootStack() {
         component={MainTabNavigator}
         options={{ gestureEnabled: true, animation: 'none' }}
       />
-      {Platform.OS === 'web' && (
-        <RootStackNav.Screen
-          name="AdminLessonPreview"
-          component={AdminLessonPreviewScreen}
-          options={{ headerShown: false }}
-        />
-      )}
     </RootStackNav.Navigator>
   );
 }

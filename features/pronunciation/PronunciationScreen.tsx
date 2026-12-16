@@ -109,7 +109,12 @@ export default function PronunciationScreen() {
           ]}
         />
         {searchText.length > 0 && (
-          <TouchableOpacity style={styles.clearButton} onPress={() => setSearchText('')}>
+          <TouchableOpacity
+            style={styles.clearButton}
+            onPress={() => setSearchText('')}
+            accessibilityRole="button"
+            accessibilityLabel="Clear search"
+          >
             <MaterialIcons
               name="close"
               size={Math.round(20 * desktopScale)}

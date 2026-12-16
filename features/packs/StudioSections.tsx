@@ -68,7 +68,7 @@ export function LibraryList({ draft, onChange, accent, openFirst = false }: { dr
           ),
         }))
         .filter((category) => category.visible.length > 0),
-    [needle, onlyChosen, draft.libraryIds]
+    [libraryCategories, needle, onlyChosen, draft.libraryIds]
   );
 
   return (

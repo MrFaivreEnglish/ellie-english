@@ -19,7 +19,7 @@ const FutureWillGrammar = {
         ],
         examples: [
           { en: '**I will confess** tomorrow.', fr: 'J’avouerai mes sentiments demain.' },
-          { en: '**He will be** heartbroken.', fr: 'Il aura le coeur brisé.' },
+          { en: '**He will be** heartbroken.', fr: 'Il aura le cœur brisé.' },
         ],
       },
       {
@@ -27,7 +27,7 @@ const FutureWillGrammar = {
         paragraph: "Formule : sujet + won't + base verbale.",
         examples: [
           { en: "**I won't confess** tomorrow.", fr: 'Je n’avouerai pas mes sentiments demain.' },
-          { en: "**He won't be** heartbroken.", fr: 'Il n’aura pas le coeur brisé.' },
+          { en: "**He won't be** heartbroken.", fr: 'Il n’aura pas le cœur brisé.' },
         ],
       },
     ],
@@ -45,8 +45,8 @@ translateExercises: [
     type: 'translate',
     question: 'Translate into English.',
     prompt: "Le train arrivera à neuf heures.",
-    answer: "The train will arrive at 9 o’clock.",
-    wordBank: ["The train", "will", "arrive", "at", "9 o’clock."]
+    answer: "The train will arrive at 9 o'clock.",
+    wordBank: ["The train", "will", "arrive", "at", "9 o'clock."]
   },
   {
     type: 'translate',
@@ -179,7 +179,7 @@ translateExercises: [
   exercises: [
   { "question": "The sun will rise at 6 am tomorrow.", "answer": true, "explanation": "'Will' + base verb expresses future fact." },
   { "question": "My friends will going to the cinema tonight.", "answer": false, "explanation": "Incorrect: after 'will' use base verb. Correct: 'will go'." },
-  { "question": "The train will arrive at 9 o’clock.", "answer": true, "explanation": "'Will' + base verb expresses scheduled future action." },
+  { "question": "The train will arrive at 9 o'clock.", "answer": true, "explanation": "'Will' + base verb expresses scheduled future action." },
   { "question": "She will watches TV after dinner.", "answer": false, "explanation": "Incorrect: after 'will' use base verb. Correct: 'will watch'." },
   { "question": "We will celebrate her birthday on Friday.", "answer": true, "explanation": "'Will' + base verb expresses future plan." },
   { "question": "He will not goes to school tomorrow.", "answer": false, "explanation": "Incorrect: after 'will not' use base verb. Correct: 'will not go'." },

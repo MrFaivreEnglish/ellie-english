@@ -26,7 +26,7 @@ const GettingAJobVocab = {
         { english: 'Trustworthy', french: 'Digne de confiance' },
         { english: 'Responsible', french: 'Responsable' },
         { english: 'Reliable', french: 'Fiable' },
-        { english: 'Well organized', french: 'Bien organisé' },
+        { english: 'Well organised', french: 'Bien organisé' },
         { english: 'Honest', french: 'Honnête' },
         { english: 'Motivated', french: 'Motivé' },
         { english: 'Open-minded', french: "Ouvert d'esprit" },

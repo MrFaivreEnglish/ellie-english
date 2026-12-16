@@ -1,5 +1,6 @@
 // The battle functions in Supabase (supabase/migrations/20261210100000_battles.sql, then
-// 20261213100000_battle_guests_and_fairness.sql, 20261214100000_battle_games.sql, 20261215100000_battle_rounds.sql and 20261216100000_battle_lobby.sql). One request each: create, join, start, finish, the waiting room and the results,
+// 20261213100000_battle_guests_and_fairness.sql, 20261214100000_battle_games.sql, 20261215100000_battle_rounds.sql, 20261216100000_battle_lobby.sql and 20261216110000_battle_cancel.sql). One request each: create, join, start,
+// cancel, finish, the waiting room and the results,
 // which the battle screen refreshes while the battle runs.
 //
 // A player without an account plays as a guest: no Supabase account, only a random code this phone makes once
@@ -113,7 +114,12 @@ export const startBattle = async (code: string): Promise<BattleLobby> => {
   return lobby;
 };
 
-export const fetchBattleLobby = async (code: string, as: BattleAs = {}): Promise<BattleLobby> => {
+// The host leaving before Start: the battle is gone, and its waiting room with it.
+export const cancelBattle = async (code: string): Promise<void> => {
+  await call('cancel_battle', { p_code: code });
+};
+
+export const fetchBattleLobby =async (code: string, as: BattleAs = {}): Promise<BattleLobby> => {
   const lobby = parseBattleLobby(await call('battle_lobby', { p_code: code }, as));
   if (!lobby) throw new Error(battleErrorMessage(null));
   return lobby;

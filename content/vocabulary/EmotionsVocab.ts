@@ -9,7 +9,7 @@ const EmotionsVocab = {
       category: 'Positive Emotions 🙂',
       words: [
         { english: 'Happy', french: 'Heureux' },
-        { english: 'Excited', french: 'Excité' },
+        { english: 'Excited', french: 'Impatient, Qui a hâte' },
         { english: 'Enthusiastic', french: 'Enthousiaste' },
         { english: 'Surprised', french: 'Surpris' },
         { english: 'Proud', french: 'Fier' }

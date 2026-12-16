@@ -208,12 +208,7 @@ export const clearLocalXPProgress = async () => {
 };
 
 
-/**
- * Adds XP verbatim. Earning paths go through the batch functions below, which price
- * replays, this stays for corrections and restores, where a figure is already final.
- * Every gain is also written to the day's log (with `source`, for the leaderboard chip) and
- * copied to the weekly leaderboard.
- */
+// Adds XP as given, for corrections and restores. Logged for the day and the weekly leaderboard.
 export const addXP = async (amount: number, source: XpSourceId = 'other'): Promise<number> => {
   if (!Number.isFinite(amount)) return getXP();
   await pullAccountXpState();

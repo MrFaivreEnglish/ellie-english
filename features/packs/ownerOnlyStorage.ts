@@ -41,12 +41,13 @@ export const getOwnerOnlyLessons = async (options: { forceRefresh?: boolean } = 
   if (!options.forceRefresh && memory) return memory;
   try {
     if (!supabaseUrl || !supabaseAnonKey) throw new Error('not configured');
-    const response = await fetch(`${supabaseUrl}/rest/v1/published_admin_content?id=eq.live&select=payload`, {
+    // Only the edits: the rest of the live content is large and not needed here.
+    const response = await fetch(`${supabaseUrl}/rest/v1/published_admin_content?id=eq.live&select=lessonEdits:payload->lessonEdits`, {
       headers: { apikey: supabaseAnonKey, Authorization: `Bearer ${supabaseAnonKey}` },
     });
     if (!response.ok) throw new Error(String(response.status));
     const rows = (await response.json()) as any[];
-    memory = ownerOnlyFromEdits(rows?.[0]?.payload?.lessonEdits);
+    memory = ownerOnlyFromEdits(rows?.[0]?.lessonEdits);
     AsyncStorage.setItem(CACHE_KEY, JSON.stringify(memory)).catch(() => {});
     return memory;
   } catch {

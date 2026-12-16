@@ -186,12 +186,8 @@ export const getSerializableVocabularyLesson = <T extends { thumbnail?: any }>(l
 const asRemoteImageUri = (value: unknown) =>
   typeof value === 'string' && /^https?:\/\//i.test(value.trim()) ? value.trim() : null;
 
-/**
- * Every hosted sheet a vocabulary lesson can show: each category's own sheet, then the
- * whole-lesson sheet picked the same way as useVocabularyLessonContent (the lesson's own
- * image, else a bundled thumbnail, else the hosted image for its title). Used to download
- * a year's sheets before class; bundled thumbnails need no download and add nothing.
- */
+// Every hosted sheet a lesson can show (each category's, then the whole lesson's, as in
+// useVocabularyLessonContent), to download a year's sheets before class.
 export const getLessonSheetImageUris = (lesson: any): string[] => {
   if (!lesson) return [];
 

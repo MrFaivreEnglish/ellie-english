@@ -185,7 +185,7 @@ const MustHaveToGrammar = {
     { question: 'We musts listen.', answer: false, explanation: "Incorrect: 'must' has no -s." },
     { question: 'I have clean.', answer: false, explanation: "Incorrect: use 'have to' + base verb." },
     { question: 'They musted hurry.', answer: false, explanation: "Incorrect: 'must' does not take -ed." },
-    { question: 'Dad have to cook.', answer: false, explanation: "Incorrect: use 'has to' for third person.'" },
+    { question: 'Dad have to cook.', answer: false, explanation: "Incorrect: use 'has to' for third person." },
     { question: 'Kids must to go to bed.', answer: false, explanation: "Incorrect: drop 'to' after 'must'." }
   ]
 };

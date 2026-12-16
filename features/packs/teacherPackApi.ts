@@ -369,7 +369,6 @@ export const fetchOriginalHistory = async (): Promise<DailyOpens[]> => {
     headers: headers(token),
     body: JSON.stringify({ action: 'admin-original-history' }),
   })).catch((error: unknown) => {
-    // A server deployed before this action existed answers "Unknown teacher." (older) or "Unknown action.".
     if (error instanceof Error && /^Unknown (teacher|action)\.$/.test(error.message)) {
       throw new Error('The Ellie server is out of date and cannot show the history yet. Redeploy the class-packs function in Supabase, then try again.');
     }

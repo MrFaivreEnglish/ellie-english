@@ -38,7 +38,7 @@ const FashionVocab = {
         { english: 'Second-hand', french: 'De seconde main' },
         { english: 'Natural', french: 'Naturel' },
         { english: 'Plastic', french: 'Plastique' },
-        { english: 'Durable', french: 'Durable' },
+        { english: 'Durable', french: 'Résistant, Solide' },
         { english: 'Cheap', french: 'Pas cher' },
         { english: 'Expensive', french: 'Cher' }
       ]

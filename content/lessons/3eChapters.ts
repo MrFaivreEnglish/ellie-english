@@ -22,7 +22,7 @@ export const thirdGradeChapters: ChapterCategory = {
       url: 'https://digipad.app/p/557684/12588426f4da1',
       appLinks: [
         { label: 'The Blitz', target: 'vocabulary', lessonTitle: 'The Blitz' },
-        { label: 'Préterit', target: 'grammar', lessonTitle: 'Prétérit' },
+        { label: 'Prétérit', target: 'grammar', lessonTitle: 'Prétérit' },
         { label: 'Preterit Négatif et Interrogatif', target: 'grammar', lessonTitle: 'Prétérit Négatif et Interrogatif' },
         { label: 'Past story', target: 'pronunciation', lessonTitle: 'Tell a past story' },
       ],
@@ -53,7 +53,7 @@ export const thirdGradeChapters: ChapterCategory = {
       url: 'https://digipad.app/p/710125/a8ab3ac9284d9',
       appLinks: [
         { label: 'Segregation', target: 'vocabulary', lessonTitle: 'Segregation' },
-        { label: 'Préterit', target: 'grammar', lessonTitle: 'Prétérit' },
+        { label: 'Prétérit', target: 'grammar', lessonTitle: 'Prétérit' },
         { label: 'Voix passive passée', target: 'grammar', lessonTitle: 'Voix passive passée' },
         { label: 'Had to, Was allowed to', target: 'grammar', lessonTitle: 'Had to, Was allowed to' },
       ],

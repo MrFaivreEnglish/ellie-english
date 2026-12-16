@@ -24,8 +24,10 @@ import VocabularyMatching from '../vocabulary/VocabularyMatching';
 import { useVocabularyGame } from '../vocabulary/useVocabularyGame';
 import { confirmDestructive } from '../lessons/admin/adminDialogs';
 import { GUEST_BATTLES_OPEN } from '../play/challengesAccess';
+import { bilingual } from '../shared/bilingual';
 import {
   BattleRequestError,
+  cancelBattle,
   createBattle,
   fetchBattleLobby,
   fetchBattleResults,
@@ -286,6 +288,16 @@ export default function BattleScreen() {
           setGuestIdentity(identity);
           continue;
         }
+        // The code again after playing its latest game: back to those results, to wait there for the next one.
+        if (reasonOf(error) === 'battle_already_played') {
+          try {
+            const played = await fetchBattleResults(code, battleAs);
+            resultsSignatureRef.current = '';
+            setResults(played);
+            setStep({ kind: 'results', code: played.code });
+            return;
+          } catch {}
+        }
         // Joining again is safe (the server gives the same game back), so a lost connection can be retried.
         const unreached = reasonOf(error) == null;
         setStep({ kind: 'error', message: messageOf(error), retry: unreached ? () => void join(code) : undefined });
@@ -368,6 +380,19 @@ export default function BattleScreen() {
     setStep({ kind: 'results', code });
     void sendResult({ code, timeMs, mistakes });
   }, [sendResult]);
+
+  // Out of time mid-game: straight to the results, as the server would refuse the score now.
+  const playingGame = step.kind === 'playing' ? step.game : null;
+  useEffect(() => {
+    if (!playingGame?.finishBy) return undefined;
+    const msLeft = playingGame.finishBy - serverNow(playingGame.clockOffsetMs);
+    const timer = setTimeout(() => {
+      setStep({ kind: 'results', code: playingGame.code });
+      setSendError(bilingual("Time's up! Your result was not counted.", 'Temps écoulé ! Ton résultat ne compte pas.'));
+      void loadResults(playingGame.code);
+    }, Math.max(0, msLeft) + 500);
+    return () => clearTimeout(timer);
+  }, [loadResults, playingGame]);
 
   const playAnother = useCallback(() => {
     triggerSelectionHaptic();
@@ -460,7 +485,8 @@ export default function BattleScreen() {
       } catch (error) {
         if (stopped) return;
         if (stepRef.current.kind === 'lobby' && reasonOf(error) != null) {
-          setStep({ kind: 'error', message: messageOf(error) });
+          const closed = reasonOf(error) === 'battle_not_found';
+          setStep({ kind: 'error', message: closed ? 'The host closed this battle.' : messageOf(error) });
           return;
         }
       }
@@ -481,6 +507,15 @@ export default function BattleScreen() {
       void leaveBattle(waitingCode, battleAs).catch(() => {});
     });
   }, [battleAs, navigation, waitingCode]);
+
+  // The host leaving their waiting room closes the battle, so nobody waits for a Start that will not come.
+  const hostingCode = step.kind === 'ready' ? step.code : null;
+  useEffect(() => {
+    if (!hostingCode) return undefined;
+    return navigation.addListener('beforeRemove', () => {
+      void cancelBattle(hostingCode).catch(() => {});
+    });
+  }, [hostingCode, navigation]);
 
   // When the host opens the next game, players on the results go to its waiting room by themselves.
   const autoNextRef = useRef<string | null>(null);
@@ -550,7 +585,20 @@ export default function BattleScreen() {
 
   const renderNextGameReady = (latest: BattleResults) => {
     const next = latest.next;
-    if (!next || latest.isCreator) return null;
+    if (latest.isCreator) return null;
+    if (!next) {
+      if (!battleWaitingForNext(latest)) return null;
+      return (
+        <View style={hero}>
+          <View style={styles.waitingRow}>
+            <ActivityIndicator color={ink} size="small" />
+            <Text style={[styles.cardBody, styles.shrink, { color: colors.secondaryText }]} accessibilityLiveRegion="polite">
+              Stay on this screen. When the host starts the next game, you go to it by yourself.
+            </Text>
+          </View>
+        </View>
+      );
+    }
     return (
       <View style={hero}>
         <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>{`Next game · Game ${next.round}`}</Text>
@@ -813,6 +861,7 @@ const styles = StyleSheet.create({
   countText: { fontSize: 14, fontWeight: '900' },
   emptyPlayers: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   waitingRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  shrink: { flexShrink: 1 },
   hint: { fontSize: 13, lineHeight: 18, textAlign: 'center' },
   resendButton: { marginBottom: 14 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },

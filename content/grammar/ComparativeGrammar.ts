@@ -36,7 +36,7 @@ const ComparativeGrammar = {
         eyebrow: 'Attention aux exceptions !',
         subsections: [
           {
-            text: "On regarde le nombre de syllabes de l'adjectif de départ — mais il existe trois adjectifs irréguliers à connaître :",
+            text: "On regarde le nombre de syllabes de l'adjectif de départ, mais il existe trois adjectifs irréguliers à connaître :",
             accent: 'amber',
             rows: ['Good → **Better** than', 'Bad → **Worse** than', 'Far → **Farther** (ou **Further**) than'],
           },

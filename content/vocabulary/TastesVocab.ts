@@ -13,7 +13,7 @@ const TastesVocab = {
   { "english": "I dislike", "french": "Je n'apprécie pas" },
   { "english": "I can't stand", "french": "Je ne supporte pas" },
   { "english": "I hate", "french": "Je déteste" },
-  { "english": "I'm fond of", "french": "Je suis fou de" }
+  { "english": "I'm fond of", "french": "J'aime bien" }
 ]
 };
 

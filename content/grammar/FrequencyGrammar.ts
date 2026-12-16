@@ -192,7 +192,7 @@ translateExercises: [
   { "question": "They are sometimes late for class.", "answer": true, "explanation": "With 'to be', adverb goes after the verb." },
   { "question": "She is never tired in the morning.", "answer": true, "explanation": "'Never' correctly placed after 'is'." },
   { "question": "We usually eat lunch at noon.", "answer": true, "explanation": "'Usually' is correctly placed before the main verb." },
-  { "question": "I am often go to the gym.", "answer": false, "explanation": "Incorrect: after 'am' use '-ing' form. Correct: 'I am often going to the gym'." },
+  { "question": "I am often go to the gym.", "answer": false, "explanation": "Incorrect: 'go' is the main verb, so do not add 'am'. Correct: 'I often go to the gym'." },
   { "question": "He always finishes his homework on time.", "answer": true, "explanation": "'Always' is correctly placed before the main verb." },
   { "question": "She finishes always her work before class.", "answer": false, "explanation": "Incorrect: 'always' should come before the main verb. Correct: 'She always finishes her work'." },
   { "question": "They never visit that museum.", "answer": true, "explanation": "Adverb 'never' is correctly placed before the main verb." },

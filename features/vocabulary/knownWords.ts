@@ -24,12 +24,8 @@ export const vocabularyWordKey = (word: Word) => `${word.english.trim().toLowerC
 const cardText = (text: unknown) =>
   String(text ?? '').trim().toLowerCase().replace(/\s+/g, ' ').replace(/[.!?]+$/, '');
 
-/**
- * Keeps the first of any words that would show the same English card or the same French card.
- * Two lessons can share a word with a slightly different translation ("pretty" = "joli" in one,
- * "jolie" in another); without this a mix showed two "pretty" cards in matching, and matching
- * the wrong one counted as a mistake.
- */
+// Keeps the first of any words with the same English or French card ("pretty" = "joli" and "jolie"),
+// so a mix never shows two cards that look alike.
 export const dedupeWordsByCardText = <T extends Word>(words: T[]): T[] => {
   const seenEnglish = new Set<string>();
   const seenFrench = new Set<string>();

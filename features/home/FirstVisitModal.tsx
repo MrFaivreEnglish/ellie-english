@@ -30,7 +30,7 @@ const SLIDES = [
     bg: '#EBF5FF',
     bgDark: '#0D2742',
     title: 'Grammaire',
-    body: 'Complète les blancs, remets les phrases dans l’ordre, choisis la bonne réponse, ou traduis — tes réponses sont enregistrées automatiquement.',
+    body: 'Complète les blancs, remets les phrases dans l’ordre, choisis la bonne réponse, ou traduis : tes réponses sont enregistrées automatiquement.',
   },
   {
     icon: 'style' as MaterialIconName,

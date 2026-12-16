@@ -1162,7 +1162,7 @@ export default function VocabularyScreen() {
             },
           ]}
           accessibilityRole="button"
-          accessibilityLabel={`Start Vocab Rush — up to ${Math.min(learnedMixWords.length, MAX_VOCAB_RUSH_WORDS) * MAX_XP_PER_PAIR} XP possible`}
+          accessibilityLabel={`Start Vocab Rush, up to ${Math.min(learnedMixWords.length, MAX_VOCAB_RUSH_WORDS) * MAX_XP_PER_PAIR} XP possible`}
         >
           <MaterialIcons name="bolt" size={28} color="#ffffff" />
           <View style={[styles.vocabRushFabBadge, { backgroundColor: '#ffffff', borderColor: isDarkMode ? '#b3282c' : '#d73337' }]}>

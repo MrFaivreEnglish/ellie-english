@@ -23,7 +23,7 @@ const SportsVocab = {
       words: [
         { english: '(to) play', french: 'Jouer' },
         { english: '(to) train', french: "S'entraîner" },
-        { english: '(to) practice', french: "S'exercer" },
+        { english: '(to) practise', french: "S'exercer" },
         { english: '(to) compete', french: 'Participer à une compétition' },
         // One entry, not two, exactly as the sheet gives them in a single cell. Splitting
         // them would put two identical "Participer à" cards on the matching board.

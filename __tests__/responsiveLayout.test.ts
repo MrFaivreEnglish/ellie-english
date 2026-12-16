@@ -21,7 +21,7 @@ describe('clampNumber', () => {
   });
 });
 
-describe('getViewportScale — desktop web branch (scales up, anchored at the user\'s own screen)', () => {
+describe('getViewportScale, desktop web branch (scales up, anchored at the user\'s own screen)', () => {
   const originalOS = Platform.OS;
 
   beforeEach(() => {
@@ -55,13 +55,13 @@ describe('getViewportScale — desktop web branch (scales up, anchored at the us
     expect(getWebLessonScale(800, 900)).toBe(1.35);
   });
 
-  it('never fires for other platforms at the same size — they use the phone/tablet curve instead', () => {
+  it('never fires for other platforms at the same size: they use the phone/tablet curve instead', () => {
     (Platform as { OS: string }).OS = 'android';
     expect(getViewportScale(1440, 900, 'fit')).toBe(1.35); // phone/tablet curve, capped
   });
 });
 
-describe('getViewportScale — phone/tablet branch (one continuous curve, boosted 8% on native)', () => {
+describe('getViewportScale, phone/tablet branch (one continuous curve, boosted 8% on native)', () => {
   it('is exactly 1 at the reference phone width (Fairphone 4, ~412px) on web, and boosted on native', () => {
     (Platform as { OS: string }).OS = 'web';
     expect(getViewportScale(412, 892)).toBe(1);
@@ -80,7 +80,7 @@ describe('getViewportScale — phone/tablet branch (one continuous curve, booste
     expect(getViewportScale(395, 800)).toBe(1.035);
   });
 
-  it('still floors the pre-boost curve at 0.94 on very small phones — boost is applied after', () => {
+  it('still floors the pre-boost curve at 0.94 on very small phones, boost is applied after', () => {
     (Platform as { OS: string }).OS = 'android';
     // 360px and 320px both clamp to the 0.94 floor before the boost multiplies it, so both
     // land on the same boosted value rather than continuing to shrink apart.
@@ -93,7 +93,7 @@ describe('getViewportScale — phone/tablet branch (one continuous curve, booste
     expect(getViewportScale(320, 640, 'fit', { allowMobileDownscale: false })).toBe(1);
   });
 
-  it('keeps scaling up past the reference width — tablets are this same curve, not a separate formula', () => {
+  it('keeps scaling up past the reference width: tablets are this same curve, not a separate formula', () => {
     (Platform as { OS: string }).OS = 'ios';
     expect(getViewportScale(500, 900)).toBe(1.311);
   });

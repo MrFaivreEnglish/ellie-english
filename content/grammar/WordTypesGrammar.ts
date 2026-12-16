@@ -83,8 +83,7 @@ const WordTypesGrammar = {
     { question: '"Loudly" est :', answer: 'un adverbe', options: ['un adverbe', 'un adjectif', 'un nom'] },
     { question: '"We" est :', answer: 'un pronom', options: ['un pronom', 'un nom', 'un adjectif'] },
     { question: '"They" est :', answer: 'un pronom', options: ['un pronom', 'un nom', 'un adjectif'] },
-    // Was "Fast", which is both an adjective and an adverb in English — no defensible
-    // single answer. "Slowly" is unambiguous, and it's one of the lesson's own examples.
+    // Not "Fast": it is both an adjective and an adverb.
     { question: '"Slowly" est :', answer: 'un adverbe', options: ['un adverbe', 'un adjectif', 'un verbe'] }
   ]
 };

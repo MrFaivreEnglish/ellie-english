@@ -28,6 +28,10 @@ describe('normalizeAnswer', () => {
     expect(normalizeAnswer('naïve')).toBe('naive');
   });
 
+  it('treats curly and straight apostrophes the same', () => {
+    expect(normalizeAnswer('It’s 9 o’clock')).toBe(normalizeAnswer("It's 9 o'clock"));
+  });
+
   it('collapses space before punctuation', () => {
     expect(normalizeAnswer("it 's fine")).toBe("it's fine");
     expect(normalizeAnswer('hello , world')).toBe('hello, world');

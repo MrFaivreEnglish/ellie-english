@@ -36,7 +36,7 @@ const SuperlativeGrammar = {
         eyebrow: 'Attention aux exceptions !',
         subsections: [
           {
-            text: "On regarde le nombre de syllabes de l'adjectif de départ — mais il existe trois adjectifs irréguliers à connaître :",
+            text: "On regarde le nombre de syllabes de l'adjectif de départ, mais il existe trois adjectifs irréguliers à connaître :",
             accent: 'amber',
             rows: ['Good → **The best**', 'Bad → **The worst**', 'Far → **The farthest** (ou **The furthest**)'],
           },

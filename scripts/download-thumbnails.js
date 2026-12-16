@@ -102,7 +102,7 @@ function downloadUrlToFile(url, dest) {
   const indexContent = fs.readFileSync(indexFile, 'utf8');
   const parts = indexContent.split(/lessonThumbnails\s*:\s*{/);
   if (parts.length < 2) {
-    console.error('Could not locate lessonThumbnails section in assets/index.js — aborting update.');
+    console.error('Could not locate lessonThumbnails section in assets/index.js, stopping update.');
     process.exit(1);
   }
 
@@ -117,5 +117,5 @@ function downloadUrlToFile(url, dest) {
   fs.writeFileSync(indexFile, newIndex, 'utf8');
   console.log('Wrote updated assets/index.js with local require() references to thumbnails.');
 
-  console.log('Done. You can now run your app — the thumbnails will be required as local assets.');
+  console.log('Done. You can now run your app: the thumbnails will be required as local assets.');
 })();

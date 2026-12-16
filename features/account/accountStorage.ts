@@ -841,8 +841,7 @@ export const fetchLeaderboard = async (scope: 'week' | 'year' | 'all', now = Dat
   return data;
 };
 
-// The signed-in student's result for the week that has just finished; features/leaderboard/weekResultsLogic.ts
-// (parseWeekResults) reads it.
+// How many leaderboard weeks the signed-in student has won (Pixel mode unlocks with the first).
 export const fetchWeeksWon = async (): Promise<number | null> => {
   const authSession = await getActiveAuthSession();
   if (!authSession) return null;
@@ -851,6 +850,7 @@ export const fetchWeeksWon = async (): Promise<number | null> => {
   return data;
 };
 
+// The signed-in student's result for the week that has just finished (parseWeekResults reads it).
 export const fetchWeekResults = async (): Promise<unknown> => {
   const authSession = await getActiveAuthSession();
 

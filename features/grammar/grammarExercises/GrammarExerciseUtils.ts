@@ -150,6 +150,7 @@ export const normalizeAnswer = (value: string) =>
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u2019\u2018`]/g, "'")
     .replace(/\s+'s\b/g, "'s")
     .replace(/\s+([.,!?;:])/g, '$1')
     .replace(/[.!?]+$/g, '');

@@ -30,7 +30,7 @@ const EcologyVocab = {
     {
       category: 'Adjectives 🏷️',
       words: [
-        { english: 'Ecofriendly', french: 'Écologique' },
+        { english: 'Eco-friendly', french: 'Écologique' },
         { english: 'Endangered', french: 'En danger' },
         { english: 'Extinct', french: 'Disparu' },
         { english: 'Organic', french: 'Biologique' }

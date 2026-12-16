@@ -13,12 +13,12 @@ const BullyingVocab = {
     { english: `Feel protected`, french: `Se sentir protégé` },
     { english: `Help`, french: `Aider` },
     { english: `Be mean to`, french: `Être méchant avec` },
-    { english: `Bully`, french: `Intimider` },
+    { english: `Bully`, french: `Harceler` },
     { english: `Insult`, french: `Insulter` },
     { english: `Fight`, french: `Se battre` },
     { english: `Humiliate`, french: `Humilier` },
     { english: `Steal`, french: `Voler` },
-    { english: `Make fun`, french: `Se moquer` },
+    { english: `Make fun of`, french: `Se moquer de` },
     { english: `Feel scared`, french: `Se sentir effrayé` }
   ]
 };

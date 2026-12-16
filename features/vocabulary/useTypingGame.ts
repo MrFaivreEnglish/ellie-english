@@ -553,7 +553,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
       setTypingFeedback('close');
       setFeedbackEvent({
         type: 'close',
-        text: streak > 0 ? 'So close — one more try before you lose your combo!' : 'So close — one more try!',
+        text: streak > 0 ? 'So close, one more try before you lose your combo!' : 'So close, one more try!',
         streak,
       });
       setInlineMessage('');
@@ -591,6 +591,7 @@ export function useTypingGame(words: Word[], options: TypingGameOptions = {}) {
     closeAttempts,
     currentWord,
     currentWordKey,
+    hintsUsed,
     isReviewMode,
     recordMistakeForReview,
     streak,

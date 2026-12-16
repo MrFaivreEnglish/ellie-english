@@ -16,8 +16,6 @@ import { hapticsAreSupported } from '../shared/haptics';
 import { getButtonStyle, getButtonTextColor, getPixelSurfaceStyle, withColorAlpha } from '../shared/uiPrimitives';
 import { getDesktopContentMaxWidth, getDesktopTypographyScale, getTopSafeAreaInset, isDesktopWebWidth, NARROW_TRAY_WIDTH } from '../shared/responsiveLayout';
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
-import { useAccount } from '../account/AccountContext';
-import { getAdminContentAccess } from '../lessons/adminContentSync';
 import ClassCodeCard from '../packs/ClassCodeCard';
 import TeacherCreditLine from '../packs/TeacherCreditLine';
 
@@ -63,7 +61,6 @@ export default function SettingsScreen() {
     updateShinyEllieColorVariant,
   } = useTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { session } = useAccount();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isDesktopWeb = isDesktopWebWidth(windowWidth, undefined, windowHeight);
@@ -77,10 +74,7 @@ export default function SettingsScreen() {
   const isScaledLayout = isDesktopWeb || desktopScale > 1;
   const isHeaderTitleCompact = windowWidth < NARROW_TRAY_WIDTH;
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
-  const [, setAdminTapCount] = useState(0);
-  const [isCheckingAdminAccess, setIsCheckingAdminAccess] = useState(false);
   const [installGuideVisible, setInstallGuideVisible] = useState(false);
-  const adminAccessEnabled = Platform.OS === 'web';
 
 
   // Shown at every web width: the pill and its icons already scale with desktopScale, and a
@@ -113,52 +107,6 @@ export default function SettingsScreen() {
 
     Linking.openURL(ANDROID_APK_DOWNLOAD_URL).catch(() => {
       Alert.alert('Download unavailable', 'The Android APK link could not be opened.');
-    });
-  };
-
-  const openAdminStudio = async () => {
-    if (!session) {
-      Alert.alert(
-        'Admin sign-in required',
-        'Sign in with your administrator account before opening Content Studio.',
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Sign in', onPress: () => navigation.navigate('Account', undefined) },
-        ]
-      );
-      return;
-    }
-
-    setIsCheckingAdminAccess(true);
-    try {
-      const access = await getAdminContentAccess();
-      if (!access.isAdmin) {
-        Alert.alert('Not an administrator', 'This account does not have permission to publish app content.');
-        return;
-      }
-      navigation.navigate('AdminLessonPreview');
-    } catch (error) {
-      Alert.alert(
-        'Could not verify admin access',
-        error instanceof Error ? error.message : 'Check your connection and try again.'
-      );
-    } finally {
-      setIsCheckingAdminAccess(false);
-    }
-  };
-
-  const handleAdminVersionPress = () => {
-    if (!adminAccessEnabled || isCheckingAdminAccess) {
-      return;
-    }
-
-    setAdminTapCount((current) => {
-      const next = current + 1;
-      if (next >= 7) {
-        void openAdminStudio();
-        return 0;
-      }
-      return next;
     });
   };
 
@@ -609,14 +557,7 @@ export default function SettingsScreen() {
         >
           <Text style={[styles.legalLinkText, { color: colors.primary }]}>Mentions légales et confidentialité</Text>
         </Pressable>
-        <Pressable
-          onPress={handleAdminVersionPress}
-          hitSlop={12}
-          accessibilityRole="button"
-          accessibilityLabel={copy.version}
-        >
-          <Text style={[styles.versionTrigger, { color: colors.secondaryText }]}>{copy.version}</Text>
-        </Pressable>
+        <Text style={[styles.versionTrigger, { color: colors.secondaryText }]}>{copy.version}</Text>
         <Text style={[styles.creditsSchoolText, { color: colors.secondaryText }]}>{copy.creditsSchool}</Text>
       </View>
       </View>

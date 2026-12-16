@@ -184,7 +184,6 @@ Students on the Android app get it on their **second** launch after you send it 
 
 - **Functions:** Dashboard, Edge Functions, open the function, paste the whole file, **Deploy**.
   - `class-packs` is `supabase/functions/class-packs/index.ts`. **Redeploy it whenever that file changes.** It stores word groups, ratings, grammar lessons, your edits to built-in content, and the **lock** on lessons kept for you.
-  - `publish-admin-content` only changed to keep fields it does not edit.
 - **Migrations:** Dashboard, SQL editor, paste the file from `supabase/migrations/`, **Run**. Run each file once, oldest first. The latest:
   - `20261007120000_original_daily_opens.sql`: opening counts of the original Ellie.
   - `20261008100000_safety_net.sql`: history of every publish, and a cap of 400 pictures per teacher.

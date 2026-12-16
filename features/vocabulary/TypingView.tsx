@@ -1266,7 +1266,7 @@ export default function TypingView({
                   </>
                 ) : (
                   <Text style={[styles.mascotHeadline, { fontSize: scaleValue(24, webScale), color: FEEDBACK_ALMOST_TEXT }]}>
-                    {feedbackStreak > 0 ? 'So close — one more try before you lose your combo!' : 'So close — one more try!'}
+                    {feedbackStreak > 0 ? 'So close, one more try before you lose your combo!' : 'So close, one more try!'}
                   </Text>
                 )}
               </View>
@@ -1754,7 +1754,7 @@ export default function TypingView({
                   </>
                 ) : (
                   <Text style={[styles.mascotHeadline, { color: FEEDBACK_ALMOST_TEXT }]}>
-                    {feedbackStreak > 0 ? 'So close — one more try before you lose your combo!' : 'So close — one more try!'}
+                    {feedbackStreak > 0 ? 'So close, one more try before you lose your combo!' : 'So close, one more try!'}
                   </Text>
                 )}
               </View>

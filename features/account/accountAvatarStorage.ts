@@ -305,13 +305,7 @@ const finalImageAccountAvatarIds: AccountAvatarId[] = [
 const isFinalImageAccountAvatarPreset = (preset: ThumbnailAccountAvatarPreset) =>
   finalImageAccountAvatarIds.includes(preset.id);
 
-/**
- * Deals out levels so that exactly one reward lands on each, colours included.
- *
- * Colours are spread evenly through the run and take their level outright, and avatars
- * fill every level left over, in order. A hardcoded level per colour would let two
- * rewards land on one level and none on another.
- */
+// One reward per level: colours spread evenly, avatars fill the levels left, in order.
 const buildRewardSchedule = (colorCount: number, avatarCount: number) => {
   const slotCount = colorCount + avatarCount;
   const colorSlots = new Set<number>();

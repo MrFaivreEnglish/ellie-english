@@ -1,7 +1,7 @@
 const BePreteritGrammar = {
   id: 'BePreterit',
   title: 'Be au prétérit',
-  description: 'Questions au prétérit avec le verbe "to be" — complétez avec was / were.',
+  description: 'Questions au prétérit avec le verbe "to be" : complétez avec was / were.',
   imageUrl: 'https://wretggbpaejzjdilemit.supabase.co/storage/v1/object/public/lesson-images/15274719ab/be-au-preterit.webp',
   textContent: {
     cards: [

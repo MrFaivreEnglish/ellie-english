@@ -8,7 +8,7 @@ const TheBlitzVocab = {
     { english: 'A soldier', french: 'Un soldat' },
     { english: 'The army', french: "L'armée" },
     { english: 'Evacuees', french: 'Évacués' },
-    { english: 'The Prime Minister', french: 'Le premier ministre' },
+    { english: 'The Prime Minister', french: 'Le Premier ministre' },
     { english: 'Citizens', french: 'Citoyens' },
 
     { english: 'The countryside', french: 'La campagne' },

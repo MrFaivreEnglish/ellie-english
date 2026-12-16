@@ -10,7 +10,7 @@ const EmotionsLevel2Vocab = {
       words: [
         { english: 'Happy', french: 'Heureux' },
         { english: 'Pleased', french: 'Content' },
-        { english: 'Excited', french: 'Excité' },
+        { english: 'Excited', french: 'Impatient, Qui a hâte' },
         { english: 'Enthusiastic', french: 'Enthousiaste' },
         { english: 'Cheerful', french: 'Joyeux' },
         { english: 'Delighted', french: 'Ravi' },
@@ -48,7 +48,7 @@ const EmotionsLevel2Vocab = {
         { english: 'Shocked', french: 'Choqué' },
         { english: 'Tired', french: 'Fatigué' },
         { english: 'Exhausted', french: 'Épuisé' },
-        { english: 'Bored', french: 'Ennuyé' }
+        { english: 'Bored', french: "Qui s'ennuie" }
       ]
     }
   ]

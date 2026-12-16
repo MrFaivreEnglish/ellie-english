@@ -13,7 +13,7 @@ const load = () => {
   return storage!;
 };
 
-const liveRow = (lessonEdits: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve([{ payload: { lessonEdits } }]) });
+const liveRow = (lessonEdits: unknown) => ({ ok: true, status: 200, json: () => Promise.resolve([{ lessonEdits }]) });
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -37,7 +37,7 @@ describe('the lessons kept for the original Ellie', () => {
     const { getOwnerOnlyLessons } = load();
     global.fetch = jest.fn(() => Promise.resolve(liveRow({ vocabulary: { '7': { ownerOnly: true } }, grammar: {} }))) as any;
     expect(await getOwnerOnlyLessons({ forceRefresh: true })).toEqual({ vocabulary: ['7'], grammar: [] });
-    expect(jest.mocked(global.fetch).mock.calls[0][0]).toBe('https://example.supabase.co/rest/v1/published_admin_content?id=eq.live&select=payload');
+    expect(jest.mocked(global.fetch).mock.calls[0][0]).toBe('https://example.supabase.co/rest/v1/published_admin_content?id=eq.live&select=lessonEdits:payload->lessonEdits');
     expect(AsyncStorage.setItem).toHaveBeenCalledWith('@ellie_owner_only_v1', JSON.stringify({ vocabulary: ['7'], grammar: [] }));
   });
 

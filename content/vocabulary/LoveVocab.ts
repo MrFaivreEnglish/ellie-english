@@ -19,7 +19,7 @@ const LoveVocab = {
         { english: 'To be in love', french: 'Être amoureux' },
         { english: 'To be attracted to', french: 'Être attiré par' },
         { english: 'To be hopeful', french: 'Être plein d\'espoir' },
-        { english: 'To be over the Moon', french: 'Être aux anges' },
+        { english: 'To be over the moon', french: 'Être aux anges' },
         { english: 'To be delighted', french: 'Être ravi' },
         { english: 'To be passionate', french: 'Être passionné' },
         { english: 'To be heartbroken', french: 'Avoir le cœur brisé' },

@@ -18,7 +18,6 @@ export type RootStackParamList = {
   Search: undefined;
   FullImageModal: { source?: ImageSourcePropType; uri?: string; creditLabel?: string; showCredit?: boolean };
   MainTabs: NavigatorScreenParams<TabParamList> | undefined;
-  AdminLessonPreview: undefined;
   Play: undefined;
   Legal: undefined;
   // The Vocabulary list, where tapping a topic starts a Matching or Writing battle on it.

@@ -15,7 +15,7 @@ const NationalityVocab = {
     { "english": "Australian", "french": "Australien" },
     { "english": "Canadian", "french": "Canadien" },
     { "english": "New Zealander", "french": "Néo-zélandais" },
-    { "english": "Kenyan", "french": "Kenyan" },
+    { "english": "Kenyan", "french": "Kényan" },
     { "english": "French", "french": "Français" },
     { "english": "Spanish", "french": "Espagnol" },
     { "english": "Portuguese", "french": "Portugais" },

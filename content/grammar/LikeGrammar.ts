@@ -28,7 +28,7 @@ const LikeGrammar = {
         ],
         examples: [
           { en: 'I **like** books.', fr: "J'aime les livres." },
-          { en: "He **doesn't like** fish.", fr: "Il n'aime pas les poissons." },
+          { en: "He **doesn't like** fish.", fr: "Il n'aime pas le poisson." },
         ],
       },
       {

@@ -4,7 +4,7 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
-// Only ever fetch pages on this host — without an allowlist this endpoint
+// Only ever fetch pages on this host: without an allowlist this endpoint
 // would be an open URL-fetch proxy for anyone with the anon key.
 const ALLOWED_HOSTNAMES = ['digipad.app'];
 

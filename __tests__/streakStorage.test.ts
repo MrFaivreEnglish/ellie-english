@@ -70,7 +70,7 @@ describe('recordPracticeToday', () => {
     expect(streak.lastPracticeDate).toBe('2025-03-01');
   });
 
-  it('is idempotent — calling twice on the same day does not change the streak', async () => {
+  it('is idempotent: calling twice on the same day does not change the streak', async () => {
     setDate('2025-03-01');
     await recordPracticeToday();
     await recordPracticeToday();

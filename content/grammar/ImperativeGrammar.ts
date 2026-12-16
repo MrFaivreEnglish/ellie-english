@@ -65,7 +65,7 @@ translateExercises: [
   {
     type: 'translate',
     question: 'Translate into English.',
-    prompt: "Sois calme !",
+    prompt: "Tais-toi !",
     answer: "Be quiet!",
     wordBank: ["Be", "quiet!"]
   },
@@ -189,7 +189,7 @@ translateExercises: [
     { "question": "___ your homework! (Fais tes devoirs !)", "answer": "Do your homework!", "options": ["Do your homework!","Don't do your homework!"] },
     { "question": "___ to the store! (Ne va pas au magasin !)", "answer": "Don't go to the store!", "options": ["Go to the store!","Don't go to the store!"] },
     { "question": "___ me the book! (Donne-moi le livre !)", "answer": "Give me the book!", "options": ["Give me the book!","Don't give me the book!"] },
-    { "question": "___ quiet! (Sois calme !)", "answer": "Be quiet!", "options": ["Be quiet!","Don't be quiet!"] },
+    { "question": "___ quiet! (Tais-toi !)", "answer": "Be quiet!", "options": ["Be quiet!","Don't be quiet!"] },
     { "question": "___ the window! (N'ouvre pas la fenêtre !)", "answer": "Don't open the window!", "options": ["Open the window!","Don't open the window!"] },
     { "question": "___ the door! (Ferme la porte !)", "answer": "Close the door!", "options": ["Close the door!","Don't close the door!"] },
     { "question": "___ that movie! (Ne regarde pas ce film !)", "answer": "Don't watch that movie!", "options": ["Watch that movie!","Don't watch that movie!"] },
