@@ -456,6 +456,7 @@ export default function LessonsScreen() {
         </Text>
         {hasAnyOpen && (
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={collapseAll}
             style={[
               styles.collapseAllPill,

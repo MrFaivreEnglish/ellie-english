@@ -201,6 +201,7 @@ export default function BattleWritingGame({ game, onFinished }: { game: BattleGa
           ]}
         />
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={showLetter}
           disabled={!canHint}
           accessibilityRole="button"

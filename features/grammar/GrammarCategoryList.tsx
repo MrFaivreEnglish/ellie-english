@@ -763,6 +763,7 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
             ]}
           >
             <TouchableOpacity
+              activeOpacity={0.85}
               style={[
                 styles.categoryHeader,
                 desktopScale > 1 && { padding: Math.round(16 * desktopScale) },

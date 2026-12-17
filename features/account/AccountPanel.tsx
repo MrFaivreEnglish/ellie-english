@@ -671,6 +671,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
         />
         {isPasswordField && (
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => setShowPassword((current) => !current)}
             style={styles.iconButton}
             accessibilityRole="button"
@@ -769,6 +770,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
                       style={[styles.inlineNameInput, { color: colors.text }, { outlineStyle: 'none' } as any]}
                     />
                     <TouchableOpacity
+                      activeOpacity={0.85}
                       onPress={closeNameEditor}
                       disabled={isSyncing}
                       style={[styles.identityPillAction, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -778,6 +780,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
                       <MaterialIcons name="close" size={Math.round(15 * desktopScale)} color={colors.secondaryText} />
                     </TouchableOpacity>
                     <TouchableOpacity
+                      activeOpacity={0.85}
                       onPress={submitAccountName}
                       disabled={isNameSaveDisabled}
                       style={[
@@ -855,6 +858,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
                 </Text>
               </View>
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={dismissConnectionTour}
                 style={[styles.tourDismissButton, { backgroundColor: colors.card, borderColor: colors.success }]}
                 accessibilityRole="button"
@@ -882,6 +886,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
               <Text style={[styles.backupText, { color: colors.secondaryText }]}>{syncCopy.text}</Text>
             </View>
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={handleSyncPress}
               disabled={isSyncing}
               style={[styles.backupActionButton, { backgroundColor: actionButtonColor }]}
@@ -945,6 +950,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
 
         <View style={[styles.modeRow, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => setModeAndClearFeedback('signIn')}
             style={[styles.modeButton, mode === 'signIn' && { backgroundColor: actionButtonColor }]}
             accessibilityRole="button"
@@ -961,6 +967,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => setModeAndClearFeedback('create')}
             style={[styles.modeButton, mode === 'create' && { backgroundColor: actionButtonColor }]}
             accessibilityRole="button"
@@ -1020,6 +1027,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
         )}
 
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={submit}
           disabled={isSubmitDisabled}
           style={[

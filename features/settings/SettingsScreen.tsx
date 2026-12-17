@@ -593,6 +593,7 @@ export default function SettingsScreen() {
               </Text>
             )}
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => setInstallGuideVisible(false)}
               style={[styles.adminPrimaryButton, styles.installModalDoneButton, primaryButtonStyle]}
               accessibilityRole="button"

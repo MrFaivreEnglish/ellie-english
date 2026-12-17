@@ -58,6 +58,7 @@ export function MilestoneBanner({ milestone, nextMilestone, sampleWords, extraCo
       </View>
       </Pressable>
       <TouchableOpacity
+        activeOpacity={0.85}
         onPress={onDismiss}
         style={styles.bannerClose}
         accessibilityRole="button"

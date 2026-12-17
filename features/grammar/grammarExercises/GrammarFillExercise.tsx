@@ -176,6 +176,7 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
   ];
   const clearButton = canClear && (
     <TouchableOpacity
+      activeOpacity={0.85}
       onPress={handleClear}
       accessibilityRole="button"
       accessibilityLabel="Clear answer"
@@ -288,6 +289,7 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
             {clearButton}
           </Pressable>
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={handleSubmit}
             disabled={disabled}
             accessibilityRole="button"
@@ -405,6 +407,7 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
             {clearButton}
           </Pressable>
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={handleSubmit}
             disabled={disabled}
             accessibilityRole="button"

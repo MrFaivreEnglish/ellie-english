@@ -205,6 +205,7 @@ export default function SearchScreen() {
           </View>
         )}
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={() => speak(hit.word.english)}
           hitSlop={8}
           style={[styles.speaker, { backgroundColor: colors.background }]}
@@ -224,6 +225,7 @@ export default function SearchScreen() {
           <View style={styles.blockHeader}>
             <Text style={[styles.eyebrow, { color: colors.secondaryText }]}>Recent</Text>
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => {
                 void clearRecentSearches();
                 setRecent([]);
@@ -305,7 +307,7 @@ export default function SearchScreen() {
           accessibilityLabel="Search words and lessons"
         />
         {!!query && (
-          <TouchableOpacity onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setQuery('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
             <MaterialIcons name="close" size={22} color={colors.secondaryText} />
           </TouchableOpacity>
         )}

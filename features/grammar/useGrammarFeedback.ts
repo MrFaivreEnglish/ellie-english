@@ -14,15 +14,14 @@ export interface ShowGrammarFeedbackOptions {
   fallbackTop: number;
   fallbackHeight: number;
   onHidden: () => void;
-  holdMs?: number;
 }
 
 export type ShowGrammarFeedback = (options: ShowGrammarFeedbackOptions) => Promise<void>;
 
 // How long "Well done!" slides in, stays and slides out before the next question.
-const FEEDBACK_IN_MS = 260;
-const FEEDBACK_HOLD_MS = 700;
-const FEEDBACK_OUT_MS = 220;
+const FEEDBACK_IN_MS = 340;
+const FEEDBACK_HOLD_MS = 1200;
+const FEEDBACK_OUT_MS = 300;
 
 const isValidFrame = (x: number, y: number, width: number, height: number) => (
   [x, y, width, height].every(Number.isFinite)
@@ -149,7 +148,7 @@ export const useGrammarFeedback = (initialTop: number, initialHeight: number) =>
         setFeedback('');
         options.onHidden();
       });
-    }, options.holdMs ?? FEEDBACK_HOLD_MS);
+    }, FEEDBACK_HOLD_MS);
   }, [feedbackAnim]);
 
   useEffect(() => () => {

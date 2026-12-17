@@ -784,6 +784,7 @@ export default function VocabularyScreen() {
         <View style={[styles.newFilterRow, styles.newFilterRowSpacing, viewMode === 'abc' && styles.newFilterRowSpacingAbc]}>
           <View ref={sortAnchorRef}>
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => {
               if (showSortMenu) { setShowSortMenu(false); return; }
               sortAnchorRef.current?.measureInWindow((x, y, width, height) => {
@@ -805,6 +806,7 @@ export default function VocabularyScreen() {
 
           <View ref={difficultyAnchorRef}>
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => {
                 if (showDifficultyMenu) { setShowDifficultyMenu(false); return; }
                 difficultyAnchorRef.current?.measureInWindow((x, y, width, height) => {
@@ -832,6 +834,7 @@ export default function VocabularyScreen() {
 
           <View style={styles.newViewToggleGroup}>
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => handleCardViewChange('list')}
               style={[
                 styles.newGridToggle,
@@ -850,6 +853,7 @@ export default function VocabularyScreen() {
               />
             </TouchableOpacity>
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => handleCardViewChange('tile')}
               style={[
                 styles.newGridToggle,
@@ -1068,6 +1072,7 @@ export default function VocabularyScreen() {
             ]}
           >
             <TouchableOpacity
+              activeOpacity={0.85}
               style={[
                 styles.difficultyMenuItem,
                 { borderBottomColor: colors.border },
@@ -1083,6 +1088,7 @@ export default function VocabularyScreen() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
+              activeOpacity={0.85}
               style={[
                 styles.difficultyMenuItem,
                 { borderBottomColor: colors.border },
@@ -1118,6 +1124,7 @@ export default function VocabularyScreen() {
           >
             {[null, 1, 2, 3].map((lvl, i) => (
               <TouchableOpacity
+                activeOpacity={0.85}
                 key={i}
                 style={[
                   styles.difficultyMenuItem,
@@ -1150,6 +1157,7 @@ export default function VocabularyScreen() {
 
       {knownWordsAvailable && !selectionMode && !challengesOn && !pickForBattle && (
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={startLearnedMix}
           style={[
             styles.vocabRushFab,

@@ -131,6 +131,7 @@ const GrammarQuizExercise: React.FC<GrammarQuizExerciseProps> = ({
             }}
           >
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => onAnswerPress(option)}
               ref={isFirst ? firstOptionRef : undefined}
               onLayout={isFirst ? (e) => onFirstOptionLayout(e.nativeEvent.layout.y) : undefined}

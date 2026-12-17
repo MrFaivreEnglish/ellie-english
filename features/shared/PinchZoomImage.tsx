@@ -301,6 +301,7 @@ const PinchZoomImage: React.FC<Props> = ({
       </GestureDetector>
 
 <TouchableOpacity
+  activeOpacity={0.85}
   style={[
     styles.closeButton,
     {

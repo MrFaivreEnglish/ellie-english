@@ -65,6 +65,7 @@ export default function SearchBox({
           style={[styles.clear, scaled && { right: Math.round(18 * desktopScale), width: Math.round(40 * desktopScale) }]}
         >
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => onChange('')}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             accessibilityRole="button"

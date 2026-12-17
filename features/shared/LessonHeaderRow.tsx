@@ -68,6 +68,7 @@ const LessonHeaderRow: React.FC<LessonHeaderRowProps> = ({
       ]}
     >
       <TouchableOpacity
+        activeOpacity={0.85}
         onPress={onBack}
         accessibilityRole="button"
         accessibilityLabel={backLabel}

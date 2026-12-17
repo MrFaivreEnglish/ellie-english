@@ -43,6 +43,7 @@ const BackButton: React.FC<BackButtonProps> = ({
 
   return (
     <TouchableOpacity
+      activeOpacity={0.85}
       style={[
         styles.button,
         desktopScale > 1 && {

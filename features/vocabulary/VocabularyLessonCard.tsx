@@ -100,6 +100,7 @@ const VocabularyLessonCard = React.memo(({
     >
       <Animated.View style={cardPress.animatedStyle}>
         <TouchableOpacity
+          activeOpacity={0.85}
           style={[
             styles.lessonCard,
             getPanelStyle(colors, isDarkMode, 'soft'),

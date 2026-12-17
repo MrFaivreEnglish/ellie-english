@@ -72,6 +72,7 @@ class ErrorBoundaryBase extends React.Component<ErrorBoundaryProps & ReturnType<
           <View style={styles.actions}>
             {this.props.onBack && (
               <TouchableOpacity
+                activeOpacity={0.85}
                 accessibilityRole="button"
                 onPress={this.resetAndBack}
                 style={[styles.secondaryButton, { backgroundColor: colors.surface, borderColor: colors.border }]}
@@ -81,6 +82,7 @@ class ErrorBoundaryBase extends React.Component<ErrorBoundaryProps & ReturnType<
             )}
             {this.props.onRestart && (
               <TouchableOpacity
+                activeOpacity={0.85}
                 accessibilityRole="button"
                 onPress={this.resetAndRestart}
                 style={[styles.primaryButton, { backgroundColor: colors.buttonBackground, borderColor: colors.buttonBackground }]}
@@ -90,6 +92,7 @@ class ErrorBoundaryBase extends React.Component<ErrorBoundaryProps & ReturnType<
             )}
             {this.props.onHome && (
               <TouchableOpacity
+                activeOpacity={0.85}
                 accessibilityRole="button"
                 onPress={this.resetAndHome}
                 style={[styles.primaryButton, { backgroundColor: colors.buttonBackground, borderColor: colors.buttonBackground }]}

@@ -1074,6 +1074,7 @@ export default function TypingView({
               </WhenAnswer>
               {!strictMode && (
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={requestHint}
                 disabled={isAdvancing}
                 accessibilityRole="button"
@@ -1101,6 +1102,7 @@ export default function TypingView({
 
             <View style={[styles.checkButtonRow, { marginTop: checkButtonRowMarginTop }]}>
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={handlePreviousWordPress}
                 disabled={!canGoPrevious || isAdvancing}
                 accessibilityRole="button"
@@ -1121,6 +1123,7 @@ export default function TypingView({
               <WhenAnswer store={typedAnswerStore}>
                 {(hasText) => (
                   <TouchableOpacity
+                    activeOpacity={0.85}
                     onPress={onSubmit}
                     disabled={isAdvancing || !hasText}
                     style={[
@@ -1149,6 +1152,7 @@ export default function TypingView({
               </WhenAnswer>
 
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={handleNextWordPress}
                 disabled={!canGoNext || isAdvancing}
                 accessibilityRole="button"
@@ -1566,6 +1570,7 @@ export default function TypingView({
               </WhenAnswer>
               {!strictMode && (
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={requestHint}
                 disabled={isAdvancing}
                 accessibilityRole="button"
@@ -1593,6 +1598,7 @@ export default function TypingView({
 
             <View style={[styles.checkButtonRow, { marginTop: scaleValue(18, typingWebScale), justifyContent: 'space-between' }]}>
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={handlePreviousWordPress}
                 disabled={!canGoPrevious || isAdvancing}
                 accessibilityRole="button"
@@ -1615,6 +1621,7 @@ export default function TypingView({
               <WhenAnswer store={typedAnswerStore}>
                 {(hasText) => (
                   <TouchableOpacity
+                    activeOpacity={0.85}
                     onPress={onSubmit}
                     disabled={isAdvancing || !hasText}
                     style={[
@@ -1647,6 +1654,7 @@ export default function TypingView({
               </WhenAnswer>
 
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={handleNextWordPress}
                 disabled={!canGoNext || isAdvancing}
                 accessibilityRole="button"

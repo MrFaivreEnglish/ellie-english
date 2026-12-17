@@ -185,6 +185,7 @@ export default function MyWordsScreen() {
 
   const renderSpeaker = (text: string) => (
     <TouchableOpacity
+      activeOpacity={0.85}
       onPress={() => speak(text)}
       hitSlop={8}
       style={[styles.speakerButton, { backgroundColor: colors.background }]}
@@ -349,6 +350,7 @@ export default function MyWordsScreen() {
           )}
           {data.grammarAnswerCount > 0 && (
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => setShowGrammar((current) => !current)}
               accessibilityRole="button"
               accessibilityState={{ expanded: showGrammar }}
@@ -392,7 +394,7 @@ export default function MyWordsScreen() {
           accessibilityLabel="Search learnt words"
         />
         {!!search && (
-          <TouchableOpacity onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
+          <TouchableOpacity activeOpacity={0.85} onPress={() => setSearch('')} accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8}>
             <MaterialIcons name="close" size={20} color={muted} />
           </TouchableOpacity>
         )}

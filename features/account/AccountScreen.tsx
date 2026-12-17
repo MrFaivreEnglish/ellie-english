@@ -223,6 +223,7 @@ export default function AccountScreen() {
         </View>
         {session && (
           <TouchableOpacity
+            activeOpacity={0.85}
             onPress={() => navigation.navigate('Leaderboard')}
             style={[styles.leaderboardButton, { backgroundColor: colors.card, borderColor: colors.border }]}
             accessibilityRole="button"
@@ -246,6 +247,7 @@ export default function AccountScreen() {
 
       {session && (
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={confirmSignOut}
           disabled={isSyncing}
           style={[styles.signOutCard, getSoftShadow(isDarkMode, 'soft', colors.shadow, colors.visualStyle === 'pixel'), { backgroundColor: colors.card, borderColor: colors.danger }]}
@@ -271,6 +273,7 @@ export default function AccountScreen() {
 
       <View style={styles.accountSection}>
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={() => setIsAdvancedOpen((current) => !current)}
           style={[styles.advancedToggle, getSoftShadow(isDarkMode, 'soft', colors.shadow, colors.visualStyle === 'pixel'), { backgroundColor: colors.card, borderColor: colors.border }]}
           accessibilityRole="button"
@@ -310,6 +313,7 @@ export default function AccountScreen() {
                 </View>
               </View>
               <TouchableOpacity
+                activeOpacity={0.85}
                 onPress={confirmResetSavedProgress}
                 disabled={isSyncing}
                 style={[styles.resetWorkButton, warningButtonStyle]}
@@ -342,6 +346,7 @@ export default function AccountScreen() {
                   </View>
                 </View>
                 <TouchableOpacity
+                  activeOpacity={0.85}
                   onPress={confirmDeleteAccount}
                   disabled={isSyncing}
                   style={[styles.deleteButton, dangerButtonStyle]}

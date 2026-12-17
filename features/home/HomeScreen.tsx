@@ -358,6 +358,7 @@ export default function HomeScreen() {
     <>
       {session && (
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={() => navigation.navigate('Leaderboard')}
           style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
           accessibilityRole="button"
@@ -368,6 +369,7 @@ export default function HomeScreen() {
       )}
       {canOpenChallengesPage(session) && (
         <TouchableOpacity
+          activeOpacity={0.85}
           onPress={() => navigation.navigate('Play')}
           style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
           accessibilityRole="button"
@@ -377,6 +379,7 @@ export default function HomeScreen() {
         </TouchableOpacity>
       )}
       <TouchableOpacity
+        activeOpacity={0.85}
         onPress={() => navigation.navigate('Search')}
         style={[styles.headerSearchButton, { backgroundColor: colors.card, borderColor: colors.border }]}
         accessibilityRole="button"
@@ -413,6 +416,7 @@ export default function HomeScreen() {
           <View style={styles.headerRightGroup}>
             {isWide && headerButtons}
             <TouchableOpacity
+              activeOpacity={0.85}
               onPress={() => navigation.navigate('Account')}
               style={styles.accountPillWrap}
               accessibilityRole="button"

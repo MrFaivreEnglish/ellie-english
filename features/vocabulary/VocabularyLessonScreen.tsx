@@ -1086,6 +1086,7 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
 
                 return (
                   <TouchableOpacity
+                    activeOpacity={0.85}
                     key={cat}
                     onPress={() => toggleCategory(cat)}
                     accessibilityRole="button"

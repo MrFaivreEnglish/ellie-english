@@ -473,6 +473,7 @@ const GrammarTranslateExercise: React.FC<GrammarTranslateExerciseProps> = ({
             </View>
           </View>
           <TouchableOpacity
+            activeOpacity={0.85}
             accessibilityRole="button"
             accessibilityLabel="Check answer"
             accessibilityState={{ disabled }}

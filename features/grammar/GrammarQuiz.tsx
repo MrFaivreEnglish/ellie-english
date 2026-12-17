@@ -831,6 +831,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
 
                     return (
                       <TouchableOpacity
+                        activeOpacity={0.85}
                         key={contentMode}
                         onPress={() => setLessonContentMode(contentMode)}
                         accessibilityRole="button"
@@ -1058,6 +1059,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                 <Text style={[styles.gameOverText, { color: colors.text }]}>Oops! Too bad!</Text>
                 <Text style={[styles.gameOverSubText, { color: colors.text }]}>It's ok, you can do it!</Text>
                 <TouchableOpacity
+                  activeOpacity={0.85}
                   style={[
                     styles.gameModeButton,
                     {
