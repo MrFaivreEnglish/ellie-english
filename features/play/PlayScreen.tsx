@@ -51,6 +51,8 @@ export default function PlayScreen() {
 
   const rushXp = Math.min(rushWordCount ?? 0, MAX_VOCAB_RUSH_WORDS) * MAX_XP_PER_PAIR;
   const rushReady = (rushWordCount ?? 0) > 0;
+  const rushInk = rushReady ? RUSH.ink : colors.secondaryText;
+  const rushEdge = rushReady ? RUSH.edge : colors.border;
   const canJoin = !!session || GUEST_BATTLES_OPEN;
   const codeReady = isCompleteBattleCode(code);
 
@@ -74,7 +76,7 @@ export default function PlayScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <View style={[styles.column, wide && styles.columnWide]}>
-        <BackButton onPress={() => navigation.goBack()} />
+        <BackButton onPress={() => navigation.goBack()} style={styles.back} />
 
         <View style={styles.heading}>
           <Text style={[styles.title, { color: colors.text }]} accessibilityRole="header">Challenges</Text>
@@ -120,39 +122,37 @@ export default function PlayScreen() {
           <View style={wide ? styles.soloColumn : null}>
             <Text style={[styles.groupTitle, !wide && styles.soloLabel, { color: colors.text }]} accessibilityRole="header">On your own</Text>
             <Pressable
-              onPress={() => navigation.navigate('VocabRush')}
-              disabled={!rushReady}
+              onPress={() => (rushReady ? navigation.navigate('VocabRush') : navigation.navigate('MainTabs', { screen: 'Vocabulary' }))}
               accessibilityRole="button"
               accessibilityLabel={rushReady ? `Vocab Rush, up to ${rushXp} XP` : 'Vocab Rush'}
-              accessibilityHint={rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
-              accessibilityState={{ disabled: !rushReady }}
+              accessibilityHint={rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first. Opens Vocabulary'}
               style={({ pressed }) => [
                 styles.rush,
                 {
-                  backgroundColor: RUSH.fill,
-                  boxShadow: pressed ? `0px 1px 0px ${RUSH.edge}` : `0px 4px 0px ${RUSH.edge}`,
+                  backgroundColor: rushReady ? RUSH.fill : colors.card,
+                  boxShadow: pressed ? `0px 1px 0px ${rushEdge}` : `0px 4px 0px ${rushEdge}`,
                   transform: [{ translateY: pressed && !reducedMotion ? 3 : 0 }],
-                  opacity: rushReady ? 1 : 0.7,
                 },
+                !rushReady && { borderWidth: 2, borderColor: colors.border },
               ]}
             >
-              <View style={styles.rushIcon}>
-                <MaterialIcons name={rushReady ? 'bolt' : 'lock'} size={28} color={RUSH.ink} />
+              <View style={[styles.rushIcon, !rushReady && { backgroundColor: colors.surface }]}>
+                <MaterialIcons name={rushReady ? 'bolt' : 'lock'} size={28} color={rushInk} />
               </View>
               <View style={styles.bandCopy}>
                 <View style={styles.rushTitleRow}>
-                  <Text style={[styles.rushTitle, { color: RUSH.ink }]}>Vocab Rush</Text>
+                  <Text style={[styles.rushTitle, { color: rushReady ? RUSH.ink : colors.text }]}>Vocab Rush</Text>
                   {rushReady ? (
                     <View style={[styles.xpBadge, { backgroundColor: RUSH.badge }]}>
                       <Text style={styles.xpText} numberOfLines={1}>{`up to ${rushXp > 999 ? '999+' : rushXp} XP`}</Text>
                     </View>
                   ) : null}
                 </View>
-                <Text style={[styles.rushLine, { color: RUSH.ink }]}>
+                <Text style={[styles.rushLine, { color: rushInk }]}>
                   {rushReady ? 'Your learnt words, against the clock' : 'Learn a few words in Vocabulary first'}
                 </Text>
               </View>
-              {rushReady ? <MaterialIcons name="chevron-right" size={28} color={RUSH.ink} /> : null}
+              <MaterialIcons name="chevron-right" size={28} color={rushInk} />
             </Pressable>
           </View>
         </View>
@@ -165,6 +165,8 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   column: { width: '100%', maxWidth: 640, alignSelf: 'center', paddingHorizontal: 16 },
   columnWide: { maxWidth: 1180 },
+  // In line with the Back button of the other screens, which sit outside a padded column.
+  back: { marginLeft: -12 },
   wideRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 28 },
   battleColumn: { flex: 3, minWidth: 0 },
   soloColumn: { flex: 2, minWidth: 0 },

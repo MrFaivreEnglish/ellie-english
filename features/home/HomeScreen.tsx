@@ -47,7 +47,7 @@ import { hasBuiltInEdits } from '../lessons/builtInEditsSchema';
 import { filterGrammarCategories, flattenGrammarLessons } from '../packs/packLibrary';
 import { getActiveLibraryVocabIds, getActivePackSettings } from '../packs/packStorage';
 import { vocabularyLessons } from '../../content/lessons/vocabularyRegistry';
-import { DESIGN_ACCENTS } from '../shared/uiPrimitives';
+import { DESIGN_ACCENTS, TEXT_ON_PASTEL } from '../shared/uiPrimitives';
 import { freshSmallPillShadow } from '../shared/freshDirection';
 import {
   HOME_MENU_TEXT_COLOR,
@@ -503,11 +503,11 @@ export default function HomeScreen() {
                     fadeDuration={0}
                     accessibilityIgnoresInvertColors
                   />
-                  <Text style={[styles.tileTitle, !isWide && styles.tileTitleNarrow, { color: homeMenuTextColor }]} numberOfLines={isWide ? 1 : 2}>
+                  <Text style={[styles.tileTitle, !isWide && styles.tileTitleNarrow, { color: homeMenuTextColor }, TEXT_ON_PASTEL]} numberOfLines={isWide ? 1 : 2}>
                     {category.title}
                   </Text>
                 </View>
-                <Text style={[styles.tileDescription, !isWide && styles.tileDescriptionNarrow, { color: homeMenuTextColor }]} numberOfLines={2}>
+                <Text style={[styles.tileDescription, !isWide && styles.tileDescriptionNarrow, { color: homeMenuTextColor }, TEXT_ON_PASTEL]} numberOfLines={2}>
                   {category.description}
                 </Text>
                 {!!tileHighlights[category.route] && <LessonHighlightBadge kind={tileHighlights[category.route]!} />}

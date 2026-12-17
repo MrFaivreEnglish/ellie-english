@@ -109,6 +109,16 @@ describe('weekly goal', () => {
     expect(week.totalGoalDays).toBe(1);
     expect((await getStreak()).longestStreak).toBe(1);
   });
+
+  it('does not count the days before the first visit as missed', async () => {
+    store.ellie_first_visit_seen_v1 = '2026-03-11';
+    setDay('2026-03-13'); // a Friday
+    const week = await getGoalWeek();
+    expect(week.states.slice(0, 4)).toEqual(['before', 'before', 'missed', 'missed']);
+
+    store.ellie_first_visit_seen_v1 = '1';
+    expect((await getGoalWeek()).states[0]).toBe('missed');
+  });
 });
 
 describe('milestones', () => {

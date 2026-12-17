@@ -1,7 +1,6 @@
 import React from 'react';
 import {
   AccessibilityInfo,
-  ActivityIndicator,
   findNodeHandle,
   Platform,
   Pressable,
@@ -25,6 +24,7 @@ import { useAccount } from '../account/AccountContext';
 import { fetchLeaderboard, flushQueuedCloudUploads, isLeaderboardUnavailable, setLeaderboardHidden } from '../account/accountStorage';
 import { getWeekXp, syncDailyXpToCloud } from '../progress/dailyXpStorage';
 import {
+  BoardPlaceholder,
   boardSettledAfter,
   NearYouList,
   NudgeCard,
@@ -52,6 +52,7 @@ import {
 } from './leaderboardLogic';
 import { loadSeenBoard, saveSeenBoard } from './leaderboardStorage';
 import LeaderboardNamePrompt from './LeaderboardNamePrompt';
+import { isNetworkError } from '../shared/networkErrors';
 import { hasWeekResults, lastWeekRowLabel, shouldShowWeekResults, type WeekResults } from './weekResultsLogic';
 import { loadSeenResultsWeek, loadWeekResults, saveSeenResultsWeek } from './weekResultsStorage';
 import { PRESSED_SINK, PRESSED_DIM } from '../shared/uiPrimitives';
@@ -60,6 +61,13 @@ import { PRESSED_SINK, PRESSED_DIM } from '../shared/uiPrimitives';
 // toward the next one up. Ranking happens in Supabase (get_leaderboard); this screen draws it.
 
 const COLUMN_MAX_WIDTH = 560;
+
+const scopeSubtitle = (scope: LeaderboardScope) =>
+  scope === 'week' ? 'XP this week' : scope === 'year' ? 'XP this school year' : 'XP all time';
+
+const loadErrorMessage = (error: unknown) => (isNetworkError(error)
+  ? 'Check your internet connection, then try again.'
+  : 'Something went wrong on our side. Try again in a minute.');
 const BLUE = '#1A7FD4';
 const BLUE_EDGE = '#13609F';
 
@@ -181,7 +189,7 @@ export default function LeaderboardScreen() {
       if (nextScope === 'week') await syncDailyXpToCloud();
 
       const data = parseLeaderboard(await fetchLeaderboard(nextScope));
-      if (!data) throw new Error('The leaderboard answered in a way Ellie does not understand.');
+      if (!data) throw new Error('Unreadable leaderboard');
 
       const view = buildBoardView(data);
       let chip: NewXpChip | null = null;
@@ -218,7 +226,7 @@ export default function LeaderboardScreen() {
         setState({ status: 'unavailable' });
         return;
       }
-      setState({ status: 'error', message: error instanceof Error ? error.message : 'Something went wrong.' });
+      setState({ status: 'error', message: loadErrorMessage(error) });
     }
   }, [accountId, announce, isConfigured]);
 
@@ -234,7 +242,7 @@ export default function LeaderboardScreen() {
     } catch (error) {
       setState(isLeaderboardUnavailable(error)
         ? { status: 'unavailable' }
-        : { status: 'error', message: error instanceof Error ? error.message : 'Something went wrong.' });
+        : { status: 'error', message: loadErrorMessage(error) });
     } finally {
       setBusy(false);
     }
@@ -297,7 +305,7 @@ export default function LeaderboardScreen() {
           <View style={styles.cardHeader}>
             <Text style={[styles.cardTitle, { color: board.text }]} numberOfLines={1}>{LEADERBOARD_TITLE}</Text>
             <Text style={[styles.cardSub, { color: board.muted }]}>
-              {scope === 'week' ? 'XP this week' : scope === 'year' ? 'XP this school year' : 'XP all time'}
+              {scopeSubtitle(scope)}
             </Text>
           </View>
 
@@ -401,7 +409,15 @@ export default function LeaderboardScreen() {
   const renderContent = () => {
     switch (state.status) {
       case 'loading':
-        return <ActivityIndicator style={styles.loading} color={BLUE} accessibilityLabel="Loading the leaderboard" />;
+        return (
+          <View style={[styles.card, cardStyle]}>
+            <View style={styles.cardHeader}>
+              <Text style={[styles.cardTitle, { color: board.text }]} numberOfLines={1}>{LEADERBOARD_TITLE}</Text>
+              <Text style={[styles.cardSub, { color: board.muted }]}>{scopeSubtitle(scope)}</Text>
+            </View>
+            <BoardPlaceholder />
+          </View>
+        );
       case 'signedOut':
         return renderMessageCard(
           'Join the leaderboard',
@@ -479,7 +495,6 @@ const styles = StyleSheet.create({
   wrap: { width: '100%', maxWidth: COLUMN_MAX_WIDTH + 48, alignSelf: 'center' },
   column: { gap: 16, paddingTop: 8 },
   title: { fontSize: 30, fontWeight: '900' },
-  loading: { marginTop: 40 },
 
   tabs: { flexDirection: 'row', gap: 10, marginBottom: 4 },
   tab: {

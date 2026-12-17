@@ -31,7 +31,7 @@ import {
   normalizeChapterLinkOverrides,
   type ChapterLinkOverride,
 } from './chapterLinkStorage';
-import { getSoftShadow, uiRadii } from '../shared/uiPrimitives';
+import { getSoftShadow, PILL_ON_PASTEL, TEXT_ON_PASTEL, uiRadii } from '../shared/uiPrimitives';
 import { FRESH_COLORS } from '../shared/freshDirection';
 import type { Word } from '../../types/VocabularyTypes';
 import { getCustomChapters, type CustomChapter } from './customChapterStorage';
@@ -584,14 +584,14 @@ export default function LessonsScreen() {
               <Text style={styles.levelIcon}>{category.icon}</Text>
               {levelHighlight ? (
                 <View style={styles.levelTitleBlock}>
-                  <Text style={styles.levelTitle} numberOfLines={1}>{levelName(category.title)}</Text>
+                  <Text style={[styles.levelTitle, TEXT_ON_PASTEL]} numberOfLines={1}>{levelName(category.title)}</Text>
                   <LessonHighlightBadge kind={levelHighlight} variant="inline" style={styles.levelHighlightBadge} />
                 </View>
               ) : (
-                <Text style={styles.levelTitle} numberOfLines={1}>{levelName(category.title)}</Text>
+                <Text style={[styles.levelTitle, TEXT_ON_PASTEL]} numberOfLines={1}>{levelName(category.title)}</Text>
               )}
-              <View style={styles.levelCountPill}>
-                <Text style={styles.levelCountText}>
+              <View style={[styles.levelCountPill, PILL_ON_PASTEL]}>
+                <Text style={[styles.levelCountText, TEXT_ON_PASTEL]}>
                   {category.lessons.length} {category.lessons.length > 1 ? copy.chapterPlural : copy.chapterSingular}
                 </Text>
               </View>
@@ -847,9 +847,9 @@ export default function LessonsScreen() {
               accessibilityState={{ expanded: isOpen }}
             >
               <Text style={styles.levelIcon}>{category.icon}</Text>
-              <Text style={styles.levelTitle} numberOfLines={1}>{levelName(category.title)}</Text>
-              <View style={styles.levelCountPill}>
-                <Text style={styles.levelCountText}>
+              <Text style={[styles.levelTitle, TEXT_ON_PASTEL]} numberOfLines={1}>{levelName(category.title)}</Text>
+              <View style={[styles.levelCountPill, PILL_ON_PASTEL]}>
+                <Text style={[styles.levelCountText, TEXT_ON_PASTEL]}>
                   {category.resources.length} {category.resources.length > 1 ? copy.linkPlural : copy.linkSingular}
                 </Text>
               </View>
@@ -1013,7 +1013,6 @@ const styles = StyleSheet.create({
     borderRadius: uiRadii.pill,
     paddingHorizontal: 12,
     paddingVertical: 6,
-    backgroundColor: 'rgba(255,255,255,0.28)',
   },
   levelCountText: {
     color: 'white',

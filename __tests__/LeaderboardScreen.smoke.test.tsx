@@ -384,7 +384,7 @@ describe('LeaderboardScreen', () => {
     mockFetchLeaderboard.mockRejectedValueOnce(new Error('Network request failed'));
     const { findByText, getByLabelText } = render(<LeaderboardScreen />);
 
-    expect(await findByText('Network request failed')).toBeTruthy();
+    expect(await findByText('Check your internet connection, then try again.')).toBeTruthy();
     await act(async () => {
       fireEvent.press(getByLabelText('Try again'));
     });

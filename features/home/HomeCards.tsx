@@ -119,6 +119,7 @@ const describeDay = (name: string, state: DayState, isToday: boolean) => {
     case 'bonus': return `${when}, bonus day, +${BONUS_DAY_XP} XP`;
     case 'today': return `${when}, in progress`;
     case 'missed': return `${when}, missed`;
+    case 'before': return when;
     case 'bonusSlot': return `${when}, bonus day still open, +${BONUS_DAY_XP} XP`;
     default: return `${when}, not yet`;
   }
@@ -164,6 +165,9 @@ function DayCircle({ state, progress }: { state: DayState; progress: number }) {
         </Svg>
       </View>
     );
+  }
+  if (state === 'before') {
+    return <View style={[styles.dayCircle, { borderWidth: 1.5, borderColor: isDarkMode ? '#2C3340' : '#E2E8F0' }]} />;
   }
   if (state === 'missed') {
     return <View style={[styles.dayCircle, { backgroundColor: isDarkMode ? '#2C3340' : '#F1F5F9' }]} />;

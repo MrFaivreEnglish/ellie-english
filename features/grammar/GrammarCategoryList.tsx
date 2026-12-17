@@ -41,6 +41,8 @@ import {
   getStudySurfaceColors,
   uiRadii,
   withColorAlpha,
+  PILL_ON_PASTEL,
+  TEXT_ON_PASTEL,
 } from '../shared/uiPrimitives';
 import type { GrammarLesson } from '../../types/lessonTypes';
 import { useDesktopTypographyScale } from '../shared/DesktopTypography';
@@ -773,11 +775,11 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
             >
               <Text style={styles.categoryIcon}>{emoji}</Text>
               <View style={styles.categoryTitleBlock}>
-                <Text style={styles.categoryTitle}>{sub.title}</Text>
+                <Text style={[styles.categoryTitle, TEXT_ON_PASTEL]}>{sub.title}</Text>
                 {!!groupHighlight && <LessonHighlightBadge kind={groupHighlight} variant="inline" style={styles.groupHighlightBadge} />}
               </View>
-              <View style={styles.lessonCountPill}>
-                <Text style={styles.lessonCountText}>
+              <View style={[styles.lessonCountPill, PILL_ON_PASTEL]}>
+                <Text style={[styles.lessonCountText, TEXT_ON_PASTEL]}>
                   {lessons.length} {lessons.length > 1 ? copy.lessonPlural : copy.lessonSingular}
                 </Text>
               </View>
@@ -1283,12 +1285,9 @@ const styles = StyleSheet.create({
     height: 28,
     paddingHorizontal: 10,
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.24)',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 8,
-    borderWidth: 1.5,
-    borderColor: '#FFFFFF',
   },
   lessonCountText: {
     color: '#fff',

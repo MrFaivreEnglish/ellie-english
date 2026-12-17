@@ -1,4 +1,4 @@
-import type { ViewStyle } from 'react-native';
+import { Platform, type TextStyle, type ViewStyle } from 'react-native';
 import type { ThemeColors } from '../settings/ThemeContext';
 import { FRESH_COLORS, FRESH_COLORS_DARK } from './freshDirection';
 
@@ -481,3 +481,9 @@ export const getButtonTextColor = (
 export const PRESSED_DIM: ViewStyle = { opacity: 0.85 };
 export const PRESSED_SINK: ViewStyle = { transform: [{ translateY: 2 }] };
 export const PRESSED_SHRINK: ViewStyle = { transform: [{ scale: 0.97 }] };
+
+// White text on the pastel cards: a soft shadow keeps it readable without changing the colours.
+export const TEXT_ON_PASTEL: TextStyle = Platform.OS === 'web'
+  ? ({ textShadow: '0px 1px 2px rgba(0, 0, 0, 0.28)' } as TextStyle)
+  : { textShadowColor: 'rgba(0, 0, 0, 0.28)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 2 };
+export const PILL_ON_PASTEL: ViewStyle = { backgroundColor: 'rgba(0, 0, 0, 0.16)' };

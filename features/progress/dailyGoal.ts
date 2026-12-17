@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getFirstVisitDay } from '../home/firstVisitStorage';
 
 // The daily goal is 15 answers (grammar answers and vocabulary words both count). A day that
 // hits it is a "goal day"; the weekly goal is a number of goal days, and every goal day after
@@ -99,7 +100,8 @@ const writeDailyAnswer = async (now: Date) => {
   } catch {}
 };
 
-export type DayState = 'goal' | 'bonus' | 'today' | 'missed' | 'future' | 'bonusSlot';
+// before: a day of this week before the student's first visit, which is not a missed day.
+export type DayState = 'goal' | 'bonus' | 'today' | 'missed' | 'before' | 'future' | 'bonusSlot';
 
 export type GoalWeek = {
   states: DayState[];
@@ -116,7 +118,12 @@ export type GoalWeek = {
   totalGoalDays: number;
 };
 
-export const buildGoalWeek = (counts: DailyAnswerCounts, weeklyGoal: number, now = new Date()): GoalWeek => {
+export const buildGoalWeek = (
+  counts: DailyAnswerCounts,
+  weeklyGoal: number,
+  now = new Date(),
+  firstVisitDay: string | null = null
+): GoalWeek => {
   const { keys, todayIndex } = getCurrentWeekKeys(now);
   const goalDays = keys.map((key) => (counts[key] ?? 0) >= DAILY_GOAL);
   const bonusFlags = getBonusFlags(goalDays, weeklyGoal);
@@ -128,7 +135,7 @@ export const buildGoalWeek = (counts: DailyAnswerCounts, weeklyGoal: number, now
     if (bonusFlags[index]) return 'bonus';
     if (goalDays[index]) return 'goal';
     if (index === todayIndex) return 'today';
-    if (index < todayIndex) return 'missed';
+    if (index < todayIndex) return firstVisitDay && keys[index] < firstVisitDay ? 'before' : 'missed';
     return goalReached ? 'bonusSlot' : 'future';
   });
 
@@ -146,5 +153,6 @@ export const buildGoalWeek = (counts: DailyAnswerCounts, weeklyGoal: number, now
 };
 
 export const getGoalWeek = async (): Promise<GoalWeek> => {
-  return buildGoalWeek(await getDailyAnswerCounts(), WEEKLY_GOAL);
+  const [counts, firstVisitDay] = await Promise.all([getDailyAnswerCounts(), getFirstVisitDay()]);
+  return buildGoalWeek(counts, WEEKLY_GOAL, new Date(), firstVisitDay);
 };

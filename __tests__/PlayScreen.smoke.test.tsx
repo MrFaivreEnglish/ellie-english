@@ -80,12 +80,13 @@ describe('PlayScreen', () => {
     expect(mockNavigate).toHaveBeenLastCalledWith('Battle', { code: 'K7QPZ', join: true });
   });
 
-  it('keeps Vocab Rush locked until some words are learnt', async () => {
+  it('keeps Vocab Rush locked until some words are learnt, and sends the player to Vocabulary', async () => {
     const { getByLabelText, getByText } = await renderPlay();
 
     expect(getByText('Learn a few words in Vocabulary first')).toBeTruthy();
     fireEvent.press(getByLabelText('Vocab Rush'));
-    expect(mockNavigate).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalledWith('VocabRush');
+    expect(mockNavigate).toHaveBeenCalledWith('MainTabs', { screen: 'Vocabulary' });
   });
 
   it('lets a signed-out player join with a code, and asks them to sign in to start one', async () => {

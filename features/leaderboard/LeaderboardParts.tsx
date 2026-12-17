@@ -594,3 +594,34 @@ const styles = StyleSheet.create({
   nudgeStarGlyph: { color: '#FFE27A', fontSize: 18, lineHeight: 22 },
   nudgeText: { flex: 1, fontSize: 15, fontWeight: '800' },
 });
+
+// Drawn while the board loads, the same size as the board, so nothing jumps when it arrives.
+export function BoardPlaceholder({ rows = 3 }: { rows?: number }) {
+  const board = useBoardColors();
+  const block = board.rowBackground;
+  return (
+    <View accessible accessibilityLabel="Loading the leaderboard" accessibilityRole="progressbar">
+      <View style={placeholderStyles.podium}>
+        {[2, 1, 3].map((place) => (
+          <View key={place} style={styles.podiumColumn}>
+            <View style={styles.podiumTop}>
+              <View style={[placeholderStyles.avatar, { backgroundColor: block }]} />
+              <View style={[placeholderStyles.line, { backgroundColor: block }]} />
+            </View>
+            <View style={[styles.podiumBar, { height: PODIUM_BAR_HEIGHTS[place - 1], backgroundColor: block }]} />
+          </View>
+        ))}
+      </View>
+      {Array.from({ length: rows }, (_, index) => (
+        <View key={index} style={[placeholderStyles.row, { backgroundColor: block }]} />
+      ))}
+    </View>
+  );
+}
+
+const placeholderStyles = StyleSheet.create({
+  podium: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, minHeight: 190, marginBottom: 20 },
+  avatar: { width: 44, height: 44, borderRadius: 22 },
+  line: { width: 56, height: 12, borderRadius: 6, marginBottom: 20 },
+  row: { height: ROW_HEIGHT, borderRadius: 14, marginBottom: ROW_GAP },
+});

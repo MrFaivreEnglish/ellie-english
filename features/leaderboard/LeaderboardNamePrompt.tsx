@@ -5,6 +5,7 @@ import { looksLikeEmail } from '../shared/looksLikeEmail';
 import { useBoardColors } from './LeaderboardParts';
 import { maskIdentifier } from './leaderboardLogic';
 import { PRESSED_DIM } from '../shared/uiPrimitives';
+import { isNetworkError } from '../shared/networkErrors';
 
 // Shown to a student whose name is an e-mail address: the board shows only an initial for them, so they are
 // asked for a nickname. The explanation is in French (the students' language); button labels stay English.
@@ -42,7 +43,9 @@ export default function LeaderboardNamePrompt({ currentName, onSave }: Props) {
     try {
       await onSave(nickname);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Impossible d’enregistrer ce pseudo. Réessaie.');
+      setMessage(isNetworkError(error) || !(error instanceof Error)
+        ? 'Impossible d’enregistrer ce pseudo. Vérifie ta connexion et réessaie.'
+        : error.message);
     } finally {
       setSaving(false);
     }
