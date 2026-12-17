@@ -4,6 +4,7 @@ import Text, { ThemedTextInput as TextInput } from '../shared/ThemedText';
 import { looksLikeEmail } from '../shared/looksLikeEmail';
 import { useBoardColors } from './LeaderboardParts';
 import { maskIdentifier } from './leaderboardLogic';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 // Shown to a student whose name is an e-mail address: the board shows only an initial for them, so they are
 // asked for a nickname. The explanation is in French (the students' language); button labels stay English.
@@ -85,7 +86,7 @@ export default function LeaderboardNamePrompt({ currentName, onSave }: Props) {
         </Pressable>
         <Pressable
           onPress={() => setDismissed(true)}
-          style={styles.later}
+          style={({ pressed }) => [styles.later, pressed && PRESSED_DIM]}
           accessibilityRole="button"
           accessibilityLabel="Not now"
         >

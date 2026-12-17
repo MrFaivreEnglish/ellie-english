@@ -31,6 +31,8 @@ let seen: SeenHighlights = NOT_LOADED;
 let seenBeforeLoad: SeenHighlights = {};
 let loadStarted = false;
 const listeners = new Set<() => void>();
+// A student who started using Ellie after a lesson was updated never saw the old version.
+let firstVisitDay: string | null = null;
 
 const emit = () => listeners.forEach((listener) => listener());
 
@@ -85,6 +87,7 @@ const computeKind = (
 ): LessonHighlightKind | undefined => {
   const highlight = lessonHighlights[section]?.[id];
   if (!highlight || !isActive(highlight.since, now)) return undefined;
+  if (highlight.kind === 'updated' && firstVisitDay && highlight.since <= firstVisitDay) return undefined;
 
   // ISO dates compare correctly as strings.
   const seenOn = seenMap[`${section}:${id}`];
@@ -172,6 +175,14 @@ export const markLessonHighlightSeen = (section: LessonHighlightSection, lesson:
   AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(seen)).catch(() => {
     // Not critical: the badge just shows again next launch.
   });
+};
+
+export const setFirstVisitDay = (day: string) => {
+  if (firstVisitDay === day) return;
+  firstVisitDay = day;
+  if (seen === NOT_LOADED) return;
+  seen = { ...seen };
+  emit();
 };
 
 // Re-renders the caller whenever a lesson is marked seen anywhere in the app.

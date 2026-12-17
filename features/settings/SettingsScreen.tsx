@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getMenuCopy } from '../shared/menuCopy';
 import { ENABLE_SHINY_ELLIE_COLOR_MODE } from '../../lib/featureFlags';
 import { hapticsAreSupported } from '../shared/haptics';
-import { getButtonStyle, getButtonTextColor, getPixelSurfaceStyle, withColorAlpha } from '../shared/uiPrimitives';
+import { getButtonStyle, getButtonTextColor, getPixelSurfaceStyle, withColorAlpha, PRESSED_DIM } from '../shared/uiPrimitives';
 import { getDesktopContentMaxWidth, getDesktopTypographyScale, getTopSafeAreaInset, isDesktopWebWidth, NARROW_TRAY_WIDTH } from '../shared/responsiveLayout';
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import ClassCodeCard from '../packs/ClassCodeCard';
@@ -214,9 +214,10 @@ export default function SettingsScreen() {
             <Pressable
               key={option.value}
               onPress={() => onValueChange(option.value)}
-              style={[
+              style={({ pressed }) => [
                 styles.segmentedButton,
                 isActive && { backgroundColor: colors.buttonBackground },
+                pressed && PRESSED_DIM,
               ]}
               accessibilityRole="button"
               accessibilityState={{ selected: isActive }}
@@ -553,7 +554,7 @@ export default function SettingsScreen() {
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel="Mentions légales et confidentialité"
-          style={styles.legalLink}
+          style={({ pressed }) => [styles.legalLink, pressed && PRESSED_DIM]}
         >
           <Text style={[styles.legalLinkText, { color: colors.primary }]}>Mentions légales et confidentialité</Text>
         </Pressable>
@@ -686,6 +687,7 @@ const styles = StyleSheet.create({
     marginHorizontal: 16,
     borderRadius: 18,
     borderWidth: 1,
+    overflow: 'hidden',
     boxShadow: '0px 4px 10px rgba(0,0,0,0.06)',
   },
   subsectionTitle: {
@@ -708,6 +710,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
+    // The card clips the last row's divider, so it never doubles the card's own border.
+    marginBottom: -StyleSheet.hairlineWidth,
   },
   settingTextContainer: {
     flexDirection: 'row',

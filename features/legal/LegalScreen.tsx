@@ -10,6 +10,7 @@ import { useTheme } from '../settings/ThemeContext';
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import { getDesktopContentMaxWidth, getTopSafeAreaInset, isDesktopWebWidth } from '../shared/responsiveLayout';
 import { LEGAL_NOTICE, LEGAL_UPDATED_ON } from '../../content/legal/legalNotice';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 export default function LegalScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -62,7 +63,7 @@ export default function LegalScreen() {
               onPress={() => navigation.navigate('OpenSourceLicenses')}
               accessibilityRole="button"
               accessibilityLabel="Licences open source"
-              style={[styles.card, styles.linkRow, { backgroundColor: colors.card, borderColor: colors.border }]}
+              style={({ pressed }) => [styles.card, styles.linkRow, { backgroundColor: colors.card, borderColor: colors.border }, pressed && PRESSED_DIM]}
             >
               <MaterialIcons name="code" size={22} color={colors.primary} />
               <Text style={[styles.sectionTitle, styles.linkText, { color: colors.text }]}>Licences open source</Text>

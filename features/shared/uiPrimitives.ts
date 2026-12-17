@@ -299,7 +299,7 @@ export const getGrammarGameColors = (colors: ThemeColors, isDarkMode: boolean) =
   feedbackText: '#FFFFFF',
 
   selectedWordText: '#FFFFFF',
-  checkButtonBg: colors.primary,
+  checkButtonBg: colors.buttonBackground ?? colors.primary,
   buttonBackground: colors.buttonBackground ?? colors.primary,
   buttonText: colors.buttonText,
 });
@@ -477,3 +477,7 @@ export const getButtonTextColor = (
   isDarkMode: boolean,
   tone: ButtonTone = 'primary'
 ) => getButtonToneColors(colors, isDarkMode, tone).text;
+
+export const PRESSED_DIM: ViewStyle = { opacity: 0.85 };
+export const PRESSED_SINK: ViewStyle = { transform: [{ translateY: 2 }] };
+export const PRESSED_SHRINK: ViewStyle = { transform: [{ scale: 0.97 }] };

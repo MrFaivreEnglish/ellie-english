@@ -54,6 +54,7 @@ import { loadSeenBoard, saveSeenBoard } from './leaderboardStorage';
 import LeaderboardNamePrompt from './LeaderboardNamePrompt';
 import { hasWeekResults, lastWeekRowLabel, shouldShowWeekResults, type WeekResults } from './weekResultsLogic';
 import { loadSeenResultsWeek, loadWeekResults, saveSeenResultsWeek } from './weekResultsStorage';
+import { PRESSED_SINK, PRESSED_DIM } from '../shared/uiPrimitives';
 
 // "Podium + the kids near you": the top three, the places around the student, and a nudge
 // toward the next one up. Ranking happens in Supabase (get_leaderboard); this screen draws it.
@@ -364,7 +365,7 @@ export default function LeaderboardScreen() {
             <Pressable
               onPress={() => void changeHidden(false)}
               disabled={busy}
-              style={styles.linkButton}
+              style={({ pressed }) => [styles.linkButton, pressed && PRESSED_DIM]}
               accessibilityRole="button"
               accessibilityLabel="Show me on the leaderboard again"
             >
@@ -384,7 +385,7 @@ export default function LeaderboardScreen() {
               <Pressable
                 onPress={() => void changeHidden(true)}
                 disabled={busy}
-                style={styles.linkButton}
+                style={({ pressed }) => [styles.linkButton, pressed && PRESSED_DIM]}
                 accessibilityRole="button"
                 accessibilityLabel="Hide me from the leaderboard"
               >
@@ -440,11 +441,12 @@ export default function LeaderboardScreen() {
                   <Pressable
                     key={item.id}
                     onPress={() => setScope(item.id)}
-                    style={[
+                    style={({ pressed }) => [
                       styles.tab,
                       selected
                         ? { backgroundColor: BLUE, boxShadow: `0px 3px 0px ${BLUE_EDGE}` }
                         : { backgroundColor: board.card, boxShadow: `0px 3px 0px ${board.shadow}` },
+                      pressed && PRESSED_SINK,
                     ]}
                     accessibilityRole="tab"
                     accessibilityState={{ selected }}

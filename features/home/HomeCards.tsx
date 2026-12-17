@@ -5,6 +5,7 @@ import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from '../settings/ThemeContext';
 import { BONUS_DAY_XP, type DayState, type GoalWeek } from '../progress/dailyGoal';
 import type { Word } from '../../types/VocabularyTypes';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 // The presentational blocks of the Home screen (see HANDOFF-home.md). They only draw what
 // HomeScreen hands them; all the data and routing stays there.
@@ -39,7 +40,7 @@ export function MilestoneBanner({ milestone, nextMilestone, sampleWords, extraCo
     <View style={[styles.banner, { backgroundColor: TEAL, boxShadow: `0px 4px 0px ${TEAL_EDGE}` }]}>
       <Pressable
         onPress={onOpen}
-        style={styles.bannerBody}
+        style={({ pressed }) => [styles.bannerBody, pressed && PRESSED_DIM]}
         accessibilityRole="button"
         accessibilityLabel={`You have learnt ${milestone} words. Open My dictionary`}
       >
@@ -190,7 +191,10 @@ export function WeekCard({ week, compact = false }: { week: GoalWeek; compact?: 
             {compact ? `Goal reached! ★ +${BONUS_DAY_XP} XP` : `Goal reached! ★ +${BONUS_DAY_XP} XP per extra day`}
           </Text>
         ) : (
-          <Text style={[styles.weekStatus, { color: '#C2483A' }]} numberOfLines={1}>
+          <Text
+            style={[styles.weekStatus, { color: week.daysHit === 0 ? colors.secondaryText : isDarkMode ? '#FF9B8C' : '#C2483A' }]}
+            numberOfLines={1}
+          >
             {week.daysHit} of {week.goal} days
           </Text>
         )}

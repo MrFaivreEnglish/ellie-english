@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View, type NativeScrollEvent, type N
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import ImageWithCredit from '../shared/ImageWithCredit';
 import type { GrammarLessonImageCard } from './useGrammarLessonMedia';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 interface MixedImageCarouselProps {
   cards: GrammarLessonImageCard[];
@@ -78,7 +79,7 @@ export default function MixedImageCarousel({
       {showArrows && index > 0 && (
         <Pressable
           onPress={() => goTo(index - 1)}
-          style={[styles.arrow, styles.arrowLeft, { width: arrowSize, height: arrowSize, borderRadius: arrowSize / 2 }]}
+          style={({ pressed }) => [styles.arrow, styles.arrowLeft, { width: arrowSize, height: arrowSize, borderRadius: arrowSize / 2 }, pressed && PRESSED_DIM]}
           accessibilityRole="button"
           accessibilityLabel="Previous lesson image"
         >
@@ -88,7 +89,7 @@ export default function MixedImageCarousel({
       {showArrows && index < lastIndex && (
         <Pressable
           onPress={() => goTo(index + 1)}
-          style={[styles.arrow, styles.arrowRight, { width: arrowSize, height: arrowSize, borderRadius: arrowSize / 2 }]}
+          style={({ pressed }) => [styles.arrow, styles.arrowRight, { width: arrowSize, height: arrowSize, borderRadius: arrowSize / 2 }, pressed && PRESSED_DIM]}
           accessibilityRole="button"
           accessibilityLabel="Next lesson image"
         >

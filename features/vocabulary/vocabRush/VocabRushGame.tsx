@@ -15,6 +15,7 @@ import VocabularyCompletionModal from '../VocabularyCompletionModal';
 import { fontFamilyForWeight } from './vocabRushFonts';
 import type { Word } from '../../../types/VocabularyTypes';
 import { getBottomSafeAreaInset, getWebLessonScale } from '../../shared/responsiveLayout';
+import { PRESSED_DIM, PRESSED_SHRINK } from '../../shared/uiPrimitives';
 
 const BOARD_SIZE = 6;
 
@@ -613,7 +614,7 @@ export default function VocabRushGame({
       <Animated.View key={slotKey} style={[{ width: cardWidth, height: cardHeight }, animatedStyle]}>
         <Pressable
           onPress={() => handleCardPress(column, index)}
-          style={[
+          style={({ pressed }) => [
             styles.card,
             { width: '100%', height: '100%' },
             isMatched
@@ -625,6 +626,7 @@ export default function VocabRushGame({
                 : [styles.cardDefault, { backgroundColor: colors.cardBg }],
             isDimmed && styles.cardDimmed,
             Platform.OS === 'web' && ({ cursor: 'pointer' } as any),
+            pressed && PRESSED_SHRINK,
           ]}
         >
           <Text
@@ -655,7 +657,7 @@ export default function VocabRushGame({
         <View style={styles.headerRow}>
           <Pressable
             onPress={onBack}
-            style={[styles.backButton, { width: backButtonSize, height: backButtonSize, backgroundColor: colors.cardBg }]}
+            style={({ pressed }) => [styles.backButton, { width: backButtonSize, height: backButtonSize, backgroundColor: colors.cardBg }, pressed && PRESSED_DIM]}
             accessibilityRole="button"
             accessibilityLabel="Go back"
           >
@@ -668,6 +670,7 @@ export default function VocabRushGame({
         <View style={[styles.statsRow, { gap: statsGap, marginTop: statsMarginTop }]}>
           <Pressable
             onPress={() => setPickerVisible(true)}
+            style={({ pressed }) => pressed && PRESSED_DIM}
             accessibilityRole="button"
             accessibilityLabel="Change speed"
           >
@@ -694,9 +697,10 @@ export default function VocabRushGame({
             accessibilityRole="button"
             accessibilityLabel={comboBonusActive ? '1.5x combo bonus active' : 'Activate 1.5x combo bonus'}
             accessibilityState={{ disabled: !comboBonusAvailable }}
-            style={[
+            style={({ pressed }) => [
               styles.comboBonusButton,
               { backgroundColor: colors.timerRed, opacity: comboBonusActive ? 0.85 : 1 },
+              pressed && PRESSED_SHRINK,
             ]}
           >
             <Text style={styles.comboBonusButtonText}>
@@ -775,7 +779,7 @@ export default function VocabRushGame({
             {mode !== null && (
               <Pressable
                 onPress={() => setPickerVisible(false)}
-                style={[styles.pickerClose, { backgroundColor: colors.progressTrack }]}
+                style={({ pressed }) => [styles.pickerClose, { backgroundColor: colors.progressTrack }, pressed && PRESSED_DIM]}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel"
               >
@@ -791,11 +795,12 @@ export default function VocabRushGame({
                   <Pressable
                     key={m.key}
                     onPress={() => startGame(m.key)}
-                    style={[
+                    style={({ pressed }) => [
                       styles.pickerModeButton,
                       { backgroundColor: colors.pickerButtonBg, borderColor: colors.progressTrack },
                       m.key === 'impossible' && !isActive && { borderColor: m.accent },
                       isActive && { backgroundColor: m.accent, borderColor: m.accent },
+                      pressed && PRESSED_SHRINK,
                     ]}
                   >
                     <View style={styles.pickerModeLeft}>

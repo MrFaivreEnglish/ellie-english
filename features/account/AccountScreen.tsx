@@ -217,8 +217,8 @@ export default function AccountScreen() {
           </Text>
           <Text style={[styles.subtitle, { color: colors.secondaryText }]}>
             {session
-              ? `${accountName || `@${session.user.username}`} - online backup ready`
-              : 'Local profile - online backup optional.'}
+              ? `${accountName || `@${session.user.username}`} · online backup ready`
+              : 'Local profile · online backup optional'}
           </Text>
         </View>
         {session && (

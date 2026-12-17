@@ -438,7 +438,7 @@ export default function HomeScreen() {
                   styles.levelBadge,
                   isAccountMaster
                     ? { backgroundColor: isDarkMode ? colors.warningSoft : '#FFF7D7' }
-                    : { backgroundColor: colors.primary },
+                    : { backgroundColor: colors.buttonBackground },
                   freshSmallPillShadow(isAccountMaster ? colors.warning : DESIGN_ACCENTS.blue.shadow),
                 ]}
               >
@@ -589,8 +589,8 @@ const styles = StyleSheet.create({
   },
   tileTitleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, maxWidth: '100%' },
   tileTitleRowNarrow: { flexDirection: 'column', gap: 6 },
-  tileDescription: { fontWeight: '600', fontSize: 15, lineHeight: 20, opacity: 0.9, textAlign: 'center' },
-  tileDescriptionNarrow: { fontSize: 12.5, lineHeight: 16 },
+  tileDescription: { fontWeight: '600', fontSize: 15, lineHeight: 20, minHeight: 40, opacity: 0.9, textAlign: 'center' },
+  tileDescriptionNarrow: { fontSize: 12.5, lineHeight: 16, minHeight: 32 },
   tileTitleNarrow: { fontSize: 18 },
   tileNarrow: { minHeight: 156, paddingHorizontal: 10, paddingVertical: 18 },
   tileIcon: { width: 40, height: 40 },

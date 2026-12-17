@@ -17,6 +17,7 @@ import { typedAnswerIsClose, typedAnswerMatches } from '../vocabulary/useTypingG
 import { recordReviewMistake } from '../vocabulary/reviewWordsStorage';
 import { useSecondsLeft } from './BattleParts';
 import { formatCountdown, type BattleGame, type BattleWord } from './battleLogic';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 // After this many wrong tries on a word, its answer is shown to copy.
 const TRIES_BEFORE_ANSWER = 3;
@@ -223,7 +224,7 @@ export default function BattleWritingGame({ game, onFinished }: { game: BattleGa
         disabled={!typed.trim()}
         accessibilityRole="button"
         accessibilityLabel="Check"
-        style={[styles.checkButton, { backgroundColor: checkColour, opacity: typed.trim() ? 1 : 0.55 }]}
+        style={({ pressed }) => [styles.checkButton, { backgroundColor: checkColour, opacity: typed.trim() ? 1 : 0.55 }, pressed && PRESSED_DIM]}
       >
         <MaterialIcons name="check" size={17} color="#FFFFFF" />
         <Text style={styles.checkText}>Check</Text>

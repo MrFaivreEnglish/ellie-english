@@ -66,7 +66,7 @@ export function BattleBanner({
   compact?: boolean;
 }) {
   return (
-    <View style={[styles.banner, compact && styles.bannerCompact, { backgroundColor: BATTLE_COLORS.button, boxShadow: `0px 5px 0px ${BATTLE_COLORS.edge}` }]}>
+    <View style={[styles.banner, compact && styles.bannerCompact, { backgroundColor: BATTLE_COLORS.button }]}>
       <View style={[styles.bannerBubble, styles.bannerBubbleBig]} />
       <View style={[styles.bannerBubble, styles.bannerBubbleSmall]} />
       <View style={[styles.bannerIcon, compact && styles.bannerIconCompact]}>

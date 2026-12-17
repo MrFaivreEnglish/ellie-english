@@ -155,11 +155,11 @@ export const getLevelDisplayLabel = (level: number) => {
   const safeLevel = Math.max(1, normalizeXP(level));
 
   if (safeLevel === MASTER_LEVEL_START) {
-    return `Level ${safeLevel} - Ellie Master`;
+    return `Level ${safeLevel} · Ellie Master`;
   }
 
   if (safeLevel > MASTER_LEVEL_START) {
-    return `Level ${safeLevel} - ${getMasterTierLabel(safeLevel)}`;
+    return `Level ${safeLevel} · ${getMasterTierLabel(safeLevel)}`;
   }
 
   return `Level ${safeLevel}`;

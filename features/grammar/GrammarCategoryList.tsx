@@ -693,7 +693,7 @@ const GrammarCategoryList: React.FC<{ onSelectLesson: (lesson: GrammarLesson) =>
                 ]}
                 numberOfLines={1}
               >
-                {selectionMode ? copy.cancelSelection : copy.selectLessons}
+                {selectionMode ? copy.cancelSelection : windowWidth < 600 ? 'Select' : copy.selectLessons}
               </Text>
             </TouchableOpacity>
             )}
@@ -1035,7 +1035,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 7,
     minHeight: 42,
-    maxWidth: 174,
     paddingHorizontal: 12,
   },
   headerSelectButtonCompact: {

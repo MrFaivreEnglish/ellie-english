@@ -8,6 +8,7 @@ import BackButton from '../shared/BackButton';
 import { useTheme } from '../settings/ThemeContext';
 import { DesktopTypographyProvider } from '../shared/DesktopTypography';
 import { getDesktopContentMaxWidth, getTopSafeAreaInset, isDesktopWebWidth } from '../shared/responsiveLayout';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 type LicensePackage = { name: string; version: string; license: string; text: number };
 type Licenses = { packages: LicensePackage[]; texts: string[] };
@@ -60,7 +61,7 @@ export default function OpenSourceLicensesScreen() {
               accessibilityRole="button"
               accessibilityState={{ expanded: isOpen }}
               accessibilityLabel={`${item.name}, ${item.license}`}
-              style={[styles.row, { backgroundColor: colors.card, borderColor: colors.border }]}
+              style={({ pressed }) => [styles.row, { backgroundColor: colors.card, borderColor: colors.border }, pressed && PRESSED_DIM]}
             >
               <View style={styles.rowHeader}>
                 <View style={styles.rowCopy}>

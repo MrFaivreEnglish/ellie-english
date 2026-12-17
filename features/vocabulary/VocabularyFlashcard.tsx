@@ -25,6 +25,7 @@ import Animated, {
 
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { useEnglishSpeech } from '../shared/useEnglishSpeech';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 interface FlashcardProps {
   words: Word[];
@@ -1064,7 +1065,7 @@ export default function VocabularyFlashcard({
             <Pressable
               onPress={onMarkKnown}
               disabled={isCurrentWordKnown || !currentWordReadyToMarkKnown}
-              style={[
+              style={({ pressed }) => [
                 styles.knownButton,
                 {
                   minWidth: scaleValue(136, controlScale),
@@ -1078,6 +1079,7 @@ export default function VocabularyFlashcard({
                   backgroundColor: isCurrentWordKnown || !currentWordReadyToMarkKnown ? colors.borderStrong : confirmKnownBg,
                   borderColor: isCurrentWordKnown || !currentWordReadyToMarkKnown ? colors.borderStrong : confirmKnownBorder,
                 },
+                pressed && PRESSED_DIM,
               ]}
             >
               <MaterialIcons

@@ -846,7 +846,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                             gap: scaleValue(5, webLessonScale),
                             borderRadius: scaleValue(100, webLessonScale),
                           },
-                          selected && { backgroundColor: colors.primary },
+                          selected && { backgroundColor: colors.buttonBackground },
                         ]}
                       >
                         <MaterialIcons

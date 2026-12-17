@@ -171,7 +171,7 @@ export default function SearchScreen() {
           )}
         </View>
         <View style={styles.rowCopy}>
-          {renderHighlighted(hit.title, [styles.rowTitle, { color: colors.text }], 1)}
+          {renderHighlighted(hit.title, [styles.rowTitle, { color: colors.text }], 2)}
           <Text style={[styles.rowMeta, { color: colors.secondaryText }]}>
             {hit.type === 'grammar' ? 'Grammar lesson' : 'Vocabulary lesson'}
           </Text>
@@ -194,8 +194,8 @@ export default function SearchScreen() {
         accessibilityLabel={`Open lesson ${hit.lessonTitle}, ${hit.word.english}, ${hit.word.french}${isLearnt ? ', saved' : ''}`}
       >
         <View style={styles.rowCopy}>
-          {renderHighlighted(hit.word.french, [styles.wordFrench, { color: colors.text }], 1)}
-          {renderHighlighted(hit.word.english, [styles.wordEnglish, { color: colors.secondaryText }], 1)}
+          {renderHighlighted(hit.word.french, [styles.wordFrench, { color: colors.text }], 2)}
+          {renderHighlighted(hit.word.english, [styles.wordEnglish, { color: colors.secondaryText }], 2)}
           <Text style={[styles.rowMeta, { color: colors.secondaryText }]} numberOfLines={1}>{hit.lessonTitle}</Text>
         </View>
         {isLearnt && (

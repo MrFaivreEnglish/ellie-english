@@ -851,7 +851,7 @@ export default function VocabularyCompletionModal({
                             height: Math.round(36 * desktopScale),
                             borderRadius: Math.round(18 * desktopScale),
                           },
-                          { backgroundColor: colors.primary },
+                          { backgroundColor: colors.buttonBackground },
                         ]}>
                           <Text style={[styles.levelCircleText, { color: colors.buttonText }]}>{displayedCurrentLevel}</Text>
                         </View>

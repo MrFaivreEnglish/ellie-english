@@ -5,6 +5,7 @@ import * as Updates from 'expo-updates';
 import { useTheme } from '../settings/ThemeContext';
 import Text from '../shared/ThemedText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
+import { PRESSED_DIM } from '../shared/uiPrimitives';
 
 // Students install the APK by hand, so an OTA update is the only way a fix
 // reaches them. fallbackToCacheTimeout is 0 (startup never waits on the
@@ -54,7 +55,7 @@ export default function UpdateBanner() {
           },
         ]}
       >
-        <View style={[styles.iconBubble, { backgroundColor: colors.primary }]}>
+        <View style={[styles.iconBubble, { backgroundColor: colors.buttonBackground }]}>
           <MaterialIcons name="cloud-download" size={22} color={colors.card} />
         </View>
 
@@ -72,7 +73,7 @@ export default function UpdateBanner() {
           disabled={reloading}
           accessibilityRole="button"
           accessibilityLabel="Restart to apply the new version"
-          style={[styles.button, { backgroundColor: colors.primary, opacity: reloading ? 0.6 : 1 }]}
+          style={({ pressed }) => [styles.button, { backgroundColor: colors.buttonBackground, opacity: reloading ? 0.6 : 1 }, pressed && PRESSED_DIM]}
         >
           <Text style={[styles.buttonLabel, { color: colors.card }]}>Refresh</Text>
         </Pressable>
@@ -82,7 +83,7 @@ export default function UpdateBanner() {
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
           hitSlop={12}
-          style={styles.close}
+          style={({ pressed }) => [styles.close, pressed && PRESSED_DIM]}
         >
           <MaterialIcons name="close" size={18} color={colors.text} />
         </Pressable>

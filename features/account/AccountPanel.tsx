@@ -582,7 +582,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
               style={[
                 styles.avatarEditBadge,
                 {
-                  backgroundColor: isProfileEditorOpen ? colors.success : colors.primary,
+                  backgroundColor: isProfileEditorOpen ? colors.success : colors.buttonBackground,
                   borderColor: colors.surface,
                 },
               ]}
@@ -656,7 +656,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
           autoCorrect={false}
           secureTextEntry={secureTextEntry && !showPassword}
           placeholder={placeholder}
-          placeholderTextColor={isDarkMode ? '#FFFFFF' : colors.secondaryText}
+          placeholderTextColor={colors.secondaryText}
           returnKeyType={returnKeyType}
           showSoftInputOnFocus
           textContentType={isPasswordField ? 'password' : 'username'}
@@ -733,7 +733,7 @@ export default function AccountPanel({ colors, isDarkMode, openAvatarPicker, onA
                   style={[
                     styles.avatarEditBadge,
                     {
-                      backgroundColor: isProfileEditorOpen ? colors.success : colors.primary,
+                      backgroundColor: isProfileEditorOpen ? colors.success : colors.buttonBackground,
                       borderColor: colors.surface,
                     },
                   ]}
@@ -1089,7 +1089,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   authBody: {
-    padding: 10,
+    paddingVertical: 10,
     gap: 8,
   },
   accountOverview: {

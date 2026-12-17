@@ -82,7 +82,7 @@ const run = () => {
   assert.strictEqual(getXPLevelStats(40).progressPercent, 50);
   assert.strictEqual(getLevelBadgeLabel(100), 'Level 100');
   assert.strictEqual(getLevelBadgeLabel(187), 'Level 187');
-  assert.strictEqual(getLevelDisplayLabel(100), 'Level 100 - Ellie Master');
+  assert.strictEqual(getLevelDisplayLabel(100), 'Level 100 · Ellie Master');
   assert.strictEqual(getMasterTierLabel(124), 'Master I');
   assert.strictEqual(getMasterTierLabel(125), 'Master II');
   assert.strictEqual(getMasterStarCount(200), 4);

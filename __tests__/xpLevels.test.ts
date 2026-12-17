@@ -220,7 +220,7 @@ describe('getLevelDisplayLabel', () => {
   });
 
   it('shows Ellie Master at level 100', () => {
-    expect(getLevelDisplayLabel(100)).toBe('Level 100 - Ellie Master');
+    expect(getLevelDisplayLabel(100)).toBe('Level 100 · Ellie Master');
   });
 
   it('shows master tier label above 100', () => {

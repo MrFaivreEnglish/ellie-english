@@ -160,7 +160,7 @@ export default function FirstVisitModal({ visible, onDismiss, onSetupAccount }: 
           <Pressable
             style={({ pressed }) => [
               styles.button,
-              { backgroundColor: isLast ? current.color : colors.primary, opacity: pressed ? 0.85 : 1 },
+              { backgroundColor: isLast ? current.color : colors.buttonBackground, opacity: pressed ? 0.85 : 1 },
             ]}
             onPress={handleNext}
             accessibilityRole="button"

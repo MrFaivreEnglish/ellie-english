@@ -136,7 +136,6 @@ type MenuCopy = {
     showAlphabetically: string;
     useListLayout: string;
     useTileLayout: string;
-    openFilters: string;
     layoutLabel: string;
     chooseLevel: string;
     allLevels: string;
@@ -319,7 +318,6 @@ const englishCopy: MenuCopy = {
     showAlphabetically: 'Show vocabulary alphabetically',
     useListLayout: 'Use list layout',
     useTileLayout: 'Use tile layout',
-    openFilters: 'Filters',
     layoutLabel: 'Layout',
     chooseLevel: 'Choose vocabulary level',
     allLevels: 'All Levels',

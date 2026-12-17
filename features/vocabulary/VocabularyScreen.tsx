@@ -286,8 +286,9 @@ export default function VocabularyScreen() {
   const selectButtonScale = 1 + (desktopScale - 1) * 0.5;
   const topContentInset = getTopSafeAreaInset(Platform.OS, insets.top, isAndroidStatusBarEnabled);
   const isPortraitTight = windowWidth < NARROW_TRAY_WIDTH;
-  // Phones show My dictionary as its icon and word count only, so it fits beside the title and Select.
-  const dictionaryCompact = windowWidth < 600;
+  // Short labels below these widths, so the title is never cut.
+  const shortSelectLabel = windowWidth < 600;
+  const dictionaryCompact = windowWidth < 768;
 
   const [customLessons, setCustomLessons] = useState<any[]>([]);
   // null = default Ellie (every bundled lesson); an array = the lessons a joined class picked.
@@ -759,7 +760,7 @@ export default function VocabularyScreen() {
               ]}
               numberOfLines={1}
             >
-              {selectionMode ? copy.cancelSelection : isPortraitTight ? 'Select' : copy.selectLessons}
+              {selectionMode ? copy.cancelSelection : shortSelectLabel ? 'Select' : copy.selectLessons}
             </Text>
           </TouchableOpacity>
           )}
@@ -793,7 +794,7 @@ export default function VocabularyScreen() {
               });
             }}
             accessibilityRole="button"
-            accessibilityLabel={copy.openFilters}
+            accessibilityLabel={`Sort: ${viewMode === 'category' ? copy.category : copy.abc}`}
             accessibilityState={{ expanded: showSortMenu }}
           >
             <Text style={[styles.newFilterLink, { color: colors.text }]} numberOfLines={1}>
@@ -815,7 +816,7 @@ export default function VocabularyScreen() {
                 });
               }}
               accessibilityRole="button"
-              accessibilityLabel={copy.openFilters}
+              accessibilityLabel={`Level: ${getLevelLabel(selectedDifficulty)}`}
               accessibilityState={{ expanded: showDifficultyMenu }}
             >
               <Text
@@ -1221,7 +1222,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 7,
     minHeight: 42,
-    maxWidth: 174,
     paddingHorizontal: 12,
   },
   headerSelectButtonCompact: {
