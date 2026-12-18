@@ -793,8 +793,12 @@ export default function BattleScreen() {
         const inRoom = !!results && !isHost && (!!results.next || battleWaitingForNext(results));
         // The end of a tournament: the champion and the final standings come before the last game's results.
         const finalFirst = isTournamentOver(results);
+        // Everyone who joined has finished (or run out of time).
+        const gameDone = !!results && results.players.length > 0 && !battleStillRunning(results);
         // Once nobody is still playing, the host's next step is the next game, so it comes first.
-        const nextFirst = isHost && !!results && !battleStillRunning(results) && !finalFirst;
+        const nextFirst = isHost && gameDone && !finalFirst;
+        // The host at the end of a tournament: the final standings already hold the last game, so only they show.
+        const hostFinal = isHost && finalFirst;
         // The standings go right under a player's result; the host watching a game keeps its live board first.
         const overallUnderHero = !finalFirst && !(isHost && !!results && battleStillRunning(results));
         return (
@@ -802,7 +806,7 @@ export default function BattleScreen() {
             {finalFirst ? renderOverall(results) : null}
             {nextFirst ? renderNextGameChoice(roomCode) : null}
             {results ? renderNextGameReady(results) : null}
-            {renderLateJoinCode(results)}
+            {gameDone || finalFirst ? null : renderLateJoinCode(results)}
             {unsentResult ? (
               <ChunkyButton
                 label="Send my result again"
@@ -814,17 +818,19 @@ export default function BattleScreen() {
                 style={styles.resendButton}
               />
             ) : null}
-            <BattleResultsView
-              results={results}
-              code={roomCode}
-              between={overallUnderHero ? renderOverall(results) : null}
-              error={sendError ?? resultsError}
-              countdown={results ? (
-                battleStillRunning(results)
-                  ? <CountdownPill serverTime={results.finishBy} clockOffsetMs={results.clockOffsetMs} label="Results final in" closedLabel="Final results" />
-                  : <InfoPill icon="check-circle">Final results</InfoPill>
-              ) : null}
-            />
+            {hostFinal ? null : (
+              <BattleResultsView
+                results={results}
+                code={roomCode}
+                between={overallUnderHero ? renderOverall(results) : null}
+                error={sendError ?? resultsError}
+                countdown={results ? (
+                  battleStillRunning(results)
+                    ? <CountdownPill serverTime={results.finishBy} clockOffsetMs={results.clockOffsetMs} label="Results final in" closedLabel="Final results" />
+                    : <InfoPill icon="check-circle">Final results</InfoPill>
+                ) : null}
+              />
+            )}
             {!finalFirst && !overallUnderHero ? renderOverall(results) : null}
             {isHost && !nextFirst ? renderNextGameChoice(roomCode) : null}
             <View style={styles.actions}>

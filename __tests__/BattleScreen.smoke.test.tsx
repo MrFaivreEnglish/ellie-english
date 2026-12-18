@@ -695,6 +695,30 @@ describe('BattleScreen', () => {
     expect(screen.queryByText(/Stay on this screen/)).toBeNull();
   });
 
+  it('shows the host only the final standings once the tournament is over', async () => {
+    mockParams.current = { start: { game: 'grammar', lessonTitle: 'Grammar', words: game.words }, series: [], cup: { title: 'Grammar', races: 2 } };
+    mockCreate.mockResolvedValue('NLZCK');
+    mockResults.mockResolvedValue(results(
+      [{ name: 'Falcon', finished: true, timeMs: 40700, mistakes: 0, scoreMs: 40700 }],
+      {
+        code: 'NLZCK', round: 2, closesAt: Date.now() + 120000, finishBy: Date.now() + 300000,
+        tournament: { title: 'Grammar', games: 2 },
+        overall: [{ name: 'Falcon', points: 30, lastPoints: 15, games: 2, wins: 2 }],
+      }
+    ));
+    const screen = render(<BattleScreen />);
+    await flush();
+    mockStart.mockResolvedValue(lobby([], { startedAt: Date.now() - 1 }));
+    fireEvent.press(screen.getByText("Start, I'm only hosting"));
+    await flush();
+    await flush();
+
+    expect(screen.getByText('Final standings')).toBeTruthy();
+    expect(screen.queryByText('Final results')).toBeNull();
+    expect(screen.queryByText(/Late players can join/)).toBeNull();
+    expect(screen.getByText('Done')).toBeTruthy();
+  });
+
   it('offers tournaments among the ways to start one', () => {
     const screen = render(<BattleScreen />);
     fireEvent.press(screen.getByLabelText('Start a tournament'));
