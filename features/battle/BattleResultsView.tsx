@@ -9,75 +9,40 @@ import { triggerSuccessHaptic } from '../shared/haptics';
 import { BEST_SUCCESS_SOUND, BIG_SUCCESS_SOUND, restartSoundEffect, SOUND_EFFECT_OPTIONS } from '../shared/soundEffects';
 import { useTheme } from '../settings/ThemeContext';
 import AccountAvatar from '../account/AccountAvatar';
-import { PlayerRow } from './BattleParts';
+import { Confetti, PlayerRow } from './BattleParts';
 import {
   battleHeadline,
   battleOrdinal,
   battleStanding,
   battleStillRunning,
   formatBattleTime,
+  tournamentGameLabel,
   type BattlePlayer,
   type BattleResults,
 } from './battleLogic';
 
 const BLUE = '#1C7ED6';
-const MEDAL_COLOURS: Record<number, { fill: string; edge: string; soft: string; softDark: string }> = {
-  1: { fill: '#F2B544', edge: '#C98A12', soft: '#FFF4D6', softDark: '#3A2F12' },
-  2: { fill: '#A9B6C8', edge: '#7D8BA0', soft: '#EEF2F7', softDark: '#262D38' },
-  3: { fill: '#D98E5A', edge: '#A8602F', soft: '#FBEADF', softDark: '#3A2419' },
+// ink: text on the fill. Dark on gold and silver, where white is hard to read.
+const MEDAL_COLOURS: Record<number, { fill: string; edge: string; soft: string; softDark: string; ink: string }> = {
+  1: { fill: '#F2B544', edge: '#C98A12', soft: '#FFF4D6', softDark: '#3A2F12', ink: '#3D2A00' },
+  2: { fill: '#A9B6C8', edge: '#7D8BA0', soft: '#EEF2F7', softDark: '#262D38', ink: '#1E2733' },
+  3: { fill: '#D98E5A', edge: '#A8602F', soft: '#FBEADF', softDark: '#3A2419', ink: '#FFFFFF' },
 };
-const OTHER_MEDAL = { fill: BLUE, edge: '#13609F', soft: '#E7F2FC', softDark: '#16263A' };
+const OTHER_MEDAL = { fill: BLUE, edge: '#13609F', soft: '#E7F2FC', softDark: '#16263A', ink: '#FFFFFF' };
 const medalFor = (place: number | null) => (place != null && MEDAL_COLOURS[place]) || OTHER_MEDAL;
 
 const PODIUM_HEIGHTS: Record<number, number> = { 1: 110, 2: 82, 3: 62 };
-const CONFETTI_COLOURS = ['#F2B544', '#1A7FD4', '#8B6CF0', '#34C8B4', '#EF7A6B', '#FFE27A'];
-const CONFETTI = Array.from({ length: 28 }, (_, i) => {
-  const angle = (i / 28) * Math.PI * 2 + ((i * 37) % 10) / 20;
-  const distance = 110 + ((i * 53) % 70);
-  return {
-    x: Math.cos(angle) * distance,
-    y: Math.sin(angle) * distance * 0.8 - 30,
-    spin: ((i * 71) % 360) - 180,
-    colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length],
-    wide: i % 3 === 0,
-  };
-});
-
-function Confetti({ value }: { value: Animated.Value }) {
-  return (
-    <View pointerEvents="none" style={styles.confettiOrigin} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {CONFETTI.map((piece, index) => (
-        <Animated.View
-          key={index}
-          style={[
-            styles.confettiPiece,
-            {
-              width: piece.wide ? 12 : 8,
-              height: piece.wide ? 8 : 12,
-              backgroundColor: piece.colour,
-              opacity: value.interpolate({ inputRange: [0, 0.05, 0.7, 1], outputRange: [0, 1, 1, 0] }),
-              transform: [
-                { translateX: value.interpolate({ inputRange: [0, 1], outputRange: [0, piece.x] }) },
-                { translateY: value.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, piece.y, piece.y + 50] }) },
-                { rotate: value.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${piece.spin}deg`] }) },
-              ],
-            },
-          ]}
-        />
-      ))}
-    </View>
-  );
-}
-
 
 type Props = {
   results: BattleResults | null;
   code: string;
   error: string | null;
   countdown: React.ReactNode;
+  // Shown right under the player's own result: the tournament standings, which matter more than this game's list.
+  between?: React.ReactNode;
 };
 
-export default function BattleResultsView({ results, code, error, countdown }: Props) {
+export default function BattleResultsView({ results, code, error, countdown, between }: Props) {
   const { colors, isDarkMode } = useTheme();
   const reducedMotion = useReducedMotion();
   const standing = React.useMemo(() => (results ? battleStanding(results) : null), [results]);
@@ -89,15 +54,32 @@ export default function BattleResultsView({ results, code, error, countdown }: P
   const pop = React.useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const rise = React.useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const confetti = React.useRef(new Animated.Value(0)).current;
+  // The players below the podium come in one after another once it has risen.
+  const listIn = React.useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const hasResults = !!results;
+  React.useEffect(() => {
+    if (!hasResults || reducedMotion) return;
+    Animated.timing(listIn, { toValue: 1, duration: 900, delay: 600, useNativeDriver: true }).start();
+  }, [hasResults, listIn, reducedMotion]);
   const [showConfetti, setShowConfetti] = React.useState(false);
   const bigPlayer = useAudioPlayer(BIG_SUCCESS_SOUND, SOUND_EFFECT_OPTIONS);
   const bestPlayer = useAudioPlayer(BEST_SUCCESS_SOUND, SOUND_EFFECT_OPTIONS);
   const celebrated = React.useRef(false);
 
+  // The podium rises once there is one, also for someone who has no place of their own (the host).
+  const hasPodium = (standing?.podium.length ?? 0) > 0;
+  const risen = React.useRef(false);
+  React.useEffect(() => {
+    if (!hasPodium || place != null || risen.current || reducedMotion) return;
+    risen.current = true;
+    Animated.timing(rise, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+  }, [hasPodium, place, reducedMotion, rise]);
+
   // Once, when this player's place first shows: the medal pops, the podium rises, a winner gets confetti.
   React.useEffect(() => {
     if (place == null || celebrated.current) return;
     celebrated.current = true;
+    risen.current = true;
     triggerSuccessHaptic();
     restartSoundEffect(place === 1 && (standing?.finishedCount ?? 0) > 1 ? bestPlayer : bigPlayer);
     if (reducedMotion) return;
@@ -123,6 +105,10 @@ export default function BattleResultsView({ results, code, error, countdown }: P
 
   const headline = battleHeadline(standing, stillRunning);
   const waitingFor = results.players.filter((player) => !player.finished && !player.left).length;
+  // The host who runs the board without playing: a live board, not a medal for a place they cannot have.
+  const hosting = results.isCreator && !me;
+  // A lone finisher still gets the podium, unless it is the player looking at their own result.
+  const showPodium = standing.podium.length >= 2 || (standing.podium.length === 1 && !standing.podium[0].isMe);
 
   const renderPodiumColumn = (player: BattlePlayer | undefined, columnPlace: number) => {
     if (!player) return <View key={columnPlace} style={styles.podiumColumn} />;
@@ -159,52 +145,74 @@ export default function BattleResultsView({ results, code, error, countdown }: P
     );
   };
 
+  const renderHostHero = () => (
+    <View style={[styles.hero, { backgroundColor: isDarkMode ? OTHER_MEDAL.softDark : OTHER_MEDAL.soft, borderColor: OTHER_MEDAL.fill }]}>
+      <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
+        {tournamentGameLabel(results) ?? `${results.lessonTitle} · ${code}`}
+      </Text>
+      <Text style={[styles.headline, { color: colors.text }]} accessibilityRole="header">
+        {stillRunning ? 'Live results' : 'Final results'}
+      </Text>
+      <Text style={[styles.myScore, { color: colors.text }]} accessibilityLiveRegion="polite">
+        {standing.playerCount === 0
+          ? 'Nobody has joined yet'
+          : `${standing.finishedCount} of ${standing.playerCount} finished`}
+      </Text>
+      {stillRunning ? countdown : null}
+      {error ? <Text style={[styles.waiting, { color: colors.dangerText }]}>{error}</Text> : null}
+    </View>
+  );
+
   return (
     <View>
-      <View style={[styles.hero, { backgroundColor: isDarkMode ? medal.softDark : medal.soft, borderColor: medal.fill }]}>
-        <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
-          {results.lessonTitle} · {code}
-        </Text>
-        <View style={styles.medalWrap}>
-          <Animated.View
-            style={[
-              styles.medal,
-              { backgroundColor: medal.fill, boxShadow: `0px 5px 0px ${medal.edge}` },
-              { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: pop },
-            ]}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Text style={styles.medalNumber}>{place ?? '?'}</Text>
-          </Animated.View>
-          {showConfetti ? <Confetti value={confetti} /> : null}
-        </View>
-        <Text style={[styles.headline, { color: colors.text }]} accessibilityRole="header">{headline}</Text>
-        {me?.finished ? (
-          <View style={styles.scoreLine}>
-            <Text style={[styles.myScore, { color: colors.text }]}>{formatBattleTime(me.scoreMs ?? 0)}</Text>
-            <Text style={[styles.myScoreDetail, { color: colors.secondaryText }]}>
-              {formatBattleTime(me.timeMs ?? 0)} + {me.mistakes ?? 0} wrong
-            </Text>
-          </View>
-        ) : null}
-        {standing.beaten > 0 ? (
-          <View style={[styles.beatPill, { backgroundColor: medal.fill }]}>
-            <Text style={styles.beatText}>
-              {standing.beaten === 1 ? 'You beat 1 player' : `You beat ${standing.beaten} players`}
-            </Text>
-          </View>
-        ) : null}
-        {stillRunning && waitingFor > 0 ? (
-          <Text style={[styles.waiting, { color: colors.secondaryText }]}>
-            {waitingFor === 1 ? 'Waiting for 1 player...' : `Waiting for ${waitingFor} players...`}
+      {hosting ? renderHostHero() : (
+        <View style={[styles.hero, { backgroundColor: isDarkMode ? medal.softDark : medal.soft, borderColor: medal.fill }]}>
+          <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
+            {tournamentGameLabel(results) ?? `${results.lessonTitle} · ${code}`}
           </Text>
-        ) : null}
-        {countdown}
-        {error ? <Text style={[styles.waiting, { color: colors.dangerText }]}>{error}</Text> : null}
-      </View>
+          <View style={styles.medalWrap}>
+            <Animated.View
+              style={[
+                styles.medal,
+                { backgroundColor: medal.fill, boxShadow: `0px 5px 0px ${medal.edge}` },
+                { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: pop },
+              ]}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <Text style={styles.medalNumber}>{place ?? '?'}</Text>
+            </Animated.View>
+            {showConfetti ? <Confetti value={confetti} /> : null}
+          </View>
+          <Text style={[styles.headline, { color: colors.text }]} accessibilityRole="header">{headline}</Text>
+          {me?.finished ? (
+            <View style={styles.scoreLine}>
+              <Text style={[styles.myScore, { color: colors.text }]}>{formatBattleTime(me.scoreMs ?? 0)}</Text>
+              <Text style={[styles.myScoreDetail, { color: colors.secondaryText }]}>
+                {formatBattleTime(me.timeMs ?? 0)} + {me.mistakes ?? 0} wrong
+              </Text>
+            </View>
+          ) : null}
+          {standing.beaten > 0 ? (
+            <View style={[styles.beatPill, { backgroundColor: medal.fill }]}>
+              <Text style={[styles.beatText, { color: medal.ink }]}>
+                {standing.beaten === 1 ? 'You beat 1 player' : `You beat ${standing.beaten} players`}
+              </Text>
+            </View>
+          ) : null}
+          {stillRunning && waitingFor > 0 ? (
+            <Text style={[styles.waiting, { color: colors.secondaryText }]}>
+              {waitingFor === 1 ? 'Waiting for 1 player...' : `Waiting for ${waitingFor} players...`}
+            </Text>
+          ) : null}
+          {countdown}
+          {error ? <Text style={[styles.waiting, { color: colors.dangerText }]}>{error}</Text> : null}
+        </View>
+      )}
 
-      {standing.podium.length >= 2 ? (
+      {between}
+
+      {showPodium ? (
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <View style={styles.podium}>
             {renderPodiumColumn(standing.podium[1], 2)}
@@ -219,7 +227,18 @@ export default function BattleResultsView({ results, code, error, countdown }: P
           {standing.others.map((player, index) => {
             // Finished players come first, after the three on the podium.
             const rowPlace = player.finished ? 4 + index : null;
-            return <PlayerRow key={`${player.name}-${index}`} player={player} place={rowPlace} />;
+            const start = Math.min(index, 8) * 0.08;
+            return (
+              <Animated.View
+                key={`${player.name}-${index}`}
+                style={{
+                  opacity: listIn.interpolate({ inputRange: [start, start + 0.35], outputRange: [0, 1], extrapolate: 'clamp' }),
+                  transform: [{ translateY: listIn.interpolate({ inputRange: [start, start + 0.35], outputRange: [12, 0], extrapolate: 'clamp' }) }],
+                }}
+              >
+                <PlayerRow player={player} place={rowPlace} />
+              </Animated.View>
+            );
           })}
         </View>
       ) : null}
@@ -241,14 +260,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   medalNumber: { color: '#FFFFFF', fontSize: 54, fontWeight: '900', lineHeight: 62 },
-  confettiOrigin: { position: 'absolute', top: 60, left: 60, width: 0, height: 0 },
-  confettiPiece: { position: 'absolute', borderRadius: 2 },
   headline: { fontSize: 32, fontWeight: '900', textAlign: 'center' },
   scoreLine: { alignItems: 'center' },
   myScore: { fontSize: 26, fontWeight: '900' },
   myScoreDetail: { fontSize: 14, fontWeight: '600' },
   beatPill: { borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6, marginTop: 2 },
-  beatText: { color: '#FFFFFF', fontSize: 15, fontWeight: '900' },
+  beatText: { fontSize: 15, fontWeight: '900' },
   waiting: { fontSize: 15, fontWeight: '700', textAlign: 'center' },
   card: { borderWidth: 1, borderRadius: 18, padding: 16, marginBottom: 14, overflow: 'hidden' },
   podium: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 10 },

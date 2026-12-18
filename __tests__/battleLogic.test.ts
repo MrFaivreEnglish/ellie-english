@@ -21,6 +21,8 @@ import {
   parseBattleResults,
   startedBattleGame,
   secondsUntil,
+  tournamentGameLabel,
+  tournamentIsOver,
 } from '../features/battle/battleLogic';
 import { seededRandom, shuffleArray, shuffleMatchingPairColumns } from '../features/vocabulary/vocabularyUtils';
 
@@ -129,6 +131,32 @@ describe('reading the server', () => {
     expect(battleStillRunning(results, now)).toBe(true);
     expect(battleStillRunning(results, Date.parse('2026-12-10T10:08:00Z'))).toBe(false);
     expect(battleStillRunning({ ...results, players: [results.players[0]] }, now)).toBe(false);
+  });
+});
+
+describe('tournaments', () => {
+  const now = Date.parse('2026-12-10T10:10:00Z');
+  const read = (round: number, tournament: unknown) => parseBattleResults({
+    code: 'K7QPZ', round, tournament,
+    closesAt: '2026-12-10T10:00:00Z',
+    finishBy: '2026-12-10T10:05:00Z',
+    now: '2026-12-10T10:10:00Z',
+    players: [{ name: 'Léa', finished: true, timeMs: 40000, mistakes: 0, scoreMs: 40000 }],
+  }, now)!;
+
+  it('says which game of the tournament this is, and nothing for games played after it', () => {
+    expect(tournamentGameLabel(read(2, { title: '6e', games: 3 }))).toBe('6e · game 2 of 3');
+    expect(tournamentGameLabel(read(4, { title: '6e', games: 3 }))).toBeNull();
+    expect(tournamentGameLabel(read(2, null))).toBeNull();
+  });
+
+  it('ends after its last game, and players stop waiting for another one', () => {
+    const last = read(3, { title: '6e', games: 3 });
+    expect(tournamentIsOver(last, now)).toBe(true);
+    expect(battleWaitingForNext({ ...last, isCreator: false }, now)).toBe(false);
+    const middle = read(2, { title: '6e', games: 3 });
+    expect(tournamentIsOver(middle, now)).toBe(false);
+    expect(battleWaitingForNext({ ...middle, isCreator: false }, now)).toBe(true);
   });
 });
 

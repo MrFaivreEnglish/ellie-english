@@ -14,6 +14,7 @@ const mockConfirm = jest.fn();
 const mockStart = jest.fn();
 const mockLobby = jest.fn();
 const mockCancel = jest.fn((..._args: unknown[]) => Promise.resolve());
+const mockSetTournament = jest.fn((..._args: unknown[]) => Promise.resolve());
 const mockListeners: Record<string, () => void> = {};
 
 jest.mock('../features/account/AccountContext', () => ({
@@ -36,6 +37,7 @@ jest.mock('../features/battle/battleApi', () => ({
   startBattle: (...args: unknown[]) => mockStart(...args),
   fetchBattleLobby: (...args: unknown[]) => mockLobby(...args),
   cancelBattle: (...args: unknown[]) => mockCancel(...args),
+  setBattleTournament: (...args: unknown[]) => mockSetTournament(...args),
 }));
 
 jest.mock('../features/lessons/admin/adminDialogs', () => ({
@@ -319,6 +321,38 @@ describe('BattleScreen', () => {
     await flush();
 
     expect(screen.getByText(/Stay on this screen/)).toBeTruthy();
+  });
+
+  it('keeps a player between games in the room: no button that sends them to type a code', async () => {
+    mockJoin.mockResolvedValue(game);
+    mockResults.mockResolvedValue(results([{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }], { isCreator: false }));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    act(() => mockGame.finish?.());
+    await flush();
+
+    expect(screen.queryByText('Another battle')).toBeNull();
+    expect(screen.getByText('Leave the battle')).toBeTruthy();
+  });
+
+  it('puts the next game first for the host once nobody is still playing', async () => {
+    const first = { game: 'matching', lessonTitle: '6e', words: game.words };
+    const second = { game: 'writing', lessonTitle: '6e', words: game.words };
+    mockParams.current = { start: first, series: [second] };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results([{ name: 'Lea', finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }], { finishBy: Date.now() - 1000 }));
+    const screen = render(<BattleScreen />);
+    await flush();
+    mockStart.mockResolvedValue(lobby([], { startedAt: Date.now() - 1 }));
+    fireEvent.press(screen.getByText("Start, I'm only hosting"));
+    await flush();
+    await flush();
+
+    expect(screen.getByText('Final results')).toBeTruthy();
+    expect(screen.queryByText('Another battle')).toBeNull();
+    expect(screen.getByText('Next: Writing - 6e')).toBeTruthy();
   });
 
   it('shows the results to wait for the next game when the code was already played', async () => {
@@ -625,6 +659,40 @@ describe('BattleScreen', () => {
     expect(screen.queryByText('New game, same code')).toBeNull();
     await playOwnGame(screen);
     expect(screen.getByText('New game, same code')).toBeTruthy();
+  });
+
+  it('marks a tournament for everyone, and shows a player the champion after its last game', async () => {
+    mockParams.current = { start: { game: 'matching', lessonTitle: '6e', words: game.words }, series: [], cup: { title: '6e', races: 3 } };
+    mockCreate.mockResolvedValue('K7QPZ');
+    mockResults.mockResolvedValue(results());
+    render(<BattleScreen />);
+    await flush();
+    expect(mockSetTournament).toHaveBeenCalledWith('K7QPZ', '6e', 3);
+
+    mockParams.current = undefined;
+    mockJoin.mockResolvedValue({ ...game, code: 'P3MXD', round: 3 });
+    mockResults.mockResolvedValue(results(
+      [{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }],
+      {
+        code: 'P3MXD', round: 3, isCreator: false, finishBy: Date.now() - 1000,
+        tournament: { title: '6e', games: 3 },
+        overall: [
+          { name: 'Tom', points: 42, lastPoints: 15, games: 3, wins: 2 },
+          { name: 'me', isMe: true, points: 37, lastPoints: 12, games: 3, wins: 1 },
+        ],
+      }
+    ));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'P3MXD');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    act(() => mockGame.finish?.());
+    await flush();
+
+    expect(screen.getByText('Final standings')).toBeTruthy();
+    expect(screen.getByText('You finished 2nd with 37 points')).toBeTruthy();
+    expect(screen.getByText('6e · game 3 of 3')).toBeTruthy();
+    expect(screen.queryByText(/Stay on this screen/)).toBeNull();
   });
 
   it('offers tournaments among the ways to start one', () => {

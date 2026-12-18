@@ -149,10 +149,14 @@ export const battleOverallPlaces = (rows: BattleOverallRow[]) =>
 
 export type BattleNextRound = { code: string; round: number; game: BattleGameKind; lessonTitle: string };
 
+export type BattleTournament = { title: string; games: number };
+
 export type BattleResults = {
   code: string;
   roomCode: string;
   round: number;
+  // Set when the room is a tournament (older servers do not send it).
+  tournament?: BattleTournament | null;
   next: BattleNextRound | null;
   overall: BattleOverallRow[] | null;
   game: BattleGameKind;
@@ -165,6 +169,22 @@ export type BattleResults = {
   isCreator: boolean;
   players: BattlePlayer[];
 };
+
+const parseTournament = (value: unknown): BattleTournament | null => {
+  const record = value as { title?: unknown; games?: unknown } | null;
+  if (!record || typeof record.games !== 'number' || record.games < 2) return null;
+  return { title: typeof record.title === 'string' && record.title ? record.title : 'Tournament', games: Math.floor(record.games) };
+};
+
+// "6e · game 2 of 5" while the game is part of the tournament; null for a game played after it, on the same code.
+export const tournamentGameLabel = (results: Pick<BattleResults, 'tournament' | 'round'>) =>
+  results.tournament && results.round <= results.tournament.games
+    ? `${results.tournament.title} · game ${results.round} of ${results.tournament.games}`
+    : null;
+
+// The tournament's last game, once nobody can still finish it: time for the champion.
+export const tournamentIsOver = (results: BattleResults, phoneNow = Date.now()) =>
+  !!results.tournament && results.round === results.tournament.games && !battleStillRunning(results, phoneNow);
 
 // Codes use capitals and the digits 2-9 (no 0/O or 1/I to confuse). Typed codes are cleaned to that.
 // A pasted share message ("Join my Ellie battle: Grammar - Présent simple. Code: K7QPZ") gives the code after "Code:".
@@ -385,6 +405,7 @@ export const parseBattleResults = (data: unknown, phoneNow = Date.now()): Battle
     roomCode: roomCodeOf(record),
     round: roundOf(record.round),
     next: parseNextRound(record.next),
+    tournament: parseTournament(record.tournament),
     overall: parseOverall(record.overall),
     game: asBattleGameKind(record.game),
     lessonTitle: typeof record.lessonTitle === 'string' ? record.lessonTitle : 'Battle',
@@ -414,7 +435,7 @@ export const formatBattleTime = (ms: number) => {
 export const BATTLE_NEXT_WAIT_MS = 15 * 60 * 1000;
 
 export const battleWaitingForNext = (results: BattleResults, phoneNow = Date.now()) =>
-  !results.isCreator && !results.next && phoneNow + results.clockOffsetMs < results.finishBy + BATTLE_NEXT_WAIT_MS;
+  !results.isCreator && !results.next && !tournamentIsOver(results, phoneNow) && phoneNow + results.clockOffsetMs < results.finishBy + BATTLE_NEXT_WAIT_MS;
 
 // Results keep refreshing while someone could still finish.
 export const battleStillRunning = (results: BattleResults, phoneNow = Date.now()) =>

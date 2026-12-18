@@ -34,6 +34,7 @@ import {
   finishBattle,
   joinBattle,
   leaveBattle,
+  setBattleTournament,
   startBattle,
   type BattleAs,
 } from './battleApi';
@@ -71,6 +72,7 @@ import {
   cleanBattleCode,
   isCompleteBattleCode,
   startedBattleGame,
+  tournamentIsOver,
   type BattleGame,
   type BattleGameKind,
   type BattleLobby,
@@ -204,7 +206,7 @@ export default function BattleScreen() {
   resultsRef.current = results;
   const resultsSignatureRef = useRef('');
 
-  const start = useCallback(async (topic: BattleTopic) => {
+  const start = useCallback(async (topic: BattleTopic, cup?: { title: string; races: number } | null) => {
     triggerSelectionHaptic();
     setStep({ kind: 'busy', label: topic.room ? 'Starting the next game...' : 'Starting the battle...' });
     setResultsError(null);
@@ -212,6 +214,7 @@ export default function BattleScreen() {
     setUnsentResult(null);
     try {
       const code = await createBattle(topic, BATTLE_PAIRS_PER_SET);
+      if (cup && !topic.room) await setBattleTournament(code, cup.title, cup.races);
       const first = await fetchBattleResults(code);
       setResults(first);
       setLobby(null);
@@ -233,7 +236,7 @@ export default function BattleScreen() {
     startedRef.current = params.start;
     setSeries(params.series ?? []);
     setTournament(params.cup ?? null);
-    void start(params.start);
+    void start(params.start, params.cup);
   }, [params?.cup, params?.series, params?.start, session, start]);
 
   const playNextInSeries = useCallback((roomCode: string) => {
@@ -540,9 +543,13 @@ export default function BattleScreen() {
     </View>
   );
 
+  // The server says when the tournament is over; the host also knows from their own list of games.
+  const isTournamentOver = (latest: BattleResults | null) =>
+    !!latest && (tournamentIsOver(latest) || (!!tournament && series.length === 0 && !battleStillRunning(latest)));
+
   const renderOverall = (latest: BattleResults | null) =>
     latest?.overall && latest.overall.length > 0 && latest.round > 1
-      ? <OverallStandings rows={latest.overall} games={latest.round} final={!!tournament && series.length === 0 && !battleStillRunning(latest)} />
+      ? <OverallStandings rows={latest.overall} games={latest.round} final={isTournamentOver(latest)} />
       : null;
 
   const renderGameChip = (game: BattleGameKind, topic?: string) => {
@@ -601,7 +608,11 @@ export default function BattleScreen() {
     }
     return (
       <View style={hero}>
-        <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>{`Next game · Game ${next.round}`}</Text>
+        <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
+          {latest.tournament && next.round <= latest.tournament.games
+            ? `${latest.tournament.title} · game ${next.round} of ${latest.tournament.games}`
+            : `Next game · Game ${next.round}`}
+        </Text>
         {renderGameChip(next.game, next.lessonTitle)}
         <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
           Join the waiting room. The game starts when the host is ready.
@@ -775,8 +786,21 @@ export default function BattleScreen() {
         return <BattleStartGate key={step.game.code} game={step.game}>{game}</BattleStartGate>;
       }
       case 'results':
+      {
+        const roomCode = results?.roomCode || step.code;
+        const isHost = !!results?.isCreator;
+        // Players between games stay in the room: no button that would send them to type a code again.
+        const inRoom = !!results && !isHost && (!!results.next || battleWaitingForNext(results));
+        // The end of a tournament: the champion and the final standings come before the last game's results.
+        const finalFirst = isTournamentOver(results);
+        // Once nobody is still playing, the host's next step is the next game, so it comes first.
+        const nextFirst = isHost && !!results && !battleStillRunning(results) && !finalFirst;
+        // The standings go right under a player's result; the host watching a game keeps its live board first.
+        const overallUnderHero = !finalFirst && !(isHost && !!results && battleStillRunning(results));
         return (
           <View>
+            {finalFirst ? renderOverall(results) : null}
+            {nextFirst ? renderNextGameChoice(roomCode) : null}
             {results ? renderNextGameReady(results) : null}
             {renderLateJoinCode(results)}
             {unsentResult ? (
@@ -792,7 +816,8 @@ export default function BattleScreen() {
             ) : null}
             <BattleResultsView
               results={results}
-              code={results?.roomCode || step.code}
+              code={roomCode}
+              between={overallUnderHero ? renderOverall(results) : null}
               error={sendError ?? resultsError}
               countdown={results ? (
                 battleStillRunning(results)
@@ -800,14 +825,23 @@ export default function BattleScreen() {
                   : <InfoPill icon="check-circle">Final results</InfoPill>
               ) : null}
             />
-            {renderOverall(results)}
-            {results?.isCreator ? renderNextGameChoice(results.roomCode || step.code) : null}
+            {!finalFirst && !overallUnderHero ? renderOverall(results) : null}
+            {isHost && !nextFirst ? renderNextGameChoice(roomCode) : null}
             <View style={styles.actions}>
-              <ChunkyButton label="Another battle" variant="secondary" icon="bolt" onPress={playAnother} style={styles.flexButton} />
-              <ChunkyButton label="Done" onPress={() => navigation.goBack()} style={styles.flexButton} />
+              {isHost ? (
+                <ChunkyButton label="Done" variant="secondary" onPress={() => navigation.goBack()} style={styles.flexButton} />
+              ) : inRoom ? (
+                <ChunkyButton label="Leave the battle" variant="secondary" icon="logout" onPress={() => navigation.goBack()} style={styles.flexButton} />
+              ) : (
+                <>
+                  <ChunkyButton label="Another battle" variant="secondary" icon="bolt" onPress={playAnother} style={styles.flexButton} />
+                  <ChunkyButton label="Done" onPress={() => navigation.goBack()} style={styles.flexButton} />
+                </>
+              )}
             </View>
           </View>
         );
+      }
       default:
         return null;
     }

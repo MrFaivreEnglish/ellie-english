@@ -2,7 +2,7 @@
 // buttons, the code as five tiles (to read out or to type), the guest's drawn name, a player row and the
 // countdowns. Players show their avatar: an account's own, a guest's drawn one.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, Pressable, StyleSheet, TextInput, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, Easing, Pressable, StyleSheet, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 import { MaterialCommunityIcons, MaterialIcons } from '@expo/vector-icons';
 import { useAudioPlayer } from 'expo-audio';
 import { BEST_SUCCESS_SOUND, restartSoundEffect, SOUND_EFFECT_OPTIONS } from '../shared/soundEffects';
@@ -19,6 +19,7 @@ import {
   formatBattleTime,
   formatCountdown,
   secondsUntil,
+  battleOrdinal,
   battleOverallPlaces,
   type BattleGameKind,
   type BattleLobbyPlayer,
@@ -415,18 +416,63 @@ export function PlayerRow({ player, place }: { player: BattlePlayer; place: numb
   );
 }
 
-function ChampionBanner({ champions }: { champions: BattleOverallRow[] }) {
+const CONFETTI_COLOURS = ['#F2B544', '#1A7FD4', '#8B6CF0', '#34C8B4', '#EF7A6B', '#FFE27A'];
+const CONFETTI = Array.from({ length: 28 }, (_, i) => {
+  const angle = (i / 28) * Math.PI * 2 + ((i * 37) % 10) / 20;
+  const distance = 110 + ((i * 53) % 70);
+  return {
+    x: Math.cos(angle) * distance,
+    y: Math.sin(angle) * distance * 0.8 - 30,
+    spin: ((i * 71) % 360) - 180,
+    colour: CONFETTI_COLOURS[i % CONFETTI_COLOURS.length],
+    wide: i % 3 === 0,
+  };
+});
+
+// A burst of confetti from the middle of its parent; value runs from 0 to 1.
+export function Confetti({ value }: { value: Animated.Value }) {
+  return (
+    <View pointerEvents="none" style={styles.confettiOrigin} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {CONFETTI.map((piece, index) => (
+        <Animated.View
+          key={index}
+          style={[
+            styles.confettiPiece,
+            {
+              width: piece.wide ? 12 : 8,
+              height: piece.wide ? 8 : 12,
+              backgroundColor: piece.colour,
+              opacity: value.interpolate({ inputRange: [0, 0.05, 0.7, 1], outputRange: [0, 1, 1, 0] }),
+              transform: [
+                { translateX: value.interpolate({ inputRange: [0, 1], outputRange: [0, piece.x] }) },
+                { translateY: value.interpolate({ inputRange: [0, 0.6, 1], outputRange: [0, piece.y, piece.y + 50] }) },
+                { rotate: value.interpolate({ inputRange: [0, 1], outputRange: ['0deg', `${piece.spin}deg`] }) },
+              ],
+            },
+          ]}
+        />
+      ))}
+    </View>
+  );
+}
+
+function ChampionBanner({ champions, myPlace }: { champions: BattleOverallRow[]; myPlace: { place: number; points: number } | null }) {
   const { colors, isDarkMode } = useTheme();
   const reducedMotion = useReducedMotion();
   const pop = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const fanfare = useAudioPlayer(BEST_SUCCESS_SOUND, SOUND_EFFECT_OPTIONS);
   const meWon = champions.some((row) => row.isMe);
   const names = champions.map((row) => (row.isMe ? 'You' : row.name)).join(' & ');
+  const confetti = useRef(new Animated.Value(0)).current;
+  const [showConfetti, setShowConfetti] = useState(!reducedMotion);
 
   useEffect(() => {
     triggerSuccessHaptic();
     restartSoundEffect(fanfare);
-    if (!reducedMotion) Animated.spring(pop, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }).start();
+    if (reducedMotion) return;
+    Animated.spring(pop, { toValue: 1, friction: 4, tension: 120, useNativeDriver: true }).start();
+    Animated.timing(confetti, { toValue: 1, duration: 1600, delay: 200, easing: Easing.out(Easing.quad), useNativeDriver: true })
+      .start(() => setShowConfetti(false));
     // Once, when the tournament ends.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -437,6 +483,7 @@ function ChampionBanner({ champions }: { champions: BattleOverallRow[] }) {
       accessible
       accessibilityLabel={meWon ? 'You are the champion!' : `Champion: ${names}`}
     >
+      {showConfetti ? <View style={styles.championBurst} pointerEvents="none"><Confetti value={confetti} /></View> : null}
       <Animated.Text style={[styles.championTrophy, { transform: [{ scale: pop }] }]}>🏆</Animated.Text>
       <View style={styles.championAvatars}>
         {champions.slice(0, 4).map((row, index) => (
@@ -451,54 +498,174 @@ function ChampionBanner({ champions }: { champions: BattleOverallRow[] }) {
       <Text style={[styles.championName, { color: colors.text }]} numberOfLines={2}>
         {meWon ? (champions.length > 1 ? `${names}, a shared win!` : 'You win the tournament!') : names}
       </Text>
+      {!meWon && myPlace ? (
+        <Text style={[styles.championMine, { color: colors.text }]}>
+          {`You finished ${battleOrdinal(myPlace.place)} with ${myPlace.points} points`}
+        </Text>
+      ) : null}
     </View>
   );
 }
 
+// Before this game: the order by the points everyone had, so rows can slide from there to where they are now.
+const previousIndexes = (rows: BattleOverallRow[]) => {
+  const order = rows
+    .map((row, index) => ({ index, before: row.points - row.lastPoints }))
+    .sort((a, b) => b.before - a.before || a.index - b.index);
+  const previous: number[] = [];
+  order.forEach((entry, position) => { previous[entry.index] = position; });
+  return previous;
+};
+
+// The rows wait in their old order, then slide to the new one while the points count up.
+const SWAP_DELAY = 450;
+const SWAP_MS = 650;
+
+function CountFrom({ from, to, animate, delay, style }: { from: number; to: number; animate: boolean; delay: number; style: StyleProp<TextStyle> }) {
+  const [shown, setShown] = useState(animate ? from : to);
+  useEffect(() => {
+    if (!animate || from === to) {
+      setShown(to);
+      return undefined;
+    }
+    const progress = new Animated.Value(0);
+    const id = progress.addListener(({ value }) => setShown(Math.round(from + (to - from) * value)));
+    Animated.timing(progress, { toValue: 1, duration: SWAP_MS, delay, easing: Easing.out(Easing.cubic), useNativeDriver: false })
+      .start(() => setShown(to));
+    return () => {
+      progress.removeListener(id);
+      progress.stopAnimation();
+    };
+    // Once, when the standings first show.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return <Text style={style}>{shown}</Text>;
+}
+
+function MoveBadge({ moved, visible }: { moved: number; visible: Animated.Value }) {
+  const { isDarkMode } = useTheme();
+  if (moved === 0) return null;
+  const up = moved > 0;
+  const colour = up ? (isDarkMode ? '#86EFAC' : '#15803D') : (isDarkMode ? '#FCA5A5' : '#B91C1C');
+  return (
+    <Animated.View style={[styles.moveBadge, { opacity: visible }]}>
+      <MaterialIcons name={up ? 'arrow-drop-up' : 'arrow-drop-down'} size={20} color={colour} />
+      <Text style={[styles.moveText, { color: colour }]}>{Math.abs(moved)}</Text>
+    </Animated.View>
+  );
+}
+
 export function OverallStandings({ rows, games, final = false }: { rows: BattleOverallRow[]; games: number; final?: boolean }) {
-  const { colors } = useTheme();
-  const { ink, soft } = useBattleInk();
+  const { colors, isDarkMode } = useTheme();
+  const { ink } = useBattleInk();
+  const reducedMotion = useReducedMotion();
   const places = battleOverallPlaces(rows);
   const champions = rows.filter((_, index) => places[index] === 1 && rows[index].points > 0);
+  const myIndex = rows.findIndex((row) => row.isMe);
+  // Kept from the first draw for the slide; the arrows follow the latest results.
+  const previous = useRef(previousIndexes(rows)).current;
+  const previousNow = previousIndexes(rows);
+  const animate = useRef(!reducedMotion && rows.some((_, index) => previous[index] !== index)).current;
+  const gainBackground = isDarkMode ? '#14532D' : '#DCFCE7';
+  const gainInk = isDarkMode ? '#86EFAC' : '#15803D';
+
+  // Each row's place in the card, measured once, so a row can start where it was before this game.
+  const slide = useRef(rows.map(() => new Animated.Value(0))).current;
+  const shown = useRef(new Animated.Value(animate ? 0 : 1)).current;
+  const arrows = useRef(new Animated.Value(animate ? 0 : 1)).current;
+  const tops = useRef<number[]>([]);
+  const started = useRef(!animate);
+  // Until the rows have moved, each one keeps the place it had before this game.
+  const [settled, setSettled] = useState(!animate);
+  const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (settleTimer.current) clearTimeout(settleTimer.current); }, []);
+  // Ties share a place, as in the standings.
+  const placesBefore = rows.map((row) => 1 + rows.filter((other) => other.points - other.lastPoints > row.points - row.lastPoints).length);
+
+  const onRowLayout = (index: number, y: number) => {
+    tops.current[index] = y;
+    if (started.current) return;
+    if (previous.length !== rows.length) {
+      // New rows arrived before the first slide: show them as they are.
+      started.current = true;
+      shown.setValue(1);
+      arrows.setValue(1);
+      return;
+    }
+    if (rows.some((_, i) => tops.current[i] == null)) return;
+    started.current = true;
+    rows.forEach((_, i) => slide[i].setValue(tops.current[previous[i]] - tops.current[i]));
+    shown.setValue(1);
+    Animated.sequence([
+      Animated.delay(SWAP_DELAY),
+      Animated.parallel(slide.map((value) =>
+        Animated.timing(value, { toValue: 0, duration: SWAP_MS, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }))),
+      Animated.timing(arrows, { toValue: 1, duration: 220, useNativeDriver: true }),
+    ]).start();
+    settleTimer.current = setTimeout(() => setSettled(true), SWAP_DELAY + SWAP_MS);
+  };
+
   return (
     <View style={[styles.overallCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-      {final && champions.length > 0 ? <ChampionBanner champions={champions} /> : null}
+      {final && champions.length > 0 ? <ChampionBanner champions={champions} myPlace={myIndex >= 0 ? { place: places[myIndex], points: rows[myIndex].points } : null} /> : null}
       <View style={styles.overallHeader}>
         <MaterialIcons name="emoji-events" size={22} color={ink} />
         <Text style={[styles.overallTitle, { color: colors.text }]} accessibilityRole="header">{final ? 'Final standings' : 'Overall'}</Text>
         <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>{`after ${games} games`}</Text>
       </View>
-      <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>
-        Each game: 1st 15 points, 2nd 12, 3rd 10, then 9 to 1.
-      </Text>
-      {rows.map((row, index) => (
-        <View
-          key={`${row.name}-${index}`}
-          style={[styles.row, row.isMe && { backgroundColor: colors.primarySoft }]}
-          accessible
-          accessibilityLabel={`${places[index]}. ${row.name}${row.isMe ? ' (you)' : ''}, ${row.points} points, plus ${row.lastPoints} this game`}
-        >
-          <PlaceBadge place={places[index]} />
-          <AccountAvatar avatarId={row.avatarId} colorId={row.colorId} size={38} />
-          <View style={styles.rowCopy}>
-            <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-              {row.name}{row.isMe ? ' (you)' : ''}
-            </Text>
-            <Text style={[styles.guestTag, { color: colors.secondaryText }]}>
-              {[row.wins > 0 ? `${row.wins} win${row.wins > 1 ? 's' : ''}` : '', row.isGuest ? 'guest' : ''].filter(Boolean).join(' · ')}
-            </Text>
-          </View>
-          {row.lastPoints > 0 ? (
-            <View style={[styles.gainPill, { backgroundColor: soft }]}>
-              <Text style={[styles.gainText, { color: ink }]}>{`+${row.lastPoints}`}</Text>
-            </View>
-          ) : null}
-          <View style={styles.scoreBox}>
-            <Text style={[styles.score, { color: colors.text }]}>{row.points}</Text>
-            <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>points</Text>
-          </View>
-        </View>
-      ))}
+      {final ? null : (
+        <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>
+          Each game: 1st 15 points, 2nd 12, 3rd 10, then 9 to 1.
+        </Text>
+      )}
+      <Animated.View style={{ opacity: shown, gap: 8 }}>
+        {rows.map((row, index) => {
+          const moved = previousNow[index] - index;
+          return (
+            <Animated.View
+              key={`${row.name}-${index}`}
+              onLayout={(event) => onRowLayout(index, event.nativeEvent.layout.y)}
+              // The rows moving up go over the ones moving down.
+              style={[
+                styles.row,
+                row.isMe && { backgroundColor: colors.primarySoft },
+                { transform: [{ translateY: slide[index] ?? 0 }], zIndex: moved > 0 ? 2 : 1 },
+              ]}
+              accessible
+              accessibilityLabel={`${places[index]}. ${row.name}${row.isMe ? ' (you)' : ''}, ${row.points} points, plus ${row.lastPoints} this game${moved > 0 ? `, up ${moved}` : moved < 0 ? `, down ${-moved}` : ''}`}
+            >
+              <PlaceBadge place={settled ? places[index] : placesBefore[index]} />
+              <AccountAvatar avatarId={row.avatarId} colorId={row.colorId} size={38} />
+              <View style={styles.rowCopy}>
+                <View style={styles.nameLine}>
+                  <Text style={[styles.name, styles.nameShrink, { color: colors.text }]} numberOfLines={1}>
+                    {row.name}{row.isMe ? ' (you)' : ''}
+                  </Text>
+                  <MoveBadge moved={moved} visible={arrows} />
+                </View>
+                <Text style={[styles.guestTag, { color: colors.secondaryText }]}>
+                  {[row.wins > 0 ? `${row.wins} win${row.wins > 1 ? 's' : ''}` : '', row.isGuest ? 'guest' : ''].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+              {row.lastPoints > 0 ? (
+                <View style={[styles.gainPill, { backgroundColor: gainBackground }]}>
+                  <Text style={[styles.gainText, { color: gainInk }]}>{`+${row.lastPoints}`}</Text>
+                </View>
+              ) : null}
+              <View style={styles.scoreBox}>
+                <CountFrom
+                  from={row.points - row.lastPoints}
+                  to={row.points}
+                  animate={animate}
+                  delay={SWAP_DELAY}
+                  style={[styles.score, { color: colors.text }]}
+                />
+                <Text style={[styles.scoreDetail, { color: colors.secondaryText }]}>points</Text>
+              </View>
+            </Animated.View>
+          );
+        })}
+      </Animated.View>
     </View>
   );
 }
@@ -789,16 +956,24 @@ const styles = StyleSheet.create({
   score: { fontSize: 16, fontWeight: '900' },
   scoreDetail: { fontSize: 12, fontWeight: '600' },
   champion: { alignItems: 'center', gap: 6, borderWidth: 2, borderRadius: 18, paddingVertical: 16, paddingHorizontal: 12, marginBottom: 6 },
+  confettiOrigin: { position: 'absolute', top: 60, left: 60, width: 0, height: 0 },
+  confettiPiece: { position: 'absolute', borderRadius: 2 },
+  championBurst: { position: 'absolute', top: -20, width: 120, height: 120, alignSelf: 'center' },
   championTrophy: { fontSize: 46, lineHeight: 56 },
   championAvatars: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   championAvatar: { borderWidth: 3, borderRadius: 999, padding: 2 },
   championLabel: { fontSize: 13, fontWeight: '900', letterSpacing: 1.5 },
   championName: { fontSize: 22, fontWeight: '900', textAlign: 'center' },
+  championMine: { fontSize: 15, fontWeight: '700', textAlign: 'center', marginTop: 2 },
   overallCard: { borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 14, gap: 8 },
   overallHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   overallTitle: { fontSize: 20, fontWeight: '900', flex: 1 },
   gainPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   gainText: { fontSize: 13, fontWeight: '900' },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: 2, minWidth: 0 },
+  nameShrink: { flexShrink: 1 },
+  moveBadge: { flexDirection: 'row', alignItems: 'center', marginLeft: -2 },
+  moveText: { fontSize: 13, fontWeight: '900', marginLeft: -4 },
   playingPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   playingDot: { width: 8, height: 8, borderRadius: 4 },
   pill: { flexDirection: 'row', alignItems: 'center', alignSelf: 'center', gap: 6, borderRadius: 999, borderWidth: 1, paddingHorizontal: 12, paddingVertical: 6 },

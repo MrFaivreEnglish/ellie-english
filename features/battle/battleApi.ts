@@ -74,6 +74,14 @@ const call = async (name: string, args: Record<string, unknown>, as: BattleAs = 
   return data as unknown;
 };
 
+// Marks the first game of a tournament, so every player sees "game 2 of 5" and the champion at the end.
+// A server without tournaments refuses it: the host's own screen still knows, so the error is ignored.
+export const setBattleTournament = async (code: string, title: string, games: number) => {
+  try {
+    await call('battle_set_tournament', { p_code: code, p_title: title, p_games: games });
+  } catch {}
+};
+
 // Every battle opens in a waiting room (p_lobby) until its host presses Start.
 export const createBattle = async (topic: BattleTopic, pairsPerSet: number): Promise<string> => {
   const args: Record<string, unknown> = {
