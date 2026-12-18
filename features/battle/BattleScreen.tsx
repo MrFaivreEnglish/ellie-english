@@ -214,8 +214,12 @@ export default function BattleScreen() {
     setUnsentResult(null);
     try {
       const code = await createBattle(topic, BATTLE_PAIRS_PER_SET);
-      if (cup && !topic.room) await setBattleTournament(code, cup.title, cup.races);
-      const first = await fetchBattleResults(code);
+      const naming = cup && !topic.room ? cup : null;
+      const [fetched] = await Promise.all([
+        fetchBattleResults(code),
+        naming ? setBattleTournament(code, naming.title, naming.races) : null,
+      ]);
+      const first = naming && !fetched.tournament ? { ...fetched, tournament: { title: naming.title, games: naming.races } } : fetched;
       setResults(first);
       setLobby(null);
       setStep({
@@ -227,7 +231,7 @@ export default function BattleScreen() {
         clockOffsetMs: first.clockOffsetMs,
       });
     } catch (error) {
-      setStep({ kind: 'error', message: messageOf(error), retry: () => void start(topic) });
+      setStep({ kind: 'error', message: messageOf(error), retry: () => void start(topic, cup) });
     }
   }, []);
 

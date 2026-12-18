@@ -39,15 +39,24 @@ describe('BattleThemePicker', () => {
     expect(screen.queryByText(/cup/i)).toBeNull();
   });
 
+  it('opens a group with a single tournament straight on its games', () => {
+    const screen = render(<BattleThemePicker />);
+    fireEvent.press(screen.getByLabelText(/^Food, 1 tournament$/));
+    expect(screen.getByLabelText(/^Food, \d+ games/).props.accessibilityState).toEqual({ expanded: true });
+    expect(screen.getByText('Play this tournament')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText(/^Food, 1 tournament$/));
+    expect(screen.queryByText('Play this tournament')).toBeNull();
+  });
+
   it('plays a tournament: the first game now, the others after it, the name in every title', () => {
     const screen = render(<BattleThemePicker />);
-    fireEvent.press(screen.getByLabelText(/^Basics, \d+ tournament/));
-    fireEvent.press(screen.getByLabelText(/^Basics 1, /));
+    fireEvent.press(screen.getByLabelText(/^6e, \d+ tournament/));
+    fireEvent.press(screen.getByLabelText(/^6e 1, /));
     fireEvent.press(screen.getByText('Play this tournament'));
     const [route, params] = mockNavigate.mock.calls[0];
     expect(route).toBe('Battle');
-    expect(params.start.lessonTitle).toMatch(/^Basics 1 · /);
-    expect(params.cup).toEqual({ title: 'Basics 1', races: params.series.length + 1 });
+    expect(params.start.lessonTitle).toMatch(/^6e 1 · /);
+    expect(params.cup).toEqual({ title: '6e 1', races: params.series.length + 1 });
     expect(params.series.length).toBeGreaterThanOrEqual(1);
   });
 
@@ -55,7 +64,6 @@ describe('BattleThemePicker', () => {
     mockParams.current = { room: 'K7QPZ' };
     const screen = render(<BattleThemePicker />);
     fireEvent.press(screen.getByLabelText(/^Essentials, \d+ tournament/));
-    fireEvent.press(screen.getByLabelText(/^Essentials, \d+ games/));
     fireEvent.press(screen.getByText('Play this tournament'));
     expect(mockPopTo).toHaveBeenCalledWith('Battle', expect.objectContaining({
       start: expect.objectContaining({ game: 'grammar', room: 'K7QPZ' }),
