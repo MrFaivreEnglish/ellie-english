@@ -267,8 +267,8 @@ export default function TypingView({
   const [feedbackAnswer, setFeedbackAnswer] = useState('');
   const [inputWidth, setInputWidth] = useState(0);
   const placeholderFontSize = (base: number, sidePadding: number) => {
-    if (!inputWidth || !answerPlaceholder) return base;
-    const fit = Math.floor((inputWidth - 2 * sidePadding) / (answerPlaceholder.length * 0.5));
+    if (!inputWidth || !shownPlaceholder) return base;
+    const fit = Math.floor((inputWidth - 2 * sidePadding) / (shownPlaceholder.length * 0.5));
     return Math.max(13, Math.min(base, fit));
   };
   const onInputLayout = (event: { nativeEvent: { layout: { width: number } } }) => {
@@ -360,6 +360,8 @@ export default function TypingView({
   // Without a speech engine, hiding the prompt would leave nothing to answer.
   const isListenMode = audioMode && speechAvailable;
   const spokenWordText = currentWord?.english ?? '';
+  const shownPlaceholder = isListenMode ? 'Type what you hear' : answerPlaceholder;
+  const taskText = isListenMode ? 'Write the word you hear' : `Translate to ${promptLabel === 'English' ? 'French' : 'English'}`;
   useEffect(() => {
     if (!isListenMode || isFinished || !spokenWordText) return undefined;
 
@@ -371,9 +373,9 @@ export default function TypingView({
     };
   }, [isListenMode, isFinished, spokenWordText, speakEnglish, stopEnglishSpeech]);
 
-  const renderPromptWord = (fontSize: number, lineHeight: number, listenButtonScale = 1.5) => {
+  const renderPromptWord = (fontSize: number, lineHeight: number, listenButtonScale = 1.5, compact = false) => {
     if (isListenMode) {
-      const listenButtonSize = Math.max(44, Math.round(lineHeight * listenButtonScale));
+      const listenButtonSize = Math.max(44, Math.round(lineHeight * (compact ? 1 : listenButtonScale)));
       return (
         <View style={styles.listenPromptWrap}>
           <Pressable
@@ -393,7 +395,11 @@ export default function TypingView({
           >
             <MaterialIcons name="volume-up" size={Math.round(listenButtonSize * 0.5)} color="#fff" />
           </Pressable>
-          <Text style={[styles.listenCaption, { color: theme.subText }]}>Listen, then type what you hear</Text>
+          {compact ? null : (
+            <Text style={[styles.listenCaption, { color: theme.subText, fontSize: Math.round(fontSize * 0.36), lineHeight: Math.round(fontSize * 0.46) }]}>
+              Tap to hear it again
+            </Text>
+          )}
         </View>
       );
     }
@@ -769,9 +775,8 @@ export default function TypingView({
     return null;
   }
 
-  const translateTargetLabel = promptLabel === 'English' ? 'French' : 'English';
-
   const renderMobileContent = () => {
+    const tight = responsiveHeight / webScale < 430;
     // responsiveHeight is the measured stage height, so browser chrome and a category button
     // are already taken off. The floor stays low so the card can shrink when space is short.
     const interactiveCardMinHeight = Math.round(clampNumber(
@@ -793,24 +798,25 @@ export default function TypingView({
     // A phone's sound button stays a comfortable tap, not a big disc above the keyboard.
     const listenButtonScale = 1.05;
     const contentHorizontalPadding = 0;
-    const contentBottomPadding = scaleValue(keyboardMode ? 44 : shouldReserveKeyboardSpace ? 24 : 16, webScale);
-    const answerMarginTop = scaleValue(keyboardMode ? 4 : 12, webScale);
-    const inputVerticalPadding = scaleValue(keyboardMode ? 16 : 17, webScale);
+    const contentBottomPadding = scaleValue(tight ? 8 : keyboardMode ? 44 : shouldReserveKeyboardSpace ? 24 : 16, webScale);
+    const answerMarginTop = scaleValue(tight || keyboardMode ? 4 : 12, webScale);
+    const inputVerticalPadding = scaleValue(tight ? 10 : keyboardMode ? 16 : 17, webScale);
     const inputFontSize = scaleValue(keyboardMode ? 19 : 20, webScale);
     const checkButtonMobileStyle = {
-      minHeight: scaleValue(keyboardMode ? 50 : 54, webScale),
-      paddingVertical: scaleValue(keyboardMode ? 11 : 13, webScale),
+      minHeight: scaleValue(tight ? 44 : keyboardMode ? 50 : 54, webScale),
+      paddingVertical: scaleValue(tight ? 8 : keyboardMode ? 11 : 13, webScale),
       paddingHorizontal: scaleValue(24, webScale),
     };
-    const checkButtonRowMarginTop = scaleValue(keyboardMode ? 8 : 10, webScale);
+    const checkButtonRowMarginTop = scaleValue(tight ? 6 : keyboardMode ? 8 : 10, webScale);
     const ui = webScale;
+    const cardMinHeight = tight ? 0 : Math.min(interactiveCardMinHeight, responsiveHeight);
     const hintSide = strictMode ? scaleValue(18, ui) : scaleValue(52, ui);
     const sized = {
       title: { fontSize: scaleValue(14, ui) },
       label: { fontSize: scaleValue(10, ui) },
       value: { fontSize: scaleValue(19, ui), lineHeight: scaleValue(22, ui) },
       divider: { height: scaleValue(26, ui) },
-      task: { fontSize: scaleValue(12.5, ui), marginTop: scaleValue(20, ui) },
+      task: { fontSize: scaleValue(12.5, ui), marginTop: scaleValue(tight ? 8 : 20, ui) },
       column: { maxWidth: scaleValue(460, ui) },
       hintInput: { paddingLeft: scaleValue(50, ui), paddingRight: scaleValue(50, ui) },
       hintOverlay: { left: hintSide, right: hintSide },
@@ -845,7 +851,7 @@ export default function TypingView({
             paddingTop: 0,
             paddingBottom: contentBottomPadding,
             paddingHorizontal: contentHorizontalPadding,
-            minHeight: keyboardMode ? undefined : interactiveCardMinHeight + (shouldReserveKeyboardSpace ? 20 : 32),
+            minHeight: keyboardMode || tight ? undefined : Math.min(cardMinHeight + (shouldReserveKeyboardSpace ? 20 : 32), responsiveHeight),
           },
         ]}
       >
@@ -858,7 +864,7 @@ export default function TypingView({
               borderColor: 'transparent',
               borderWidth: 0,
               padding: 0,
-              minHeight: interactiveCardMinHeight,
+              minHeight: cardMinHeight,
             },
           ]}
         >
@@ -956,9 +962,34 @@ export default function TypingView({
               )}
             </View>
 
-            <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, sized.task, { color: theme.primary }]}>
-              Translate to {translateTargetLabel}
-            </Text>
+            {tight && isListenMode ? (
+              <View style={[styles.listenTaskRow, { marginTop: scaleValue(6, ui) }]}>
+                <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, sized.task, { color: theme.primary, marginTop: 0 }]}>
+                  {taskText}
+                </Text>
+                <Pressable
+                  onPress={() => speakEnglish(spokenWordText)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Play the word again"
+                  style={({ pressed }) => [
+                    styles.listenButton,
+                    {
+                      width: scaleValue(44, ui),
+                      height: scaleValue(44, ui),
+                      borderRadius: scaleValue(22, ui),
+                      backgroundColor: theme.primary,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <MaterialIcons name="volume-up" size={scaleValue(22, ui)} color="#fff" />
+                </Pressable>
+              </View>
+            ) : tight ? null : (
+              <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, sized.task, { color: theme.primary }]}>
+                {taskText}
+              </Text>
+            )}
           </View>
 
           {(isReviewMode || strictMode) && (
@@ -1007,14 +1038,19 @@ export default function TypingView({
               styles.promptOverlayWrap,
               sized.column,
               {
-                minHeight: promptMinHeight,
+                minHeight: tight ? 0 : promptMinHeight,
                 justifyContent: 'center',
-                paddingTop: scaleValue(24, webScale),
+                paddingTop: scaleValue(tight ? (isListenMode ? 0 : 6) : 24, webScale),
               },
             ]}
           >
             <View style={styles.writeWordRow}>
-              {renderPromptWord(promptFontSize, promptLineHeight, listenButtonScale)}
+              {tight && isListenMode ? null : renderPromptWord(
+                tight ? scaleValue(32, ui) : promptFontSize,
+                tight ? scaleValue(38, ui) : promptLineHeight,
+                listenButtonScale,
+                tight,
+              )}
             </View>
             {currentSourceLessonTitle ? (
               <View
@@ -1092,7 +1128,7 @@ export default function TypingView({
                         { color: theme.subText, fontSize: placeholderFontSize(inputFontSize, hintSide) },
                       ]}
                     >
-                      {answerPlaceholder}
+                      {shownPlaceholder}
                     </Text>
                   </View>
                 )}
@@ -1236,6 +1272,9 @@ export default function TypingView({
                 styles.feedbackOverlay,
                 {
                   alignItems: 'stretch',
+                  paddingHorizontal: scaleValue(10, webScale),
+                  paddingVertical: scaleValue(6, webScale),
+                  gap: scaleValue(4, webScale),
                   backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG,
                   borderRadius: EXERCISE_PANEL_RADIUS,
                 },
@@ -1252,9 +1291,9 @@ export default function TypingView({
                   { alignSelf: 'center' },
                   // Follows the phone size curve like the message next to it.
                   {
-                    width: scaleValue(76, webScale),
-                    height: scaleValue(76, webScale),
-                    borderRadius: scaleValue(38, webScale),
+                    width: scaleValue(58, webScale),
+                    height: scaleValue(58, webScale),
+                    borderRadius: scaleValue(29, webScale),
                   },
                   {
                     backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_AVATAR_BG : FEEDBACK_ALMOST_AVATAR_BG,
@@ -1263,9 +1302,9 @@ export default function TypingView({
                 ]}
               >
                 {feedbackType === 'wrong' ? (
-                  <MaterialIcons name="sentiment-dissatisfied" size={scaleValue(38, webScale)} color={FEEDBACK_WRONG_TEXT} />
+                  <MaterialIcons name="sentiment-dissatisfied" size={scaleValue(32, webScale)} color={FEEDBACK_WRONG_TEXT} />
                 ) : (
-                  <Text style={[styles.mascotAvatarEmoji, { fontSize: scaleValue(40, webScale) }]}>🤏</Text>
+                  <Text style={[styles.mascotAvatarEmoji, { fontSize: scaleValue(32, webScale) }]}>🤏</Text>
                 )}
               </Animated.View>
               <View
@@ -1273,8 +1312,8 @@ export default function TypingView({
                   styles.mascotBubble,
                   { justifyContent: 'center' },
                   {
-                    paddingVertical: scaleValue(18, webScale),
-                    paddingHorizontal: scaleValue(20, webScale),
+                    paddingVertical: scaleValue(8, webScale),
+                    paddingHorizontal: scaleValue(12, webScale),
                   },
                   { backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG },
                 ]}
@@ -1287,15 +1326,15 @@ export default function TypingView({
                 />
                 {feedbackType === 'wrong' ? (
                   <>
-                    <Text style={[styles.mascotHeadline, { fontSize: scaleValue(24, webScale), color: FEEDBACK_WRONG_TEXT }]}>
+                    <Text style={[styles.mascotHeadline, { fontSize: scaleValue(22, webScale), color: FEEDBACK_WRONG_TEXT }]}>
                       Not this time.
                     </Text>
-                    <Text style={[styles.mascotSubtext, { fontSize: scaleValue(18, webScale), color: FEEDBACK_WRONG_TEXT }]}>
+                    <Text style={[styles.mascotSubtext, { fontSize: scaleValue(17, webScale), color: FEEDBACK_WRONG_TEXT }]}>
                       Correct answer: <Text style={{ fontWeight: '800' }}>{feedbackAnswer}</Text>
                     </Text>
                   </>
                 ) : (
-                  <Text style={[styles.mascotHeadline, { fontSize: scaleValue(24, webScale), color: FEEDBACK_ALMOST_TEXT }]}>
+                  <Text style={[styles.mascotHeadline, { fontSize: scaleValue(feedbackStreak > 0 ? 18 : 22, webScale), color: FEEDBACK_ALMOST_TEXT }]}>
                     {feedbackStreak > 0 ? 'So close, one more try before you lose your combo!' : 'So close, one more try!'}
                   </Text>
                 )}
@@ -1320,9 +1359,11 @@ export default function TypingView({
     const promptFontSize = scaleValue(52, typingWebScale);
     const promptLineHeight = scaleValue(61, typingWebScale);
     const contentBottomPadding = shouldReserveKeyboardSpace ? 24 : 16;
-    const inputVerticalPadding = scaleValue(18, typingWebScale);
+    const inputVerticalPadding = scaleValue(responsiveHeight / typingWebScale < 470 ? 10 : 18, typingWebScale);
     const inputFontSize = scaleValue(23, typingWebScale);
     const hintSide = strictMode ? scaleValue(18, typingWebScale) : scaleValue(52, typingWebScale);
+    const tight = responsiveHeight / typingWebScale < 470;
+    const cardMinHeight = tight ? 0 : Math.min(interactiveCardMinHeight, responsiveHeight);
 
     return (
       <View
@@ -1335,7 +1376,7 @@ export default function TypingView({
             paddingTop: 0,
             paddingBottom: contentBottomPadding,
             paddingHorizontal: 18,
-            minHeight: interactiveCardMinHeight + (shouldReserveKeyboardSpace ? 20 : 32),
+            minHeight: tight ? undefined : Math.min(cardMinHeight + (shouldReserveKeyboardSpace ? 20 : 32), responsiveHeight),
           },
         ]}
       >
@@ -1350,11 +1391,11 @@ export default function TypingView({
               borderColor: 'transparent',
               borderWidth: 0,
               padding: 0,
-              minHeight: interactiveCardMinHeight,
+              minHeight: cardMinHeight,
             },
           ]}
         >
-          <View style={[styles.writeMetaBlock, styles.writeMetaBlockDesktopTopGap]}>
+          <View style={[styles.writeMetaBlock, styles.writeMetaBlockDesktopTopGap, tight && { paddingTop: 8 }]}>
             <View
               style={[
                 styles.writeProgressTrack,
@@ -1382,7 +1423,7 @@ export default function TypingView({
             <View style={styles.writeMetricsRow}>
               {/* Takes the free space, so the figures and the Timer button stay together on the right. */}
               <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: Math.round(4 * cardWidthWebScale) }}>
-                {lessonTitle ? (
+                {lessonTitle && !tight ? (
                   <Text
                     style={[styles.writeLessonTitle, { flex: 0, fontSize: Math.round(17 * cardWidthWebScale), color: theme.subText }]}
                     numberOfLines={1}
@@ -1398,7 +1439,7 @@ export default function TypingView({
                   ]}
                   numberOfLines={1}
                 >
-                  Translate to {translateTargetLabel}
+                  {taskText}
                 </Text>
               </View>
 
@@ -1499,17 +1540,22 @@ export default function TypingView({
           )}
 
           <View style={[styles.gameAreaWrap, { maxWidth: scaleValue(700, typingWebScale) }, { flex: 1 }]}>
-          <View style={[styles.promptAnswerGroup, { justifyContent: 'center', paddingBottom: scaleValue(40, typingWebScale) }]}>
+          <View style={[styles.promptAnswerGroup, { justifyContent: 'center', paddingBottom: tight ? 0 : scaleValue(40, typingWebScale) }]}>
           <View style={styles.promptCenterWrap}>
           <View
             style={[
               styles.promptOverlayWrap,
               { maxWidth: scaleValue(700, typingWebScale) },
-              { minHeight: promptMinHeight, justifyContent: 'center' },
+              { minHeight: tight ? 0 : promptMinHeight, justifyContent: 'center' },
             ]}
           >
             <View style={styles.writeWordRow}>
-              {renderPromptWord(promptFontSize, promptLineHeight)}
+              {renderPromptWord(
+                tight ? scaleValue(38, typingWebScale) : promptFontSize,
+                tight ? scaleValue(44, typingWebScale) : promptLineHeight,
+                1.5,
+                tight,
+              )}
             </View>
             {currentSourceLessonTitle ? (
               <View
@@ -1541,11 +1587,11 @@ export default function TypingView({
               styles.answerPanelDesktopWeb,
               { maxWidth: scaleValue(700, typingWebScale) },
               {
-                marginTop: scaleValue(18, typingWebScale),
+                marginTop: scaleValue(tight ? 8 : 18, typingWebScale),
                 backgroundColor: theme.card,
                 borderRadius: scaleValue(EXERCISE_PANEL_RADIUS, typingWebScale),
                 paddingHorizontal: scaleValue(28, typingWebScale),
-                paddingVertical: scaleValue(24, typingWebScale),
+                paddingVertical: scaleValue(tight ? 8 : 24, typingWebScale),
               },
               getExercisePanelShadow(theme.isDark, 'soft'),
             ]}
@@ -1602,7 +1648,7 @@ export default function TypingView({
                         { color: theme.subText, fontSize: placeholderFontSize(inputFontSize, hintSide) },
                       ]}
                     >
-                      {answerPlaceholder}
+                      {shownPlaceholder}
                     </Text>
                   </View>
                 )}
@@ -1636,7 +1682,7 @@ export default function TypingView({
               )}
             </View>
 
-            <View style={[styles.checkButtonRow, { marginTop: scaleValue(18, typingWebScale), justifyContent: 'space-between' }]}>
+            <View style={[styles.checkButtonRow, { marginTop: scaleValue(tight ? 8 : 18, typingWebScale), justifyContent: 'space-between' }]}>
               <TouchableOpacity
                 activeOpacity={0.85}
                 onPress={handlePreviousWordPress}
@@ -1668,8 +1714,8 @@ export default function TypingView({
                       styles.button,
                       styles.primaryCheckButton,
                       {
-                        minHeight: scaleValue(47, typingWebScale),
-                        paddingVertical: scaleValue(11, typingWebScale),
+                        minHeight: scaleValue(tight ? 40 : 47, typingWebScale),
+                        paddingVertical: scaleValue(tight ? 8 : 11, typingWebScale),
                         paddingHorizontal: scaleValue(27, typingWebScale),
                       },
                       {
@@ -1732,8 +1778,8 @@ export default function TypingView({
                 },
               ]}
             >
-              <Text style={styles.correctFeedbackEmoji}>🎉</Text>
-              <Text style={styles.correctFeedbackTitle}>
+              <Text style={[styles.correctFeedbackEmoji, { fontSize: scaleValue(44, typingWebScale) }]}>🎉</Text>
+              <Text style={[styles.correctFeedbackTitle, { fontSize: scaleValue(30, typingWebScale) }]}>
                 Great job!
               </Text>
               {feedbackStreak >= 2 && (
@@ -1754,6 +1800,8 @@ export default function TypingView({
                   alignItems: 'stretch',
                   backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG,
                   borderRadius: scaleValue(EXERCISE_PANEL_RADIUS, typingWebScale),
+                  paddingHorizontal: scaleValue(14, typingWebScale),
+                  paddingVertical: scaleValue(8, typingWebScale),
                 },
                 { pointerEvents: 'none' },
                 {
@@ -1767,15 +1815,18 @@ export default function TypingView({
                   styles.mascotAvatar,
                   { alignSelf: 'center' },
                   {
+                    width: scaleValue(80, typingWebScale),
+                    height: scaleValue(80, typingWebScale),
+                    borderRadius: scaleValue(40, typingWebScale),
                     backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_AVATAR_BG : FEEDBACK_ALMOST_AVATAR_BG,
                     transform: [{ translateY: feedbackAvatarFloat }],
                   },
                 ]}
               >
                 {feedbackType === 'wrong' ? (
-                  <MaterialIcons name="sentiment-dissatisfied" size={scaleValue(30, typingWebScale)} color={FEEDBACK_WRONG_TEXT} />
+                  <MaterialIcons name="sentiment-dissatisfied" size={scaleValue(40, typingWebScale)} color={FEEDBACK_WRONG_TEXT} />
                 ) : (
-                  <Text style={styles.mascotAvatarEmoji}>🤏</Text>
+                  <Text style={[styles.mascotAvatarEmoji, { fontSize: scaleValue(40, typingWebScale) }]}>🤏</Text>
                 )}
               </Animated.View>
               <View
@@ -1793,15 +1844,15 @@ export default function TypingView({
                 />
                 {feedbackType === 'wrong' ? (
                   <>
-                    <Text style={[styles.mascotHeadline, { color: FEEDBACK_WRONG_TEXT }]}>
+                    <Text style={[styles.mascotHeadline, { fontSize: scaleValue(26, typingWebScale), color: FEEDBACK_WRONG_TEXT }]}>
                       Not this time.
                     </Text>
-                    <Text style={[styles.mascotSubtext, { color: FEEDBACK_WRONG_TEXT }]}>
+                    <Text style={[styles.mascotSubtext, { fontSize: scaleValue(19, typingWebScale), color: FEEDBACK_WRONG_TEXT }]}>
                       Correct answer: <Text style={{ fontWeight: '800' }}>{feedbackAnswer}</Text>
                     </Text>
                   </>
                 ) : (
-                  <Text style={[styles.mascotHeadline, { color: FEEDBACK_ALMOST_TEXT }]}>
+                  <Text style={[styles.mascotHeadline, { fontSize: scaleValue(24, typingWebScale), color: FEEDBACK_ALMOST_TEXT }]}>
                     {feedbackStreak > 0 ? 'So close, one more try before you lose your combo!' : 'So close, one more try!'}
                   </Text>
                 )}
@@ -2553,6 +2604,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 15,
     fontWeight: '800',
+  },
+  listenTaskRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
   },
   listenPromptWrap: {
     flexGrow: 1,
