@@ -1,3 +1,4 @@
+// Not linked from any screen yet: kept on purpose for when Pronunciation comes back.
 import { useMemo, useState } from 'react';
 import {
   Platform,
