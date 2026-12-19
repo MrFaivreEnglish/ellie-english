@@ -7,7 +7,7 @@
 // Steps: ready (the host's waiting room) or join (type the code) -> lobby (a player waiting) -> play ->
 // results, which refresh while the battle runs. See battleLogic.ts and the battle migrations.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, Platform, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, AppState, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useIsFocused, useNavigation, usePreventRemove, useRoute, type RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -92,6 +92,11 @@ type Step =
 
 type FinishedResult = { code: string; timeMs: number; mistakes: number };
 
+// After a game the screens come one at a time, as on a quiz show: the player's own place, then the board.
+type ResultsView = 'me' | 'game' | 'overall';
+// How long a player's own result stays before the board slides in.
+const OWN_RESULT_MS = 5500;
+
 // A result that does not reach the server is sent again: 3 tries, 1.5 s then 3 s apart.
 const FINISH_TRIES = 3;
 const FINISH_RETRY_MS = 1500;
@@ -111,7 +116,16 @@ const serverNow = (clockOffsetMs: number) => Date.now() + clockOffsetMs;
 function BattleStartGate({ game, children }: { game: BattleGame; children: React.ReactNode }) {
   const [go, setGo] = useState(() => !game.startedAt || game.startedAt <= serverNow(game.clockOffsetMs));
   if (!go && game.startedAt) {
-    return <StartCountdown startsAt={game.startedAt} clockOffsetMs={game.clockOffsetMs} onDone={() => setGo(true)} />;
+    return (
+      <StartCountdown
+        startsAt={game.startedAt}
+        clockOffsetMs={game.clockOffsetMs}
+        onDone={() => setGo(true)}
+        game={game.game}
+        topic={game.lessonTitle}
+        round={game.round}
+      />
+    );
   }
   return <>{children}</>;
 }
@@ -205,6 +219,10 @@ export default function BattleScreen() {
   const resultsRef = useRef(results);
   resultsRef.current = results;
   const resultsSignatureRef = useRef('');
+  const [chosenView, setChosenView] = useState<{ code: string; view: ResultsView } | null>(null);
+  const [otherGamesOpen, setOtherGamesOpen] = useState(false);
+  const { width, height } = useWindowDimensions();
+  const sideways = width >= 900 && width > height;
 
   const start = useCallback(async (topic: BattleTopic, cup?: { title: string; races: number } | null) => {
     triggerSelectionHaptic();
@@ -212,6 +230,7 @@ export default function BattleScreen() {
     setResultsError(null);
     setSendError(null);
     setUnsentResult(null);
+    setOtherGamesOpen(false);
     try {
       const code = await createBattle(topic, BATTLE_PAIRS_PER_SET);
       const naming = cup && !topic.room ? cup : null;
@@ -413,7 +432,17 @@ export default function BattleScreen() {
 
   // Leaving mid-game ends the try: no score, and the code cannot start it again. Ask first. The server is told
   // without waiting for it (a lost request only means the player is shown as playing until their time runs out).
-  usePreventRemove(step.kind === 'playing', ({ data }) => {
+  // A player between games waits in the room too: leaving means typing the code again, so ask first.
+  const waitingInRoom = step.kind === 'results' && !!results && !results.isCreator && (!!results.next || battleWaitingForNext(results));
+  usePreventRemove(step.kind === 'playing' || waitingInRoom, ({ data }) => {
+    if (step.kind !== 'playing') {
+      confirmDestructive(
+        results?.tournament ? 'Leave the tournament?' : 'Leave the battle?',
+        'The next game starts here by itself. If you leave, you will need the code to come back.',
+        () => navigation.dispatch(data.action)
+      );
+      return;
+    }
     const code = step.kind === 'playing' ? step.game.code : null;
     confirmDestructive(
       'Leave the battle?',
@@ -524,6 +553,18 @@ export default function BattleScreen() {
     });
   }, [hostingCode, navigation]);
 
+  // The player's own result first, then the board slides in by itself (the standings in a tournament).
+  const resultsCode = step.kind === 'results' ? step.code : null;
+  const meFinished = !!results?.players.some((player) => player.isMe && player.finished);
+  const boardView: ResultsView = results?.overall?.length && results.round > 1 ? 'overall' : 'game';
+  useEffect(() => {
+    if (!resultsCode || !meFinished || chosenView?.code === resultsCode) return undefined;
+    const timer = setTimeout(() => {
+      setChosenView((current) => (current?.code === resultsCode ? current : { code: resultsCode, view: boardView }));
+    }, OWN_RESULT_MS);
+    return () => clearTimeout(timer);
+  }, [boardView, chosenView?.code, meFinished, resultsCode]);
+
   // When the host opens the next game, players on the results go to its waiting room by themselves.
   const autoNextRef = useRef<string | null>(null);
   const nextCode = step.kind === 'results' && results && !results.isCreator ? results.next?.code ?? null : null;
@@ -551,10 +592,33 @@ export default function BattleScreen() {
   const isTournamentOver = (latest: BattleResults | null) =>
     !!latest && (tournamentIsOver(latest) || (!!tournament && series.length === 0 && !battleStillRunning(latest)));
 
-  const renderOverall = (latest: BattleResults | null) =>
-    latest?.overall && latest.overall.length > 0 && latest.round > 1
-      ? <OverallStandings rows={latest.overall} games={latest.round} final={isTournamentOver(latest)} />
-      : null;
+  const renderViewTabs = (views: ResultsView[], current: ResultsView, isFinal: boolean, code: string) => {
+    const labels: Record<ResultsView, string> = { me: 'You', game: 'This game', overall: isFinal ? 'Final' : 'Standings' };
+    return (
+      <View style={styles.tabs} accessibilityRole="tablist">
+        {views.map((view) => {
+          const active = view === current;
+          return (
+            <Pressable
+              key={view}
+              onPress={() => {
+                triggerSelectionHaptic();
+                setChosenView({ code, view });
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: active }}
+              style={[
+                styles.tab,
+                { backgroundColor: active ? BATTLE_COLORS.button : colors.card, borderColor: active ? BATTLE_COLORS.button : colors.border },
+              ]}
+            >
+              <Text style={[styles.tabText, { color: active ? '#FFFFFF' : colors.text }]} numberOfLines={1}>{labels[view]}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  };
 
   const renderGameChip = (game: BattleGameKind, topic?: string) => {
     const gameInk = isDarkMode ? BATTLE_GAME_LOOK[game].dark : BATTLE_GAME_LOOK[game].light;
@@ -570,58 +634,47 @@ export default function BattleScreen() {
   };
 
   const renderNextGameChoice = (roomCode: string) => (
-    <View style={card}>
+    <View style={hero}>
       {series.length > 0 ? (
-        <View style={styles.seriesNext}>
+        <>
           <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
             {tournament
-              ? `${tournament.title} · game ${tournament.races - series.length + 1} of ${tournament.races}`
-              : `Series · ${series.length} game${series.length > 1 ? 's' : ''} left`}
+              ? `Next · game ${tournament.races - series.length + 1} of ${tournament.races}`
+              : `Next · ${series.length} game${series.length > 1 ? 's' : ''} left`}
           </Text>
-          <ChunkyButton
-            label={`Next: ${BATTLE_GAME_INFO[series[0].game].name} - ${series[0].lessonTitle}`}
-            icon="skip-next"
-            onPress={() => playNextInSeries(roomCode)}
-            style={styles.fullWidth}
-          />
-        </View>
-      ) : null}
-      <Text style={[styles.cardTitle, { color: colors.text }]}>{series.length > 0 ? 'Or pick another game' : 'New game, same code'}</Text>
-      <Text style={[styles.cardBody, { color: colors.secondaryText }]}>
-        {`Pick the next game. Everyone uses ${roomCode} again, and players on the results screen get a Play button.`}
+          {renderGameChip(series[0].game, series[0].lessonTitle)}
+          <ChunkyButton label="Start the next game" icon="skip-next" onPress={() => playNextInSeries(roomCode)} style={styles.fullWidth} />
+        </>
+      ) : (
+        <Text style={[styles.cardTitle, styles.centredText, { color: colors.text }]}>Play another game?</Text>
+      )}
+      <Text style={[styles.hint, { color: colors.secondaryText }]}>
+        Players stay on their screen and go to the next game by themselves. No new code.
       </Text>
-      <StartBattleChoices onPick={(game) => openTopicPicker(game, roomCode)} onPickTheme={() => openThemePicker()} />
+      {series.length > 0 && !otherGamesOpen ? (
+        <ChunkyButton label="Pick another game" variant="secondary" onPress={() => setOtherGamesOpen(true)} style={styles.fullWidth} />
+      ) : (
+        <StartBattleChoices onPick={(game) => openTopicPicker(game, roomCode)} onPickTheme={() => openThemePicker()} />
+      )}
     </View>
   );
 
+  // A player between games: what comes next, and that they need do nothing.
   const renderNextGameReady = (latest: BattleResults) => {
     const next = latest.next;
     if (latest.isCreator) return null;
-    if (!next) {
-      if (!battleWaitingForNext(latest)) return null;
-      return (
-        <View style={hero}>
-          <View style={styles.waitingRow}>
-            <ActivityIndicator color={ink} size="small" />
-            <Text style={[styles.cardBody, styles.shrink, { color: colors.secondaryText }]} accessibilityLiveRegion="polite">
-              Stay on this screen. When the host starts the next game, you go to it by yourself.
-            </Text>
-          </View>
-        </View>
-      );
-    }
+    if (!next && !battleWaitingForNext(latest)) return null;
+    const games = latest.tournament?.games;
+    const coming = next?.round ?? latest.round + 1;
     return (
-      <View style={hero}>
-        <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
-          {latest.tournament && next.round <= latest.tournament.games
-            ? `${latest.tournament.title} · game ${next.round} of ${latest.tournament.games}`
-            : `Next game · Game ${next.round}`}
-        </Text>
-        {renderGameChip(next.game, next.lessonTitle)}
-        <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
-          Join the waiting room. The game starts when the host is ready.
-        </Text>
-        <ChunkyButton label="Join" icon="login" onPress={() => void join(next.code)} style={styles.fullWidth} />
+      <View style={[styles.nextStrip, { backgroundColor: soft, borderColor: BATTLE_COLORS.fill }]} accessibilityLiveRegion="polite">
+        <ActivityIndicator color={ink} size="small" />
+        <View style={styles.shrink}>
+          <Text style={[styles.nextTitle, { color: colors.text }]}>
+            {next ? 'Going to the next game...' : games && coming <= games ? `Game ${coming} of ${games} is next` : 'Next game coming'}
+          </Text>
+          <Text style={[styles.cardBody, { color: colors.secondaryText }]}>Stay here: it starts by itself.</Text>
+        </View>
       </View>
     );
   };
@@ -722,45 +775,53 @@ export default function BattleScreen() {
       case 'enterCode':
         return renderJoin();
       case 'ready':
-        return (
-          <View>
-            <View style={hero}>
-              <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
-                {tournament
-                  ? `${tournament.title} · game ${tournament.races - series.length} of ${tournament.races}`
-                  : step.round > 1 ? `Same code · Game ${step.round}` : 'Share this code'}
-              </Text>
-              <CodeTiles code={step.roomCode} />
-              <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Waiting room open for" />
-              {canShareCode ? (
-                <ChunkyButton
-                  label="Share the code"
-                  icon="share"
-                  variant="secondary"
-                  onPress={() => void Share.share({ message: battleShareMessage(step.roomCode, results?.game, results?.lessonTitle) }).catch(() => {})}
-                  style={styles.fullWidth}
-                />
-              ) : null}
-              {renderGameChip(results?.game ?? 'matching', results?.lessonTitle)}
-              <Text style={[styles.cardBody, styles.centredText, { color: colors.secondaryText }]}>
-                {`${BATTLE_GAME_INFO[results?.game ?? 'matching'].summary} Time + 5 s per ${BATTLE_GAME_INFO[results?.game ?? 'matching'].mistake}. One try each.`}
-              </Text>
-              <ChunkyButton label="Start and play" icon="play-arrow" onPress={() => void startGame(step.code, true)} style={styles.fullWidth} />
+      {
+        const gameKind = results?.game ?? 'matching';
+        const codeCard = (
+          <View style={hero}>
+            <Text style={[styles.heroLabel, { color: colors.secondaryText }]}>
+              {tournament
+                ? `${tournament.title} · game ${tournament.races - series.length} of ${tournament.races}`
+                : step.round > 1 ? `Game ${step.round} · same code` : 'Join with this code'}
+            </Text>
+            <CodeTiles code={step.roomCode} />
+            <CountdownPill serverTime={step.closesAt} clockOffsetMs={step.clockOffsetMs} label="Open for" />
+            {renderGameChip(gameKind, results?.lessonTitle)}
+            <Text style={[styles.hint, { color: colors.secondaryText }]}>
+              {`${BATTLE_GAME_INFO[gameKind].summary} Time + 5 s per ${BATTLE_GAME_INFO[gameKind].mistake}.`}
+            </Text>
+            <ChunkyButton label="Start and play" icon="play-arrow" onPress={() => void startGame(step.code, true)} style={styles.fullWidth} />
+            <ChunkyButton
+              label="Start, I'm only hosting"
+              icon="cast-for-education"
+              variant="secondary"
+              onPress={() => void startGame(step.code, false)}
+              style={styles.fullWidth}
+            />
+            {canShareCode ? (
               <ChunkyButton
-                label="Start, I'm only hosting"
-                icon="cast-for-education"
+                label="Share the code"
+                icon="share"
                 variant="secondary"
-                onPress={() => void startGame(step.code, false)}
+                onPress={() => void Share.share({ message: battleShareMessage(step.roomCode, results?.game, results?.lessonTitle) }).catch(() => {})}
                 style={styles.fullWidth}
               />
-              <Text style={[styles.hint, { color: colors.secondaryText }]}>
-                Everyone gets a 3, 2, 1 and starts together. Late players can still join for 3 minutes.
-              </Text>
-            </View>
-            {renderLobbyPlayers('Waiting for players to join...')}
-            {renderOverall(results)}
+            ) : null}
           </View>
         );
+        const players = renderLobbyPlayers(step.round > 1 ? 'Players come back by themselves...' : 'Waiting for players to join...');
+        return sideways ? (
+          <View style={styles.columns}>
+            <View style={styles.column}>{codeCard}</View>
+            <View style={styles.column}>{players}</View>
+          </View>
+        ) : (
+          <View>
+            {codeCard}
+            {players}
+          </View>
+        );
+      }
       case 'lobby':
         return (
           <View>
@@ -793,24 +854,21 @@ export default function BattleScreen() {
       {
         const roomCode = results?.roomCode || step.code;
         const isHost = !!results?.isCreator;
-        // Players between games stay in the room: no button that would send them to type a code again.
-        const inRoom = !!results && !isHost && (!!results.next || battleWaitingForNext(results));
-        // The end of a tournament: the champion and the final standings come before the last game's results.
-        const finalFirst = isTournamentOver(results);
+        const hostingOnly = isHost && !!results && !results.players.some((player) => player.isMe);
+        const isFinal = isTournamentOver(results);
         // Everyone who joined has finished (or run out of time).
         const gameDone = !!results && results.players.length > 0 && !battleStillRunning(results);
-        // Once nobody is still playing, the host's next step is the next game, so it comes first.
-        const nextFirst = isHost && gameDone && !finalFirst;
-        // The host at the end of a tournament: the final standings already hold the last game, so only they show.
-        const hostFinal = isHost && finalFirst;
-        // The standings go right under a player's result; the host watching a game keeps its live board first.
-        const overallUnderHero = !finalFirst && !(isHost && !!results && battleStillRunning(results));
+        const hasOverall = !!results?.overall?.length && results.round > 1;
+        const views: ResultsView[] = [...(hostingOnly ? [] : ['me' as const]), 'game', ...(hasOverall ? ['overall' as const] : [])];
+        // A player starts on their own place; the host watches the game's board, then the standings once it is over.
+        const defaultView: ResultsView = hostingOnly ? (gameDone && hasOverall ? 'overall' : 'game') : 'me';
+        const view = chosenView?.code === step.code && views.includes(chosenView.view) ? chosenView.view : defaultView;
         return (
           <View>
-            {finalFirst ? renderOverall(results) : null}
-            {nextFirst ? renderNextGameChoice(roomCode) : null}
             {results ? renderNextGameReady(results) : null}
-            {gameDone || finalFirst ? null : renderLateJoinCode(results)}
+            {isHost && gameDone && !isFinal ? renderNextGameChoice(roomCode) : null}
+            {gameDone || isFinal ? null : renderLateJoinCode(results)}
+            {views.length > 1 ? renderViewTabs(views, view, isFinal, step.code) : null}
             {unsentResult ? (
               <ChunkyButton
                 label="Send my result again"
@@ -822,25 +880,25 @@ export default function BattleScreen() {
                 style={styles.resendButton}
               />
             ) : null}
-            {hostFinal ? null : (
-              <BattleResultsView
-                results={results}
-                code={roomCode}
-                between={overallUnderHero ? renderOverall(results) : null}
-                error={sendError ?? resultsError}
-                countdown={results ? (
-                  battleStillRunning(results)
-                    ? <CountdownPill serverTime={results.finishBy} clockOffsetMs={results.clockOffsetMs} label="Results final in" closedLabel="Final results" />
-                    : <InfoPill icon="check-circle">Final results</InfoPill>
-                ) : null}
-              />
-            )}
-            {!finalFirst && !overallUnderHero ? renderOverall(results) : null}
-            {isHost && !nextFirst ? renderNextGameChoice(roomCode) : null}
+            <BattleResultsView
+              results={results}
+              code={roomCode}
+              show={view === 'overall' ? 'none' : view}
+              error={sendError ?? resultsError}
+              countdown={results ? (
+                battleStillRunning(results)
+                  ? <CountdownPill serverTime={results.finishBy} clockOffsetMs={results.clockOffsetMs} label="Results final in" closedLabel="Final results" />
+                  : <InfoPill icon="check-circle">Final results</InfoPill>
+              ) : null}
+            />
+            {view === 'overall' && results?.overall ? (
+              <OverallStandings key={step.code} rows={results.overall} games={results.round} final={isFinal} />
+            ) : null}
+            {isHost && !gameDone && !isFinal ? renderNextGameChoice(roomCode) : null}
             <View style={styles.actions}>
               {isHost ? (
                 <ChunkyButton label="Done" variant="secondary" onPress={() => navigation.goBack()} style={styles.flexButton} />
-              ) : inRoom ? (
+              ) : waitingInRoom ? (
                 <ChunkyButton label="Leave the battle" variant="secondary" icon="logout" onPress={() => navigation.goBack()} style={styles.flexButton} />
               ) : (
                 <>
@@ -866,7 +924,7 @@ export default function BattleScreen() {
       scrollEnabled={!isPlaying}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.wrap}>
+      <View style={[styles.wrap, sideways ? { maxWidth: isPlaying && step.game.game === 'matching' ? 1000 : step.kind === 'ready' ? 1000 : 720 } : null]}>
         <BackButton onPress={() => navigation.goBack()} />
         {!isPlaying && step.kind !== 'enterCode' && (
           <View style={styles.titleRow}>
@@ -911,6 +969,13 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   flexButton: { flexGrow: 1, flexBasis: 160 },
   gameWrap: { gap: 6 },
+  columns: { flexDirection: 'row', alignItems: 'flex-start', gap: 20 },
+  column: { flex: 1, minWidth: 0 },
+  tabs: { flexDirection: 'row', gap: 8, marginBottom: 14 },
+  tab: { flex: 1, minHeight: 44, borderWidth: 2, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  tabText: { fontSize: 15, fontWeight: '900' },
+  nextStrip: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, borderRadius: 18, padding: 14, marginBottom: 14 },
+  nextTitle: { fontSize: 17, fontWeight: '900' },
   seriesNext: { gap: 8, marginBottom: 4 },
   sectionHeading: { fontSize: 20, fontWeight: '900', marginBottom: 12 },
   gameChipWrap: { alignItems: 'center', gap: 6 },

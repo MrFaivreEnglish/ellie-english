@@ -568,6 +568,20 @@ export function OverallStandings({ rows, games, final = false }: { rows: BattleO
   const animate = useRef(!reducedMotion && rows.some((_, index) => previous[index] !== index)).current;
   const gainBackground = isDarkMode ? '#14532D' : '#DCFCE7';
   const gainInk = isDarkMode ? '#86EFAC' : '#15803D';
+  // The player's own news after this game, said once at the top.
+  const myMoved = myIndex >= 0 ? previousNow[myIndex] - myIndex : 0;
+  const myLine: { text: string; up: boolean; icon: keyof typeof MaterialIcons.glyphMap } | null =
+    final || myIndex < 0 || rows[myIndex].points === 0
+      ? null
+      : places[myIndex] === 1
+        ? previousNow[myIndex] === 0
+          ? { text: 'Still in the lead!', up: true, icon: 'emoji-events' }
+          : { text: 'You take the lead!', up: true, icon: 'emoji-events' }
+        : myMoved > 0
+          ? { text: myMoved === 1 ? 'You climbed 1 place!' : `You climbed ${myMoved} places!`, up: true, icon: 'trending-up' }
+          : myMoved < 0
+            ? { text: `Now ${battleOrdinal(places[myIndex])}. Catch up next game!`, up: false, icon: 'trending-down' }
+            : { text: `Still ${battleOrdinal(places[myIndex])}. Keep going!`, up: false, icon: 'trending-flat' };
 
   // Each row's place in the card, measured once, so a row can start where it was before this game.
   const slide = useRef(rows.map(() => new Animated.Value(0))).current;
@@ -618,6 +632,12 @@ export function OverallStandings({ rows, games, final = false }: { rows: BattleO
           Each game: 1st 15 points, 2nd 12, 3rd 10, then 9 to 1.
         </Text>
       )}
+      {myLine ? (
+        <Animated.View style={[styles.myMove, { backgroundColor: myLine.up ? gainBackground : colors.surface, opacity: arrows, transform: [{ scale: arrows.interpolate({ inputRange: [0, 1], outputRange: [0.8, 1] }) }] }]}>
+          <MaterialIcons name={myLine.icon} size={20} color={myLine.up ? gainInk : colors.text} />
+          <Text style={[styles.myMoveText, { color: myLine.up ? gainInk : colors.text }]}>{myLine.text}</Text>
+        </Animated.View>
+      ) : null}
       <Animated.View style={{ opacity: shown, gap: 8 }}>
         {rows.map((row, index) => {
           const moved = previousNow[index] - index;
@@ -641,6 +661,9 @@ export function OverallStandings({ rows, games, final = false }: { rows: BattleO
                   <Text style={[styles.name, styles.nameShrink, { color: colors.text }]} numberOfLines={1}>
                     {row.name}{row.isMe ? ' (you)' : ''}
                   </Text>
+                  {settled && places[index] === 1 && row.points > 0 ? (
+                    <MaterialCommunityIcons name="crown" size={18} color="#F2B544" accessibilityElementsHidden importantForAccessibility="no" />
+                  ) : null}
                   <MoveBadge moved={moved} visible={arrows} />
                 </View>
                 <Text style={[styles.guestTag, { color: colors.secondaryText }]}>
@@ -752,6 +775,17 @@ export function BattleGameHeader({
   );
 }
 
+// A player arriving in the waiting room pops in.
+function PopIn({ children }: { children: ReactNode }) {
+  const reducedMotion = useReducedMotion();
+  const scale = useRef(new Animated.Value(reducedMotion ? 1 : 0.3)).current;
+  useEffect(() => {
+    if (reducedMotion) return;
+    Animated.spring(scale, { toValue: 1, friction: 4, tension: 160, useNativeDriver: true }).start();
+  }, [reducedMotion, scale]);
+  return <Animated.View style={{ maxWidth: '100%', opacity: scale.interpolate({ inputRange: [0.3, 1], outputRange: [0, 1], extrapolate: 'clamp' }), transform: [{ scale }] }}>{children}</Animated.View>;
+}
+
 // The waiting room: everyone who has joined, as avatars with their names.
 export function LobbyPlayers({ players }: { players: BattleLobbyPlayer[] }) {
   const { colors } = useTheme();
@@ -759,8 +793,8 @@ export function LobbyPlayers({ players }: { players: BattleLobbyPlayer[] }) {
   return (
     <View style={styles.lobbyGrid}>
       {players.map((player, index) => (
+        <PopIn key={`${player.name}-${index}`}>
         <View
-          key={`${player.name}-${index}`}
           style={[styles.lobbyChip, { backgroundColor: player.isMe ? soft : colors.card, borderColor: player.isMe ? BATTLE_COLORS.fill : colors.border }]}
         >
           <AccountAvatar avatarId={player.avatarId} colorId={player.colorId} size={30} />
@@ -768,15 +802,32 @@ export function LobbyPlayers({ players }: { players: BattleLobbyPlayer[] }) {
             {player.name}{player.isMe ? ' (you)' : ''}
           </Text>
         </View>
+        </PopIn>
       ))}
     </View>
   );
 }
 
-// 3, 2, 1 until the game starts for everyone (server time), then onDone.
-export function StartCountdown({ startsAt, clockOffsetMs, onDone }: { startsAt: number; clockOffsetMs: number; onDone: () => void }) {
+// 3, 2, 1 until the game starts for everyone (server time), then onDone. Above it, what is about to be played.
+export function StartCountdown({
+  startsAt,
+  clockOffsetMs,
+  onDone,
+  game,
+  topic,
+  round,
+}: {
+  startsAt: number;
+  clockOffsetMs: number;
+  onDone: () => void;
+  game?: BattleGameKind;
+  topic?: string;
+  round?: number;
+}) {
   const { colors } = useTheme();
   const { ink, soft } = useBattleInk();
+  const look = game ? BATTLE_GAME_LOOK[game] : null;
+  const intro = useRef(new Animated.Value(0)).current;
   const reducedMotion = useReducedMotion();
   const [now, setNow] = useState(Date.now());
   const pop = useRef(new Animated.Value(1)).current;
@@ -795,6 +846,14 @@ export function StartCountdown({ startsAt, clockOffsetMs, onDone }: { startsAt: 
   }, [msLeft]);
 
   useEffect(() => {
+    if (reducedMotion) {
+      intro.setValue(1);
+      return;
+    }
+    Animated.spring(intro, { toValue: 1, friction: 6, tension: 90, useNativeDriver: true }).start();
+  }, [intro, reducedMotion]);
+
+  useEffect(() => {
     if (seconds <= 0) return;
     triggerSelectionHaptic();
     if (reducedMotion) return;
@@ -802,10 +861,28 @@ export function StartCountdown({ startsAt, clockOffsetMs, onDone }: { startsAt: 
     Animated.spring(pop, { toValue: 1, friction: 5, tension: 140, useNativeDriver: true }).start();
   }, [pop, reducedMotion, seconds]);
 
+  const what = [game ? START_CHOICES[game].title : '', topic?.trim() ?? ''].filter(Boolean).join(', ');
   return (
-    <View style={styles.countdown} accessible accessibilityLiveRegion="assertive" accessibilityLabel={seconds > 0 ? `Starting in ${seconds}` : 'Go!'}>
+    <View style={styles.countdown} accessible accessibilityLiveRegion="assertive" accessibilityLabel={`${what ? `${what}. ` : ''}${seconds > 0 ? `Starting in ${seconds}` : 'Go!'}`}>
+      {look && game ? (
+        <Animated.View
+          style={[
+            styles.introCard,
+            { backgroundColor: look.fill, boxShadow: `0px 6px 0px ${look.edge}` },
+            { opacity: intro, transform: [{ scale: intro.interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }) }] },
+          ]}
+        >
+          {round && round > 1 ? <Text style={styles.introRound}>{`GAME ${round}`}</Text> : null}
+          <View style={styles.introIcon}>
+            <MaterialIcons name={look.icon} size={34} color="#FFFFFF" />
+          </View>
+          <Text style={styles.introGame}>{START_CHOICES[game].title}</Text>
+          {topic ? <Text style={styles.introTopic} numberOfLines={2}>{topic}</Text> : null}
+          <Text style={styles.introLine}>{START_CHOICES[game].line}</Text>
+        </Animated.View>
+      ) : null}
       <Text style={[styles.countdownLabel, { color: colors.secondaryText }]}>Get ready!</Text>
-      <View style={[styles.countdownCircle, { backgroundColor: soft, borderColor: BATTLE_COLORS.fill }]}>
+      <View style={[styles.countdownCircle, look ? { backgroundColor: soft, borderColor: look.fill } : { backgroundColor: soft, borderColor: BATTLE_COLORS.fill }]}>
         <Animated.Text style={[styles.countdownNumber, { color: ink, transform: [{ scale: pop }] }]}>
           {seconds > 0 ? seconds : 'Go!'}
         </Animated.Text>
@@ -967,6 +1044,8 @@ const styles = StyleSheet.create({
   championMine: { fontSize: 15, fontWeight: '700', textAlign: 'center', marginTop: 2 },
   overallCard: { borderWidth: 1, borderRadius: 22, padding: 18, marginBottom: 14, gap: 8 },
   overallHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  myMove: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  myMoveText: { fontSize: 15, fontWeight: '900' },
   overallTitle: { fontSize: 20, fontWeight: '900', flex: 1 },
   gainPill: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   gainText: { fontSize: 13, fontWeight: '900' },
@@ -981,7 +1060,13 @@ const styles = StyleSheet.create({
   lobbyGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   lobbyChip: { flexDirection: 'row', alignItems: 'center', gap: 8, borderWidth: 1, borderRadius: 999, paddingLeft: 4, paddingRight: 12, paddingVertical: 4, maxWidth: '100%' },
   lobbyName: { fontSize: 15, fontWeight: '800', flexShrink: 1 },
-  countdown: { alignItems: 'center', gap: 18, marginTop: 64 },
+  countdown: { alignItems: 'center', gap: 18, marginTop: 28 },
+  introCard: { alignSelf: 'stretch', alignItems: 'center', gap: 4, borderRadius: 26, paddingVertical: 22, paddingHorizontal: 18 },
+  introRound: { color: '#FFFFFF', fontSize: 13, fontWeight: '900', letterSpacing: 1.5, opacity: 0.9 },
+  introIcon: { width: 64, height: 64, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
+  introGame: { color: '#FFFFFF', fontSize: 30, fontWeight: '900' },
+  introTopic: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', textAlign: 'center' },
+  introLine: { color: '#FFFFFF', fontSize: 15, fontWeight: '700', textAlign: 'center' },
   countdownLabel: { fontSize: 22, fontWeight: '900' },
   countdownCircle: { width: 170, height: 170, borderRadius: 85, borderWidth: 4, alignItems: 'center', justifyContent: 'center' },
   countdownNumber: { fontSize: 72, fontWeight: '900' },

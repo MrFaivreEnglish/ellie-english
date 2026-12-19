@@ -177,7 +177,7 @@ describe('BattleScreen', () => {
     await flush();
     expect(mockFinish).toHaveBeenCalledWith('K7QPZ', 41000, 2, { guest: false });
     expect(screen.getByText('51.0s')).toBeTruthy();
-    expect(screen.getByText('You finished!')).toBeTruthy();
+    expect(await screen.findByText('You finished!', {}, { timeout: 3000 })).toBeTruthy();
   });
 
   it('starts a battle from a lesson and shows the code to share', async () => {
@@ -320,7 +320,24 @@ describe('BattleScreen', () => {
     act(() => mockGame.finish?.());
     await flush();
 
-    expect(screen.getByText(/Stay on this screen/)).toBeTruthy();
+    expect(screen.getByText(/starts by itself/)).toBeTruthy();
+  });
+
+  it('asks before a player leaves the room between games, as coming back needs the code', async () => {
+    mockJoin.mockResolvedValue(game);
+    mockResults.mockResolvedValue(results([{ name: 'me', isMe: true, finished: true, timeMs: 41000, mistakes: 0, scoreMs: 41000 }], { isCreator: false, tournament: { title: '6e', games: 3 } }));
+    const screen = render(<BattleScreen />);
+    fireEvent.changeText(screen.getByLabelText('Battle code'), 'K7QPZ');
+    fireEvent.press(screen.getByText('Play'));
+    await flush();
+    act(() => mockGame.finish?.());
+    await flush();
+
+    const [preventing, onLeave] = mockPreventRemove.mock.calls[mockPreventRemove.mock.calls.length - 1];
+    expect(preventing).toBe(true);
+    onLeave({ data: { action: { type: 'GO_BACK' } } });
+    expect(mockConfirm.mock.calls[0][0]).toBe('Leave the tournament?');
+    expect(mockLeave).not.toHaveBeenCalled();
   });
 
   it('keeps a player between games in the room: no button that sends them to type a code', async () => {
@@ -352,7 +369,8 @@ describe('BattleScreen', () => {
 
     expect(screen.getByText('Final results')).toBeTruthy();
     expect(screen.queryByText('Another battle')).toBeNull();
-    expect(screen.getByText('Next: Writing - 6e')).toBeTruthy();
+    expect(screen.getByText('Start the next game')).toBeTruthy();
+    expect(screen.getByText('Writing')).toBeTruthy();
   });
 
   it('shows the results to wait for the next game when the code was already played', async () => {
@@ -365,7 +383,7 @@ describe('BattleScreen', () => {
     await flush();
 
     expect(mockResults).toHaveBeenCalledWith('K7QPZ', { guest: false });
-    expect(screen.getByText(/Stay on this screen/)).toBeTruthy();
+    expect(screen.getByText(/starts by itself/)).toBeTruthy();
   });
 
   it('shares the game, the topic and the code, never the player\'s name', async () => {
@@ -577,9 +595,9 @@ describe('BattleScreen', () => {
     const screen = render(<BattleScreen />);
     await flush();
 
-    expect(screen.queryByText('New game, same code')).toBeNull();
+    expect(screen.queryByText('Play another game?')).toBeNull();
     await playOwnGame(screen);
-    expect(screen.getByText('New game, same code')).toBeTruthy();
+    expect(screen.getByText('Play another game?')).toBeTruthy();
     fireEvent.press(screen.getAllByLabelText('Start a Grammar battle').slice(-1)[0]);
     expect(mockNavigate).toHaveBeenCalledWith('BattleGrammarPicker', { room: 'K7QPZ' });
 
@@ -592,7 +610,7 @@ describe('BattleScreen', () => {
 
     expect(mockCreate).toHaveBeenLastCalledWith(topic, 6);
     expect(screen.getByLabelText('Code K 7 Q P Z')).toBeTruthy();
-    expect(screen.getByText('Same code · Game 2')).toBeTruthy();
+    expect(screen.getByText('Game 2 · same code')).toBeTruthy();
   });
 
   it('takes the other players to the next game\'s waiting room by themselves', async () => {
@@ -631,6 +649,10 @@ describe('BattleScreen', () => {
     act(() => mockGame.finish?.());
     await flush();
 
+    expect(await screen.findByText('You finished!', {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText('Overall')).toBeNull();
+    fireEvent.press(screen.getByText('Standings'));
+    expect(screen.queryByText('You finished!')).toBeNull();
     expect(screen.getByText('Overall')).toBeTruthy();
     expect(screen.getByText('after 2 games')).toBeTruthy();
     expect(screen.getByLabelText('1. me (you), 27 points, plus 15 this game')).toBeTruthy();
@@ -646,19 +668,19 @@ describe('BattleScreen', () => {
     const screen = render(<BattleScreen />);
     await flush();
     expect(mockCreate).toHaveBeenCalledWith(first, 6);
-    expect(screen.queryByText('Series · 1 game left')).toBeNull();
+    expect(screen.queryByText('Next · 1 game left')).toBeNull();
     await playOwnGame(screen);
-    expect(screen.getByText('Series · 1 game left')).toBeTruthy();
+    expect(screen.getByText('Next · 1 game left')).toBeTruthy();
 
     mockCreate.mockResolvedValue('M8RTW');
     mockResults.mockResolvedValue(results([], { code: 'M8RTW', round: 2 }));
-    fireEvent.press(screen.getByText('Next: Writing - 6e'));
+    fireEvent.press(screen.getByText('Start the next game'));
     await flush();
     expect(mockCreate).toHaveBeenLastCalledWith({ ...second, room: 'K7QPZ' }, 6);
-    expect(screen.queryByText(/Series ·/)).toBeNull();
-    expect(screen.queryByText('New game, same code')).toBeNull();
+    expect(screen.queryByText(/Next ·/)).toBeNull();
+    expect(screen.queryByText('Play another game?')).toBeNull();
     await playOwnGame(screen);
-    expect(screen.getByText('New game, same code')).toBeTruthy();
+    expect(screen.getByText('Play another game?')).toBeTruthy();
   });
 
   it('marks a tournament for everyone, and shows a player the champion after its last game', async () => {
@@ -689,10 +711,12 @@ describe('BattleScreen', () => {
     act(() => mockGame.finish?.());
     await flush();
 
+    // The last game's own result first, then the champion and the final standings.
+    expect(screen.getByText('6e · game 3 of 3')).toBeTruthy();
+    expect(screen.queryByText(/starts by itself/)).toBeNull();
+    fireEvent.press(screen.getByText('Final'));
     expect(screen.getByText('Final standings')).toBeTruthy();
     expect(screen.getByText('You finished 2nd with 37 points')).toBeTruthy();
-    expect(screen.getByText('6e · game 3 of 3')).toBeTruthy();
-    expect(screen.queryByText(/Stay on this screen/)).toBeNull();
   });
 
   it('shows the host only the final standings once the tournament is over', async () => {

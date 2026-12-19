@@ -306,6 +306,19 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     }
   }, [applyAccountPreferences, updateShinyEllieProgress]);
 
+  // The account left this device without a Sign out (sign-in lost, account blocked). Its progress must not
+  // stay behind for guests to play on, or their XP would reach the account at its next sign-in.
+  const forgetAccountOnDevice = useCallback(async () => {
+    try {
+      if (!(await getLocalProgressOwner())) return;
+      dropQueuedCloudUploads();
+      await restoreLocalStudentProgressSnapshot(await getGuestProgressSnapshot());
+      const restored = await getShinyEllieProgress();
+      updateShinyEllieProgress(restored.unlocked, restored.mode, restored.colorVariant, restored.presentationMode, false);
+      await clearLocalProgressOwner();
+    } catch {}
+  }, [updateShinyEllieProgress]);
+
   const runWithSyncState = useCallback(async (task: () => Promise<void>) => {
     setError('');
     setIsSyncing(true);
@@ -314,14 +327,18 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     try {
       await task();
     } catch (nextError) {
-      if (isAccountBannedError(nextError)) setSession(null);
+      if (isAccountBannedError(nextError)) {
+        setSession(null);
+        await clearAccountSession();
+        await forgetAccountOnDevice();
+      }
       setError(friendlyErrorMessage(nextError));
       setSyncStatus('failed');
       throw nextError;
     } finally {
       setIsSyncing(false);
     }
-  }, []);
+  }, [forgetAccountOnDevice]);
 
   useEffect(() => {
     let active = true;
@@ -338,6 +355,8 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
         if (!active) return;
 
         if (!savedSession) {
+          await forgetAccountOnDevice();
+          if (!active) return;
           setSession(null);
           setSyncStatus('local');
           return;
@@ -358,12 +377,15 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
           if (isAccountBannedError(refreshError)) {
             setSession(null);
             setError(friendlyErrorMessage(refreshError));
+            await clearAccountSession();
+            await forgetAccountOnDevice();
           }
           setSyncStatus('failed');
         }
       } catch {
         if (!active) return;
         await clearAccountSession();
+        await forgetAccountOnDevice();
         setSession(null);
         setSyncStatus('failed');
       } finally {
@@ -376,7 +398,7 @@ const AccountProviderInner = ({ children }: { children: React.ReactNode }) => {
     return () => {
       active = false;
     };
-  }, [isConfigured, mergeSessionWithLocalXP]);
+  }, [forgetAccountOnDevice, isConfigured, mergeSessionWithLocalXP]);
 
   useEffect(() => {
     let active = true;

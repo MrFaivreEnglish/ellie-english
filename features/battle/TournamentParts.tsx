@@ -73,9 +73,9 @@ export function YellowButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
-      style={(state) => [styles.yellow, outlined(lift), style, pressed(state, lift, reducedMotion), focusRing(state)]}
+      style={(state) => [styles.yellow, outlined(lift), style, disabled ? styles.yellowOff : pressed(state, lift, reducedMotion), focusRing(state)]}
     >
-      <Text style={[styles.yellowText, { fontSize: textSize }]}>{label}</Text>
+      <Text style={[styles.yellowText, { fontSize: textSize }, disabled ? styles.yellowTextOff : null]}>{label}</Text>
     </Pressable>
   );
 }
@@ -86,12 +86,14 @@ export function CodeBoxes({
   onComplete,
   phone,
   boxColor,
+  boxWidth,
 }: {
   chars: string[];
   onChange: (chars: string[]) => void;
   onComplete: (code: string) => void;
   phone: boolean;
   boxColor: string;
+  boxWidth?: number;
 }) {
   const refs = useRef<(TextInput | null)[]>([]);
   const [focusedBox, setFocusedBox] = useState<number | null>(null);
@@ -124,12 +126,12 @@ export function CodeBoxes({
     focusBox(index - 1);
   };
 
-  const width = phone ? 44 : 50;
+  const width = boxWidth ?? (phone ? 44 : 50);
   const height = phone ? 52 : 58;
   const lift = phone ? 3 : 4;
   return (
     <View
-      style={styles.boxes}
+      style={[styles.boxes, { gap: width < 44 ? 6 : 8 }]}
       {...({ role: 'group', 'aria-label': 'Tournament code' } as object)}
       accessibilityLabel="Tournament code"
     >
@@ -257,11 +259,15 @@ export function TournamentBanner({
   reducedMotion,
   line,
   code,
+  title = 'Tournaments',
+  art,
 }: {
   phone: boolean;
   reducedMotion: boolean;
   line: string;
   code?: ReactNode;
+  title?: string;
+  art?: ReactNode;
 }) {
   return (
     <View style={[styles.banner, { borderRadius: phone ? 24 : 28, paddingTop: phone ? 18 : 26, paddingLeft: phone ? 18 : 28, paddingRight: phone ? 14 : 24 }]}>
@@ -269,7 +275,7 @@ export function TournamentBanner({
       {(phone ? CONFETTI_PHONE : CONFETTI).map((piece, index) => (
         <Confetti key={index} piece={piece} delay={index * 700} reducedMotion={reducedMotion} />
       ))}
-      <Text style={[styles.bannerTitle, { fontSize: phone ? 30 : 40 }]} accessibilityRole="header">Tournaments</Text>
+      <Text style={[styles.bannerTitle, { fontSize: phone ? 30 : 40 }]} accessibilityRole="header">{title}</Text>
       <View style={[styles.bannerRow, { gap: phone ? 10 : 24 }]}>
         <View style={[styles.bannerCopy, { paddingBottom: phone ? 16 : 26 }]}>
           <Text style={[styles.bannerLine, { fontSize: phone ? 14 : 17, lineHeight: phone ? 19 : 23 }]}>{line}</Text>
@@ -280,18 +286,95 @@ export function TournamentBanner({
             </View>
           ) : null}
         </View>
-        <Podium phone={phone} reducedMotion={reducedMotion} />
+        {art === undefined ? <Podium phone={phone} reducedMotion={reducedMotion} /> : art}
       </View>
     </View>
   );
 }
 
-export function SectionHeading({ title, count, tilt, color, textColor, phone }: { title: string; count: number; tilt: number; color: string; textColor: string; phone: boolean }) {
+export function BannerBadge({ icon, phone }: { icon: keyof typeof MaterialCommunityIcons.glyphMap; phone: boolean }) {
+  const size = phone ? 64 : 104;
+  return (
+    <View style={[styles.bannerBadge, outlined(phone ? 3 : 5), { width: size, height: size, borderRadius: phone ? 20 : 30, marginBottom: phone ? 18 : 28 }]}>
+      <MaterialCommunityIcons name={icon} size={phone ? 36 : 60} color={BATTLE_COLORS.button} />
+    </View>
+  );
+}
+
+export function PlayCard({
+  title,
+  line,
+  icon,
+  color,
+  shade,
+  ink = INK,
+  sticker,
+  index = 0,
+  phone,
+  reducedMotion,
+  onPress,
+  accessibilityLabel,
+}: {
+  title: string;
+  line: string;
+  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  color: string;
+  shade: string;
+  ink?: string;
+  sticker?: string;
+  index?: number;
+  phone: boolean;
+  reducedMotion: boolean;
+  onPress: () => void;
+  accessibilityLabel?: string;
+}) {
+  const [hovered, setHovered] = useState(false);
+  const lift = phone ? 5 : 6;
+  const tile = phone ? 40 : 52;
+  return (
+    <Pressable
+      onPress={onPress}
+      onHoverIn={() => setHovered(true)}
+      onHoverOut={() => setHovered(false)}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? `${title}. ${line}`}
+      style={(state) => [
+        styles.playCard,
+        outlined(state.pressed ? 1 : lift),
+        {
+          backgroundColor: color,
+          borderRadius: phone ? 24 : 28,
+          padding: phone ? 14 : 20,
+          minHeight: phone ? 128 : 156,
+          transform: [{ translateY: state.pressed && !reducedMotion ? 3 : hovered && !reducedMotion && Platform.OS === 'web' ? -2 : 0 }],
+        },
+        focusRing(state),
+      ]}
+    >
+      {sticker ? (
+        <View style={[styles.cardSticker, outlined(2), { transform: [{ rotate: index % 2 === 0 ? '4deg' : '-4deg' }] }]}>
+          <Text style={styles.stickerText}>{sticker}</Text>
+        </View>
+      ) : null}
+      <View style={[styles.iconTile, outlined(2), { width: tile, height: tile, transform: [{ rotate: index % 2 === 0 ? '-5deg' : '5deg' }] }]}>
+        <MaterialCommunityIcons name={icon} size={phone ? 22 : 28} color={shade} />
+      </View>
+      <View style={styles.playCopy}>
+        <Text style={[styles.cardName, { color: ink, fontSize: phone ? 19 : 24, lineHeight: phone ? 23 : 29 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+          {title}
+        </Text>
+        <Text style={[styles.playLine, { color: ink, fontSize: phone ? 13 : 15, lineHeight: phone ? 17 : 20 }]}>{line}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+export function SectionHeading({ title, count, sticker = 'to play', tilt, color, textColor, phone }: { title: string; count: number; sticker?: string; tilt: number; color: string; textColor: string; phone: boolean }) {
   return (
     <View style={styles.sectionHead}>
       <Text style={[styles.sectionTitle, { color: textColor, fontSize: phone ? 22 : 26 }]} accessibilityRole="header">{title}</Text>
       <View style={[styles.sticker, outlined(2), { backgroundColor: color, transform: [{ rotate: `${tilt}deg` }] }]}>
-        <Text style={styles.stickerText}>{`${count} to play`}</Text>
+        <Text style={styles.stickerText}>{`${count} ${sticker}`}</Text>
       </View>
     </View>
   );
@@ -359,29 +442,31 @@ export function GroupCard({
         accessibilityLabel={`${group.name}, ${count}`}
         style={(state) => [styles.cardButton, { padding: phone ? 12 : 20, minHeight: phone ? 124 : 156, borderRadius: phone ? 22 : 26 }, focusRing(state)]}
       >
-        <View style={styles.cardTop}>
-          {group.icon ? (
-            <View style={[styles.iconTile, outlined(2), { width: tile, height: tile, transform: [{ rotate: index % 2 === 0 ? '-5deg' : '5deg' }] }]}>
-              <MaterialCommunityIcons name={group.icon} size={phone ? 22 : 28} color={group.shade} />
-            </View>
-          ) : null}
-          <Text
-            style={[
-              styles.cardName,
-              { color: group.ink },
-              group.big ? { fontSize: phone ? 46 : 64, lineHeight: phone ? 52 : 70 } : { fontSize: phone ? 17 : 22, lineHeight: phone ? 21 : 27 },
-            ]}
-            numberOfLines={group.big ? 1 : 2}
-          >
-            {group.name}
-          </Text>
+        <View style={styles.cardHead}>
+          <View style={styles.cardTop}>
+            {group.icon ? (
+              <View style={[styles.iconTile, outlined(2), { width: tile, height: tile, transform: [{ rotate: index % 2 === 0 ? '-5deg' : '5deg' }] }]}>
+                <MaterialCommunityIcons name={group.icon} size={phone ? 22 : 28} color={group.shade} />
+              </View>
+            ) : null}
+            <Text
+              style={[
+                styles.cardName,
+                { color: group.ink },
+                group.big ? { fontSize: phone ? 46 : 64, lineHeight: phone ? 52 : 70 } : { fontSize: phone ? 17 : 22, lineHeight: phone ? 21 : 27 },
+              ]}
+              numberOfLines={group.big ? 1 : 2}
+            >
+              {group.name}
+            </Text>
+          </View>
+          <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={phone ? 24 : 32} color={group.ink} style={styles.chevron} />
         </View>
         <View style={styles.cardFoot}>
           <View style={[styles.countPill, outlined(2), { paddingHorizontal: phone ? 6 : 11, paddingVertical: phone ? 3 : 5, gap: phone ? 3 : 5 }]}>
             <MaterialCommunityIcons name="trophy-outline" size={phone ? 12 : 17} color={group.shade} />
             <Text style={[styles.countText, { fontSize: phone ? 12 : 16 }]} numberOfLines={1}>{count}</Text>
           </View>
-          <MaterialCommunityIcons name={open ? 'chevron-up' : 'chevron-down'} size={phone ? 22 : 32} color={group.ink} />
         </View>
       </Pressable>
       {open ? (
@@ -418,6 +503,8 @@ export function GroupCard({
 const styles = StyleSheet.create({
   yellow: { minHeight: 44, paddingHorizontal: 18, borderRadius: 14, backgroundColor: YELLOW, alignItems: 'center', justifyContent: 'center' },
   yellowText: { fontWeight: '900', color: INK },
+  yellowOff: { backgroundColor: '#E3E6EC', boxShadow: `0px 2px 0px ${INK}` },
+  yellowTextOff: { color: '#5A6275' },
   boxes: { flexDirection: 'row', gap: 8 },
   box: { borderRadius: 14, textAlign: 'center', fontWeight: '900', color: INK, padding: 0, textTransform: 'uppercase' },
   confetti: { position: 'absolute', borderRadius: 2 },
@@ -427,6 +514,11 @@ const styles = StyleSheet.create({
   podiumBlock: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
   podiumPlace: { fontWeight: '900' },
   banner: { backgroundColor: BATTLE_COLORS.button, overflow: 'hidden' },
+  bannerBadge: { backgroundColor: WHITE, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '-6deg' }] },
+  playCard: { flex: 1, minWidth: 0, gap: 12, justifyContent: 'space-between' },
+  playCopy: { gap: 2 },
+  playLine: { fontWeight: '700' },
+  cardSticker: { position: 'absolute', top: -10, right: 12, backgroundColor: YELLOW, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, zIndex: 1 },
   bubble: { position: 'absolute', width: 170, height: 170, borderRadius: 85, left: -40, bottom: -80, backgroundColor: 'rgba(255,255,255,0.1)' },
   bannerTitle: { fontWeight: '900', color: WHITE },
   bannerRow: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 4 },
@@ -439,11 +531,13 @@ const styles = StyleSheet.create({
   sticker: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   stickerText: { fontWeight: '900', fontSize: 13, color: INK },
   card: { flex: 1, minWidth: 0 },
-  cardButton: { justifyContent: 'space-between', gap: 10 },
-  cardTop: { gap: 10, alignItems: 'flex-start' },
+  cardButton: { flexGrow: 1, justifyContent: 'space-between', gap: 10 },
+  cardHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 4 },
+  cardTop: { flex: 1, minWidth: 0, gap: 10, alignItems: 'flex-start' },
+  chevron: { marginTop: 2, marginRight: -4 },
   iconTile: { backgroundColor: WHITE, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   cardName: { fontWeight: '900' },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 2 },
+  cardFoot: { flexDirection: 'row', alignItems: 'center' },
   countPill: { flexDirection: 'row', alignItems: 'center', gap: 5, flexShrink: 1, backgroundColor: WHITE, borderRadius: 999 },
   countText: { fontWeight: '900', color: INK, flexShrink: 1 },
   panel: { backgroundColor: WHITE, paddingHorizontal: 14, paddingVertical: 4 },

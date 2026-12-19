@@ -50,13 +50,14 @@ describe('PlayScreen', () => {
     mockRushWords.current = new Array(12).fill({ english: 'cat', french: 'chat' });
     const { getByLabelText, getByText, queryByText } = await renderPlay();
 
-    expect(getByText('up to 12 XP')).toBeTruthy();
+    expect(getByText('UP TO 12 XP')).toBeTruthy();
     expect(queryByText('My dictionary')).toBeNull();
 
-    expect(queryByText('Join')).toBeNull();
-    fireEvent.changeText(getByLabelText('Battle code'), 'k7qpz');
-    fireEvent.press(getByText('Join'));
+    fireEvent.changeText(getByLabelText('Code character 1 of 5'), 'k7qpz');
     expect(mockNavigate).toHaveBeenLastCalledWith('Battle', { code: 'K7QPZ', join: true });
+
+    fireEvent.press(getByLabelText('Start a tournament'));
+    expect(mockNavigate).toHaveBeenLastCalledWith('BattleThemePicker');
 
     fireEvent.press(getByLabelText('Start a Writing battle'));
     expect(mockNavigate).toHaveBeenLastCalledWith('BattleTopicPicker', { pickForBattle: true, game: 'writing' });
@@ -93,8 +94,8 @@ describe('PlayScreen', () => {
     mockSession.current = null;
     const { getByText, queryByLabelText } = await renderPlay();
 
-    expect(queryByLabelText('Battle code')).toBeTruthy();
-    expect(getByText('Sign in to start your own battles.')).toBeTruthy();
+    expect(queryByLabelText('Code character 1 of 5')).toBeTruthy();
+    expect(getByText('Sign in to start your own battles and tournaments.')).toBeTruthy();
     fireEvent.press(getByText('Sign in'));
     expect(mockNavigate).toHaveBeenCalledWith('Account');
   });

@@ -252,19 +252,19 @@ const ImageWithCredit: React.FC<ImageWithCreditProps> = ({
           style={[
             styles.creditBadge,
             {
-              paddingVertical: scaleValue(3, creditScale),
-              paddingHorizontal: scaleValue(8, creditScale),
-              borderRadius: scaleValue(8, creditScale),
+              paddingVertical: scaleValue(6, creditScale),
+              paddingHorizontal: scaleValue(12, creditScale),
+              borderRadius: scaleValue(12, creditScale),
             },
             {
               pointerEvents: 'none',
               position: 'absolute',
-              bottom: creditVerticalInset + 6,
-              right: creditHorizontalInset + 6,
+              top: creditVerticalInset + 12,
+              right: creditHorizontalInset + 12,
             },
           ]}
         >
-          <Text style={[styles.creditText, { fontSize: scaleValue(11, creditScale) }]}>{creditLabel}</Text>
+          <Text style={[styles.creditText, { fontSize: scaleValue(14, creditScale) }]}>{creditLabel}</Text>
         </View>
       )}
     </View>

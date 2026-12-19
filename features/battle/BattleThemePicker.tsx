@@ -23,6 +23,7 @@ import {
   INK,
   SectionHeading,
   TournamentBanner,
+  YELLOW,
   YellowButton,
   focusRing,
   outlined,
@@ -232,16 +233,17 @@ export default function BattleThemePicker() {
     </View>
   );
 
+  const boxWidth = phone ? Math.max(36, Math.min(44, Math.floor((width - 2 * gutter - 32 - 12 - 76) / BATTLE_CODE_LENGTH))) : undefined;
   const codeEntry = (boxColor: string) => (
-    <View style={styles.codeRow}>
-      <CodeBoxes chars={chars} onChange={setChars} onComplete={join} phone={phone} boxColor={boxColor} />
+    <View style={[styles.codeRow, phone ? styles.codeRowPhone : null]}>
+      <CodeBoxes chars={chars} onChange={setChars} onComplete={join} phone={phone} boxColor={boxColor} boxWidth={boxWidth} />
       <YellowButton
         label="Join"
         onPress={() => join()}
         lift={4}
         reducedMotion={reducedMotion}
         disabled={!codeReady}
-        style={{ height: phone ? 52 : 58, paddingHorizontal: phone ? 16 : 24 }}
+        style={{ height: phone ? 52 : 58, paddingHorizontal: phone ? 14 : 24 }}
         textSize={phone ? 16 : 18}
       />
     </View>
@@ -293,6 +295,7 @@ export default function BattleThemePicker() {
           >
             {FILTERS.map((item) => {
               const active = filter === item.id;
+              const activeColor = isDarkMode ? YELLOW : INK;
               return (
                 <Pressable
                   key={item.id}
@@ -303,9 +306,9 @@ export default function BattleThemePicker() {
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   {...(Platform.OS === 'web' ? ({ 'aria-pressed': active } as object) : null)}
-                  style={(state) => [styles.chip, outlined(3), active ? styles.chipActive : null, pressed(state, 3, reducedMotion), focusRing(state)]}
+                  style={(state) => [styles.chip, outlined(3), active ? { backgroundColor: activeColor } : null, pressed(state, 3, reducedMotion), focusRing(state)]}
                 >
-                  <Text style={[styles.chipText, { color: active ? '#FFFFFF' : INK }]}>{item.label}</Text>
+                  <Text style={[styles.chipText, { color: active && !isDarkMode ? '#FFFFFF' : INK }]}>{item.label}</Text>
                 </Pressable>
               );
             })}
@@ -351,7 +354,7 @@ export default function BattleThemePicker() {
       {canJoin && phone ? (
         <View style={[styles.codeBar, { backgroundColor: barBackground, paddingBottom: 12 + insets.bottom }]}>
           <Text style={[styles.barLabel, { color: colors.secondaryText }]}>GOT A CODE?</Text>
-          {codeEntry(colors.background)}
+          {codeEntry(isDarkMode ? '#FFFFFF' : colors.background)}
         </View>
       ) : null}
     </View>
@@ -369,13 +372,13 @@ const styles = StyleSheet.create({
   searchInput: { flex: 1, minWidth: 0, height: '100%', fontSize: 16, fontWeight: '700', color: INK },
   clear: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   codeRow: { flexDirection: 'row', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
+  codeRowPhone: { flexWrap: 'nowrap' },
   chipScroller: { flexGrow: 0 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingBottom: 4 },
   chip: { minHeight: 44, paddingHorizontal: 18, borderRadius: 999, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' },
-  chipActive: { backgroundColor: INK },
   chipText: { fontWeight: '900', fontSize: 15 },
   section: { marginTop: 4 },
-  row: { flexDirection: 'row', alignItems: 'flex-start' },
+  row: { flexDirection: 'row', alignItems: 'stretch' },
   spacer: { flex: 1 },
   empty: { alignItems: 'center', paddingVertical: 40, gap: 6 },
   emptyTitle: { fontWeight: '900', fontSize: 22 },

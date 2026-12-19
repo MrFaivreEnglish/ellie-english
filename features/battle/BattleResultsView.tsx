@@ -1,5 +1,6 @@
-// The end of a battle: a medal with the player's place, a podium for the top three, then everyone else.
-// Winning adds confetti and the best-result sound; any finish gets the big success sound once.
+// The end of a battle, one view at a time: the player's own medal and place (show 'me'), or this game's board:
+// a podium for the top three, then everyone else (show 'game'). Winning adds confetti and the best-result sound;
+// any finish gets the big success sound once. Kept mounted while hidden so the celebration plays only once.
 import React from 'react';
 import { ActivityIndicator, Animated, Easing, StyleSheet, View } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
@@ -32,24 +33,35 @@ const OTHER_MEDAL = { fill: BLUE, edge: '#13609F', soft: '#E7F2FC', softDark: '#
 const medalFor = (place: number | null) => (place != null && MEDAL_COLOURS[place]) || OTHER_MEDAL;
 
 const PODIUM_HEIGHTS: Record<number, number> = { 1: 110, 2: 82, 3: 62 };
+const DRUMROLL_MS = 1300;
+// The podium rises 3rd, then 2nd, then 1st.
+const RISE_MS = 1500;
+const RISE_STEPS: Record<number, number[]> = { 3: [0, 0.4], 2: [0.3, 0.7], 1: [0.6, 1] };
+
+// One cheering line, the same rule for everyone.
+const cheerFor = (place: number | null, beaten: number, playerCount: number) => {
+  if (place == null || playerCount < 2) return null;
+  if (place === 1) return 'Fastest in the room!';
+  if (place <= 3) return 'On the podium!';
+  if (beaten > 0) return beaten === 1 ? 'You beat 1 player' : `You beat ${beaten} players`;
+  return 'The next one is yours!';
+};
 
 type Props = {
   results: BattleResults | null;
   code: string;
   error: string | null;
   countdown: React.ReactNode;
-  // Shown right under the player's own result: the tournament standings, which matter more than this game's list.
-  between?: React.ReactNode;
+  show: 'me' | 'game' | 'none';
 };
 
-export default function BattleResultsView({ results, code, error, countdown, between }: Props) {
+export default function BattleResultsView({ results, code, error, countdown, show }: Props) {
   const { colors, isDarkMode } = useTheme();
   const reducedMotion = useReducedMotion();
   const standing = React.useMemo(() => (results ? battleStanding(results) : null), [results]);
   const stillRunning = results ? battleStillRunning(results) : true;
   const place = standing?.place ?? null;
   const me = results?.players.find((player) => player.isMe);
-  const medal = medalFor(place);
 
   const pop = React.useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
   const rise = React.useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
@@ -72,28 +84,84 @@ export default function BattleResultsView({ results, code, error, countdown, bet
   React.useEffect(() => {
     if (!hasPodium || place != null || risen.current || reducedMotion) return;
     risen.current = true;
-    Animated.timing(rise, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }).start();
+    Animated.timing(rise, { toValue: 1, duration: RISE_MS, useNativeDriver: true }).start();
   }, [hasPodium, place, reducedMotion, rise]);
 
-  // Once, when this player's place first shows: the medal pops, the podium rises, a winner gets confetti.
+  // Once, when this player's place first shows: a short drumroll on a "?" medal, then the medal pops with the
+  // place, the podium rises, a winner gets confetti.
+  const [revealed, setRevealed] = React.useState(false);
+  const drum = React.useRef(new Animated.Value(0)).current;
+  const latest = React.useRef({ bestPlayer, bigPlayer, finishedCount: standing?.finishedCount ?? 0 });
+  latest.current = { bestPlayer, bigPlayer, finishedCount: standing?.finishedCount ?? 0 };
   React.useEffect(() => {
-    if (place == null || celebrated.current) return;
+    if (place == null || celebrated.current) return undefined;
     celebrated.current = true;
     risen.current = true;
-    triggerSuccessHaptic();
-    restartSoundEffect(place === 1 && (standing?.finishedCount ?? 0) > 1 ? bestPlayer : bigPlayer);
-    if (reducedMotion) return;
-    Animated.sequence([
-      Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }),
-      Animated.timing(rise, { toValue: 1, duration: 520, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }),
-    ]).start();
-    if (place === 1) {
-      setShowConfetti(true);
-      Animated.timing(confetti, { toValue: 1, duration: 1400, delay: 250, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(
-        () => setShowConfetti(false)
-      );
+    const reveal = () => {
+      setRevealed(true);
+      triggerSuccessHaptic();
+      const { bestPlayer: best, bigPlayer: big, finishedCount } = latest.current;
+      restartSoundEffect(place === 1 && finishedCount > 1 ? best : big);
+      if (reducedMotion) return;
+      pop.setValue(0);
+      Animated.sequence([
+        Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }),
+        Animated.timing(rise, { toValue: 1, duration: RISE_MS, useNativeDriver: true }),
+      ]).start();
+      if (place === 1) {
+        setShowConfetti(true);
+        Animated.timing(confetti, { toValue: 1, duration: 1400, delay: 250, easing: Easing.out(Easing.quad), useNativeDriver: true }).start(
+          () => setShowConfetti(false)
+        );
+      }
+    };
+    if (reducedMotion) {
+      reveal();
+      return undefined;
     }
-  }, [bestPlayer, bigPlayer, confetti, place, pop, reducedMotion, rise, standing?.finishedCount]);
+    pop.setValue(1);
+    const roll = Animated.loop(
+      Animated.sequence([
+        Animated.timing(drum, { toValue: 1, duration: 90, useNativeDriver: true }),
+        Animated.timing(drum, { toValue: -1, duration: 180, useNativeDriver: true }),
+        Animated.timing(drum, { toValue: 0, duration: 90, useNativeDriver: true }),
+      ])
+    );
+    roll.start();
+    let done = false;
+    const timer = setTimeout(() => {
+      done = true;
+      roll.stop();
+      drum.setValue(0);
+      reveal();
+    }, DRUMROLL_MS);
+    return () => {
+      clearTimeout(timer);
+      roll.stop();
+      // Interrupted before the reveal: the next run starts the drumroll again.
+      if (!done) celebrated.current = false;
+    };
+  }, [confetti, drum, place, pop, reducedMotion, rise]);
+  const shownPlace = revealed || reducedMotion ? place : null;
+  const medal = medalFor(shownPlace);
+
+  // Coming to the board: the podium rises and the list comes in again, as the reveal.
+  const shownBefore = React.useRef(show);
+  React.useEffect(() => {
+    if (show !== 'game' || shownBefore.current === 'game' || reducedMotion) {
+      shownBefore.current = show;
+      return;
+    }
+    shownBefore.current = show;
+    rise.setValue(0);
+    listIn.setValue(0);
+    Animated.parallel([
+      Animated.timing(rise, { toValue: 1, duration: RISE_MS, useNativeDriver: true }),
+      Animated.timing(listIn, { toValue: 1, duration: 900, delay: 450, useNativeDriver: true }),
+    ]).start();
+  }, [listIn, reducedMotion, rise, show]);
+
+  if (show === 'none') return null;
 
   if (!results || !standing) {
     return (
@@ -104,6 +172,7 @@ export default function BattleResultsView({ results, code, error, countdown, bet
   }
 
   const headline = battleHeadline(standing, stillRunning);
+  const cheer = stillRunning ? (standing.beaten > 0 ? `You beat ${standing.beaten} so far` : null) : cheerFor(place, standing.beaten, standing.playerCount);
   const waitingFor = results.players.filter((player) => !player.finished && !player.left).length;
   // The host who runs the board without playing: a live board, not a medal for a place they cannot have.
   const hosting = results.isCreator && !me;
@@ -134,8 +203,8 @@ export default function BattleResultsView({ results, code, error, countdown, bet
               height: PODIUM_HEIGHTS[columnPlace],
               backgroundColor: colours.fill,
               boxShadow: `0px 4px 0px ${colours.edge}`,
-              transform: [{ translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [PODIUM_HEIGHTS[columnPlace], 0] }) }],
-              opacity: rise,
+              transform: [{ translateY: rise.interpolate({ inputRange: RISE_STEPS[columnPlace], outputRange: [PODIUM_HEIGHTS[columnPlace], 0], extrapolate: 'clamp', easing: Easing.out(Easing.back(1.4)) }) }],
+              opacity: rise.interpolate({ inputRange: RISE_STEPS[columnPlace], outputRange: [0, 1], extrapolate: 'clamp' }),
             },
           ]}
         >
@@ -163,6 +232,52 @@ export default function BattleResultsView({ results, code, error, countdown, bet
     </View>
   );
 
+  if (show === 'game') {
+    const nobodyElse = !showPodium && standing.others.length === 0;
+    return (
+      <View>
+        {hosting ? renderHostHero() : null}
+        {showPodium ? (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={styles.podium}>
+              {renderPodiumColumn(standing.podium[1], 2)}
+              {renderPodiumColumn(standing.podium[0], 1)}
+              {renderPodiumColumn(standing.podium[2], 3)}
+            </View>
+          </View>
+        ) : null}
+        {standing.others.length > 0 ? (
+          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            {standing.others.map((player, index) => {
+              // Finished players come first, after the three on the podium.
+              const rowPlace = player.finished ? 4 + index : null;
+              const start = Math.min(index, 8) * 0.08;
+              return (
+                <Animated.View
+                  key={`${player.name}-${index}`}
+                  style={{
+                    opacity: listIn.interpolate({ inputRange: [start, start + 0.35], outputRange: [0, 1], extrapolate: 'clamp' }),
+                    transform: [{ translateY: listIn.interpolate({ inputRange: [start, start + 0.35], outputRange: [12, 0], extrapolate: 'clamp' }) }],
+                  }}
+                >
+                  <PlayerRow player={player} place={rowPlace} />
+                </Animated.View>
+              );
+            })}
+          </View>
+        ) : null}
+        {nobodyElse && !hosting ? (
+          <View style={[styles.card, styles.centred, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <ActivityIndicator color={BLUE} />
+            <Text style={[styles.waiting, { color: colors.secondaryText }]}>
+              {waitingFor > 0 ? 'Nobody else has finished yet.' : 'You were the only player.'}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+    );
+  }
+
   return (
     <View>
       {hosting ? renderHostHero() : (
@@ -175,16 +290,24 @@ export default function BattleResultsView({ results, code, error, countdown, bet
               style={[
                 styles.medal,
                 { backgroundColor: medal.fill, boxShadow: `0px 5px 0px ${medal.edge}` },
-                { transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }], opacity: pop },
+                {
+                  transform: [
+                    { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) },
+                    { rotate: drum.interpolate({ inputRange: [-1, 1], outputRange: ['-10deg', '10deg'] }) },
+                  ],
+                  opacity: pop,
+                },
               ]}
               accessibilityElementsHidden
               importantForAccessibility="no-hide-descendants"
             >
-              <Text style={styles.medalNumber}>{place ?? '?'}</Text>
+              <Text style={styles.medalNumber}>{shownPlace ?? '?'}</Text>
             </Animated.View>
             {showConfetti ? <Confetti value={confetti} /> : null}
           </View>
-          <Text style={[styles.headline, { color: colors.text }]} accessibilityRole="header">{headline}</Text>
+          <Text style={[styles.headline, { color: colors.text }]} accessibilityRole="header">
+            {place != null && shownPlace == null ? 'And your place is...' : headline}
+          </Text>
           {me?.finished ? (
             <View style={styles.scoreLine}>
               <Text style={[styles.myScore, { color: colors.text }]}>{formatBattleTime(me.scoreMs ?? 0)}</Text>
@@ -193,11 +316,9 @@ export default function BattleResultsView({ results, code, error, countdown, bet
               </Text>
             </View>
           ) : null}
-          {standing.beaten > 0 ? (
+          {cheer && shownPlace != null ? (
             <View style={[styles.beatPill, { backgroundColor: medal.fill }]}>
-              <Text style={[styles.beatText, { color: medal.ink }]}>
-                {standing.beaten === 1 ? 'You beat 1 player' : `You beat ${standing.beaten} players`}
-              </Text>
+              <Text style={[styles.beatText, { color: medal.ink }]}>{cheer}</Text>
             </View>
           ) : null}
           {stillRunning && waitingFor > 0 ? (
@@ -209,44 +330,12 @@ export default function BattleResultsView({ results, code, error, countdown, bet
           {error ? <Text style={[styles.waiting, { color: colors.dangerText }]}>{error}</Text> : null}
         </View>
       )}
-
-      {between}
-
-      {showPodium ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.podium}>
-            {renderPodiumColumn(standing.podium[1], 2)}
-            {renderPodiumColumn(standing.podium[0], 1)}
-            {renderPodiumColumn(standing.podium[2], 3)}
-          </View>
-        </View>
-      ) : null}
-
-      {standing.others.length > 0 ? (
-        <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {standing.others.map((player, index) => {
-            // Finished players come first, after the three on the podium.
-            const rowPlace = player.finished ? 4 + index : null;
-            const start = Math.min(index, 8) * 0.08;
-            return (
-              <Animated.View
-                key={`${player.name}-${index}`}
-                style={{
-                  opacity: listIn.interpolate({ inputRange: [start, start + 0.35], outputRange: [0, 1], extrapolate: 'clamp' }),
-                  transform: [{ translateY: listIn.interpolate({ inputRange: [start, start + 0.35], outputRange: [12, 0], extrapolate: 'clamp' }) }],
-                }}
-              >
-                <PlayerRow player={player} place={rowPlace} />
-              </Animated.View>
-            );
-          })}
-        </View>
-      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  centred: { alignItems: 'center', gap: 10 },
   hero: { borderWidth: 2, borderRadius: 24, padding: 20, marginBottom: 14, alignItems: 'center', gap: 8 },
   heroLabel: { fontSize: 14, fontWeight: '700' },
   medalWrap: { width: 120, height: 120, alignItems: 'center', justifyContent: 'center', marginVertical: 4 },
