@@ -265,6 +265,16 @@ export default function TypingView({
   const [feedbackType, setFeedbackType] = useState<FeedbackType>(null);
   const [feedbackStreak, setFeedbackStreak] = useState(0);
   const [feedbackAnswer, setFeedbackAnswer] = useState('');
+  const [inputWidth, setInputWidth] = useState(0);
+  const placeholderFontSize = (base: number, sidePadding: number) => {
+    if (!inputWidth || !answerPlaceholder) return base;
+    const fit = Math.floor((inputWidth - 2 * sidePadding) / (answerPlaceholder.length * 0.5));
+    return Math.max(13, Math.min(base, fit));
+  };
+  const onInputLayout = (event: { nativeEvent: { layout: { width: number } } }) => {
+    const next = Math.round(event.nativeEvent.layout.width);
+    setInputWidth((current) => (current === next ? current : next));
+  };
 
   const feedbackOpacity = useRef(new Animated.Value(0)).current;
   const feedbackTranslateY = useRef(new Animated.Value(16)).current;
@@ -797,6 +807,23 @@ export default function TypingView({
       paddingHorizontal: scaleValue(24, webScale),
     };
     const checkButtonRowMarginTop = scaleValue(keyboardMode ? 8 : 10, webScale);
+    const ui = webScale;
+    const hintSide = strictMode ? scaleValue(18, ui) : scaleValue(52, ui);
+    const sized = {
+      title: { fontSize: scaleValue(14, ui) },
+      label: { fontSize: scaleValue(10, ui) },
+      value: { fontSize: scaleValue(19, ui), lineHeight: scaleValue(22, ui) },
+      divider: { height: scaleValue(26, ui) },
+      task: { fontSize: scaleValue(12.5, ui), marginTop: scaleValue(20, ui) },
+      column: { maxWidth: scaleValue(460, ui) },
+      hintInput: { paddingLeft: scaleValue(50, ui), paddingRight: scaleValue(50, ui) },
+      hintOverlay: { left: hintSide, right: hintSide },
+      hintButton: { paddingHorizontal: scaleValue(10, ui), right: scaleValue(8, ui) },
+      hintCount: { fontSize: scaleValue(12, ui) },
+      arrow: { width: scaleValue(44, ui), height: scaleValue(44, ui), borderRadius: scaleValue(14, ui) },
+      badgeText: { fontSize: scaleValue(11, ui), lineHeight: scaleValue(14, ui) },
+      checkText: { fontSize: scaleValue(17, ui) },
+    };
 
     return (
       <Pressable
@@ -879,34 +906,34 @@ export default function TypingView({
             <View style={[styles.writeMetricsRow, styles.writeMetricsRowMobile, timer?.on && { gap: 10 }]}>
               {/* With the timer on, the row needs all its width for the counters. */}
               {lessonTitle && !timer?.on ? (
-                <Text style={[styles.writeLessonTitle, { color: theme.subText }]} numberOfLines={2}>{lessonTitle}</Text>
+                <Text style={[styles.writeLessonTitle, sized.title, { color: theme.subText }]} numberOfLines={2}>{lessonTitle}</Text>
               ) : null}
               <View style={[styles.writeMetricsGroup, timer?.on && { gap: 10 }]}>
                 {/* On a phone the row has no room for Best too; the end screen shows it. */}
                 {timer?.on && (
                   <>
                     <View style={styles.writeMetricCol}>
-                      <Text style={[styles.writeMetricLabel, { color: theme.subText }]}>Time</Text>
+                      <Text style={[styles.writeMetricLabel, sized.label, { color: theme.subText }]}>Time</Text>
                       <TimerClock
                         startedAt={timer.startedAt}
                         finalMs={timer.finalMs}
-                        style={[styles.writeMetricValue, { color: theme.text }]}
+                        style={[styles.writeMetricValue, sized.value, { color: theme.text }]}
                       />
                     </View>
-                    <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                    <View style={[styles.writeMetricDivider, sized.divider, { backgroundColor: theme.border }]} />
                   </>
                 )}
                 <View style={styles.writeMetricCol}>
-                  <Text style={[styles.writeMetricLabel, { color: theme.subText }]}>Word</Text>
-                  <Text style={[styles.writeMetricValue, { color: theme.primary }]}>
+                  <Text style={[styles.writeMetricLabel, sized.label, { color: theme.subText }]}>Word</Text>
+                  <Text style={[styles.writeMetricValue, sized.value, { color: theme.primary }]}>
                     {typingIndex + 1} / {safeWords.length}
                   </Text>
                 </View>
-                <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                <View style={[styles.writeMetricDivider, sized.divider, { backgroundColor: theme.border }]} />
                 <Animated.View style={[styles.writeMetricCol, { transform: [{ translateX: comboShakeAnim }] }]}>
-                  <Text style={[styles.writeMetricLabel, { color: theme.subText }]}>Combo</Text>
+                  <Text style={[styles.writeMetricLabel, sized.label, { color: theme.subText }]}>Combo</Text>
                   <View style={styles.comboValueRow}>
-                    <Text style={[styles.writeMetricValue, { color: theme.text }]}>
+                    <Text style={[styles.writeMetricValue, sized.value, { color: theme.text }]}>
                       {streak}
                     </Text>
                     {streak >= 3 && (
@@ -916,12 +943,13 @@ export default function TypingView({
                     )}
                   </View>
                 </Animated.View>
-                <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                <View style={[styles.writeMetricDivider, sized.divider, { backgroundColor: theme.border }]} />
                 <View style={styles.writeMetricCol}>
-                  <Text style={[styles.writeMetricLabel, { color: theme.subText }]}>XP</Text>
+                  <Text style={[styles.writeMetricLabel, sized.label, { color: theme.subText }]}>XP</Text>
                   <Animated.Text
                     style={[
                       styles.writeMetricValue,
+                      sized.value,
                       { color: theme.text, transform: [{ scale: xpPulseAnim }] },
                     ]}
                   >
@@ -934,7 +962,7 @@ export default function TypingView({
               )}
             </View>
 
-            <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, { color: theme.primary }]}>
+            <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, sized.task, { color: theme.primary }]}>
               Translate to {translateTargetLabel}
             </Text>
           </View>
@@ -974,7 +1002,7 @@ export default function TypingView({
             </View>
           )}
 
-          <View style={[styles.gameAreaWrap, { flex: 1 }]}>
+          <View style={[styles.gameAreaWrap, sized.column, { flex: 1 }]}>
           {/* Bottom-anchored at rest so the prompt/answer block sits lower rather than
               floating mid-card with dead space above and below; centered once a real
               keyboard is up, since that's the state the keyboard-safety fixes were tuned for. */}
@@ -983,6 +1011,7 @@ export default function TypingView({
           <View
             style={[
               styles.promptOverlayWrap,
+              sized.column,
               {
                 minHeight: promptMinHeight,
                 justifyContent: 'center',
@@ -1004,9 +1033,9 @@ export default function TypingView({
                   },
                 ]}
               >
-                <MaterialIcons name="auto-stories" size={13} color={theme.primary} />
+                <MaterialIcons name="auto-stories" size={scaleValue(13, ui)} color={theme.primary} />
                 <Text
-                  style={[styles.promptSourceBadgeText, { color: theme.subText }]}
+                  style={[styles.promptSourceBadgeText, sized.badgeText, { color: theme.subText }]}
                   numberOfLines={1}
                 >
                   {currentSourceLessonTitle}
@@ -1017,8 +1046,8 @@ export default function TypingView({
           </View>
 
           <View style={{ position: 'relative' }}>
-          <View style={[styles.answerPanel, { marginTop: answerMarginTop }]}>
-            <Pressable style={styles.inputWrap} onPress={handleInputAreaPress}>
+          <View style={[styles.answerPanel, sized.column, { marginTop: answerMarginTop }]}>
+            <Pressable style={styles.inputWrap} onPress={handleInputAreaPress} onLayout={onInputLayout}>
               <AnswerTextInput
                 ref={inputRef}
                 store={typedAnswerStore}
@@ -1042,6 +1071,7 @@ export default function TypingView({
                   styles.input,
                   keyboardMode && styles.inputTight,
                   !strictMode && styles.inputWithHint,
+                  !strictMode && sized.hintInput,
                   {
                     color: theme.text,
                     backgroundColor: theme.card,
@@ -1057,6 +1087,7 @@ export default function TypingView({
                     style={[
                       styles.inputPlaceholderOverlay,
                       !strictMode && styles.inputPlaceholderOverlayWithHint,
+                      sized.hintOverlay,
                       { pointerEvents: 'none' },
                     ]}
                   >
@@ -1064,7 +1095,7 @@ export default function TypingView({
                       numberOfLines={1}
                       style={[
                         styles.inputPlaceholderText,
-                        { color: theme.subText, fontSize: inputFontSize },
+                        { color: theme.subText, fontSize: placeholderFontSize(inputFontSize, hintSide) },
                       ]}
                     >
                       {answerPlaceholder}
@@ -1081,6 +1112,7 @@ export default function TypingView({
                 accessibilityLabel="Show hint"
                   style={[
                     styles.hintIconButton,
+                    sized.hintButton,
                     {
                       backgroundColor: theme.warningSoft,
                       borderColor: theme.warning,
@@ -1090,11 +1122,11 @@ export default function TypingView({
                 >
                   <MaterialIcons
                     name="lightbulb-outline"
-                    size={keyboardMode ? 16 : 18}
+                    size={scaleValue(keyboardMode ? 16 : 18, ui)}
                     color={theme.isDark ? theme.warning : '#8a5a00'}
                   />
                   {currentHintCount > 0 && (
-                    <Text style={[styles.hintIconCount, { color: theme.isDark ? theme.warning : '#8a5a00' }]}>{currentHintCount}</Text>
+                    <Text style={[styles.hintIconCount, sized.hintCount, { color: theme.isDark ? theme.warning : '#8a5a00' }]}>{currentHintCount}</Text>
                   )}
                 </TouchableOpacity>
               )}
@@ -1110,6 +1142,7 @@ export default function TypingView({
                 style={[
                   styles.navArrowInline,
                   keyboardMode && styles.navArrowInlineTight,
+                  sized.arrow,
                   {
                     backgroundColor: theme.card,
                     borderColor: theme.border,
@@ -1117,7 +1150,7 @@ export default function TypingView({
                   },
                 ]}
               >
-                <MaterialIcons name="chevron-left" size={20} color={theme.text} />
+                <MaterialIcons name="chevron-left" size={scaleValue(22, ui)} color={theme.text} />
               </TouchableOpacity>
 
               <WhenAnswer store={typedAnswerStore}>
@@ -1145,8 +1178,8 @@ export default function TypingView({
                       },
                     ]}
                   >
-                    <MaterialIcons name="check" size={17} color={theme.buttonText} />
-                    <Text style={[styles.buttonText, { color: theme.buttonText }]}>Check</Text>
+                    <MaterialIcons name="check" size={scaleValue(19, ui)} color={theme.buttonText} />
+                    <Text style={[styles.buttonText, sized.checkText, { color: theme.buttonText }]}>Check</Text>
                   </TouchableOpacity>
                 )}
               </WhenAnswer>
@@ -1160,6 +1193,7 @@ export default function TypingView({
                 style={[
                   styles.navArrowInline,
                   keyboardMode && styles.navArrowInlineTight,
+                  sized.arrow,
                   {
                     backgroundColor: theme.card,
                     borderColor: theme.border,
@@ -1167,7 +1201,7 @@ export default function TypingView({
                   },
                 ]}
               >
-                <MaterialIcons name="chevron-right" size={20} color={theme.text} />
+                <MaterialIcons name="chevron-right" size={scaleValue(22, ui)} color={theme.text} />
               </TouchableOpacity>
             </View>
           </View>
@@ -1296,6 +1330,7 @@ export default function TypingView({
     const contentBottomPadding = shouldReserveKeyboardSpace ? 24 : 16;
     const inputVerticalPadding = scaleValue(18, typingWebScale);
     const inputFontSize = scaleValue(23, typingWebScale);
+    const hintSide = strictMode ? scaleValue(18, typingWebScale) : scaleValue(52, typingWebScale);
 
     return (
       <View
@@ -1353,50 +1388,60 @@ export default function TypingView({
             </View>
 
             <View style={styles.writeMetricsRow}>
-              <Text
-                style={[
-                  styles.writeTaskLabel,
-                  { fontSize: Math.round(10 * cardWidthWebScale) },
-                  // Takes the free space, so the figures and the Timer button stay together on the right.
-                  { color: theme.primary, flexGrow: 1 },
-                ]}
-                numberOfLines={1}
-              >
-                Translate to {translateTargetLabel}
-              </Text>
+              {/* Takes the free space, so the figures and the Timer button stay together on the right. */}
+              <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: Math.round(4 * cardWidthWebScale) }}>
+                {lessonTitle ? (
+                  <Text
+                    style={[styles.writeLessonTitle, { flex: 0, fontSize: Math.round(17 * cardWidthWebScale), color: theme.subText }]}
+                    numberOfLines={1}
+                  >
+                    {lessonTitle}
+                  </Text>
+                ) : null}
+                <Text
+                  style={[
+                    styles.writeTaskLabel,
+                    { fontSize: Math.round(12 * cardWidthWebScale) },
+                    { color: theme.primary },
+                  ]}
+                  numberOfLines={1}
+                >
+                  Translate to {translateTargetLabel}
+                </Text>
+              </View>
 
               <View style={styles.writeMetricsGroup}>
                 {timer?.on && (
                   <>
                     <View style={styles.writeMetricCol}>
-                      <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>Now</Text>
+                      <Text style={[styles.writeMetricLabel, { fontSize: Math.round(11 * cardWidthWebScale) }, { color: theme.subText }]}>Now</Text>
                       <TimerClock
                         startedAt={timer.startedAt}
                         finalMs={timer.finalMs}
-                        style={[styles.writeMetricValue, { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) }, { color: theme.text }]}
+                        style={[styles.writeMetricValue, { fontSize: Math.round(23 * cardWidthWebScale), lineHeight: Math.round(26 * cardWidthWebScale) }, { color: theme.text }]}
                       />
                     </View>
-                    <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                    <View style={[styles.writeMetricDivider, { height: Math.round(32 * cardWidthWebScale) }, { backgroundColor: theme.border }]} />
                     <View style={styles.writeMetricCol}>
-                      <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>Best</Text>
-                      <Text style={[styles.writeMetricValue, { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) }, { color: theme.text }]}>
+                      <Text style={[styles.writeMetricLabel, { fontSize: Math.round(11 * cardWidthWebScale) }, { color: theme.subText }]}>Best</Text>
+                      <Text style={[styles.writeMetricValue, { fontSize: Math.round(23 * cardWidthWebScale), lineHeight: Math.round(26 * cardWidthWebScale) }, { color: theme.text }]}>
                         {timer.bestMs != null ? formatTimerMs(timer.bestMs) : '--'}
                       </Text>
                     </View>
-                    <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                    <View style={[styles.writeMetricDivider, { height: Math.round(32 * cardWidthWebScale) }, { backgroundColor: theme.border }]} />
                   </>
                 )}
                 <View style={styles.writeMetricCol}>
-                  <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>Word</Text>
-                  <Text style={[styles.writeMetricValue, { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) }, { color: theme.primary }]}>
+                  <Text style={[styles.writeMetricLabel, { fontSize: Math.round(11 * cardWidthWebScale) }, { color: theme.subText }]}>Word</Text>
+                  <Text style={[styles.writeMetricValue, { fontSize: Math.round(23 * cardWidthWebScale), lineHeight: Math.round(26 * cardWidthWebScale) }, { color: theme.primary }]}>
                     {typingIndex + 1} / {safeWords.length}
                   </Text>
                 </View>
-                <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                <View style={[styles.writeMetricDivider, { height: Math.round(32 * cardWidthWebScale) }, { backgroundColor: theme.border }]} />
                 <Animated.View style={[styles.writeMetricCol, { transform: [{ translateX: comboShakeAnim }] }]}>
-                  <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>Combo</Text>
+                  <Text style={[styles.writeMetricLabel, { fontSize: Math.round(11 * cardWidthWebScale) }, { color: theme.subText }]}>Combo</Text>
                   <View style={styles.comboValueRow}>
-                    <Text style={[styles.writeMetricValue, { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) }, { color: theme.text }]}>
+                    <Text style={[styles.writeMetricValue, { fontSize: Math.round(23 * cardWidthWebScale), lineHeight: Math.round(26 * cardWidthWebScale) }, { color: theme.text }]}>
                       {streak}
                     </Text>
                     {streak >= 3 && (
@@ -1406,13 +1451,13 @@ export default function TypingView({
                     )}
                   </View>
                 </Animated.View>
-                <View style={[styles.writeMetricDivider, { backgroundColor: theme.border }]} />
+                <View style={[styles.writeMetricDivider, { height: Math.round(32 * cardWidthWebScale) }, { backgroundColor: theme.border }]} />
                 <View style={styles.writeMetricCol}>
-                  <Text style={[styles.writeMetricLabel, { fontSize: Math.round(9 * cardWidthWebScale) }, { color: theme.subText }]}>XP</Text>
+                  <Text style={[styles.writeMetricLabel, { fontSize: Math.round(11 * cardWidthWebScale) }, { color: theme.subText }]}>XP</Text>
                   <Animated.Text
                     style={[
                       styles.writeMetricValue,
-                      { fontSize: Math.round(18 * cardWidthWebScale), lineHeight: Math.round(20 * cardWidthWebScale) },
+                      { fontSize: Math.round(23 * cardWidthWebScale), lineHeight: Math.round(26 * cardWidthWebScale) },
                       { color: theme.text, transform: [{ scale: xpPulseAnim }] },
                     ]}
                   >
@@ -1462,7 +1507,7 @@ export default function TypingView({
           )}
 
           <View style={[styles.gameAreaWrap, { maxWidth: scaleValue(700, typingWebScale) }, { flex: 1 }]}>
-          <View style={styles.promptAnswerGroup}>
+          <View style={[styles.promptAnswerGroup, { justifyContent: 'center', paddingBottom: scaleValue(40, typingWebScale) }]}>
           <View style={styles.promptCenterWrap}>
           <View
             style={[
@@ -1487,7 +1532,7 @@ export default function TypingView({
               >
                 <MaterialIcons name="auto-stories" size={scaleValue(13, typingWebScale)} color={theme.primary} />
                 <Text
-                  style={[styles.promptSourceBadgeText, { color: theme.subText }]}
+                  style={[styles.promptSourceBadgeText, { fontSize: scaleValue(11, typingWebScale), lineHeight: scaleValue(14, typingWebScale) }, { color: theme.subText }]}
                   numberOfLines={1}
                 >
                   {currentSourceLessonTitle}
@@ -1513,7 +1558,7 @@ export default function TypingView({
               getExercisePanelShadow(theme.isDark, 'soft'),
             ]}
           >
-            <View style={styles.inputWrap}>
+            <View style={styles.inputWrap} onLayout={onInputLayout}>
               <AnswerTextInput
                 ref={inputRef}
                 store={typedAnswerStore}
@@ -1536,6 +1581,7 @@ export default function TypingView({
                 style={[
                   styles.input,
                   !strictMode && styles.inputWithHint,
+                  !strictMode && { paddingLeft: scaleValue(50, typingWebScale), paddingRight: scaleValue(50, typingWebScale) },
                   {
                     color: theme.text,
                     // Matches the surrounding card (theme.card), same as the mobile input:
@@ -1553,6 +1599,7 @@ export default function TypingView({
                     style={[
                       styles.inputPlaceholderOverlay,
                       !strictMode && styles.inputPlaceholderOverlayWithHint,
+                      { left: hintSide, right: hintSide },
                       { pointerEvents: 'none' },
                     ]}
                   >
@@ -1560,7 +1607,7 @@ export default function TypingView({
                       numberOfLines={1}
                       style={[
                         styles.inputPlaceholderText,
-                        { color: theme.subText, fontSize: inputFontSize },
+                        { color: theme.subText, fontSize: placeholderFontSize(inputFontSize, hintSide) },
                       ]}
                     >
                       {answerPlaceholder}
@@ -1577,6 +1624,7 @@ export default function TypingView({
                 accessibilityLabel="Show hint"
                   style={[
                     styles.hintIconButton,
+                    { paddingHorizontal: scaleValue(10, typingWebScale), right: scaleValue(8, typingWebScale) },
                     {
                       backgroundColor: theme.warningSoft,
                       borderColor: theme.warning,
@@ -1590,7 +1638,7 @@ export default function TypingView({
                     color={theme.isDark ? theme.warning : '#8a5a00'}
                   />
                   {currentHintCount > 0 && (
-                    <Text style={[styles.hintIconCount, { color: theme.isDark ? theme.warning : '#8a5a00' }]}>{currentHintCount}</Text>
+                    <Text style={[styles.hintIconCount, { fontSize: scaleValue(12, typingWebScale) }, { color: theme.isDark ? theme.warning : '#8a5a00' }]}>{currentHintCount}</Text>
                   )}
                 </TouchableOpacity>
               )}
