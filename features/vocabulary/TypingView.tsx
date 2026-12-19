@@ -72,8 +72,6 @@ interface TypingViewProps {
   // Audio Mode (the same switch matching uses): the French word is hidden, the English one
   // is spoken, and the student types what they hear.
   audioMode?: boolean;
-  // Shown on the left of the counters row on a phone, like a Writing battle.
-  lessonTitle?: string;
 
   practiceSheetReady?: boolean;
   layoutHeight?: number;
@@ -212,13 +210,6 @@ const buildTheme = (colors?: ThemeColors) => {
   };
 };
 
-const FEEDBACK_ALMOST_AVATAR_BG = '#F7E3B0';
-const FEEDBACK_ALMOST_BUBBLE_BG = '#F9EED1';
-const FEEDBACK_ALMOST_TEXT = '#765900';
-const FEEDBACK_WRONG_AVATAR_BG = '#FFD6D1';
-const FEEDBACK_WRONG_BUBBLE_BG = '#FFE7E4';
-const FEEDBACK_WRONG_TEXT = '#9A3936';
-
 export default function TypingView({
   words,
   colors,
@@ -229,7 +220,6 @@ export default function TypingView({
   keyboardVisible = false,
   isDesktopWeb: isDesktopWebProp,
   audioMode = false,
-  lessonTitle,
   practiceSheetReady = true,
   layoutHeight,
   forceAndroidLayout = false,
@@ -361,7 +351,7 @@ export default function TypingView({
   const isListenMode = audioMode && speechAvailable;
   const spokenWordText = currentWord?.english ?? '';
   const shownPlaceholder = isListenMode ? 'Type what you hear' : answerPlaceholder;
-  const taskText = isListenMode ? 'Write the word you hear' : `Translate to ${promptLabel === 'English' ? 'French' : 'English'}`;
+  const taskText = isListenMode ? 'Write what you hear' : `Translate to ${promptLabel === 'English' ? 'French' : 'English'}`;
   useEffect(() => {
     if (!isListenMode || isFinished || !spokenWordText) return undefined;
 
@@ -418,6 +408,68 @@ export default function TypingView({
       >
         {currentWord?.french}
       </Animated.Text>
+    );
+  };
+  const renderMissCard = (scale: number) => {
+    const wrong = feedbackType === 'wrong';
+    const dark = Boolean(theme.isDark);
+    const look = wrong
+      ? { bg: dark ? '#3B1219' : '#FFF1F2', edge: dark ? '#F43F5E' : '#E11D48', title: dark ? '#FDA4AF' : '#9F1239' }
+      : { bg: dark ? '#36290B' : '#FFFBEB', edge: dark ? '#F59E0B' : '#D97706', title: dark ? '#FCD34D' : '#92400E' };
+    const badge = scaleValue(52, scale);
+    return (
+      <Animated.View
+        style={[
+          styles.feedbackOverlay,
+          styles.missCard,
+          {
+            backgroundColor: look.bg,
+            borderColor: look.edge,
+            borderRadius: scaleValue(EXERCISE_PANEL_RADIUS, scale),
+            paddingHorizontal: scaleValue(16, scale),
+            paddingVertical: scaleValue(10, scale),
+            gap: scaleValue(14, scale),
+            pointerEvents: 'none',
+            opacity: feedbackOpacity,
+            transform: [{ translateY: feedbackTranslateY }],
+          },
+        ]}
+      >
+        <Animated.View
+          style={[
+            styles.missBadge,
+            {
+              width: badge,
+              height: badge,
+              borderRadius: badge / 2,
+              backgroundColor: look.edge,
+              transform: [{ translateY: feedbackAvatarFloat }],
+            },
+          ]}
+        >
+          <MaterialIcons name={wrong ? 'close' : 'spellcheck'} size={scaleValue(wrong ? 32 : 28, scale)} color="#FFFFFF" />
+        </Animated.View>
+        <View style={[styles.missText, { gap: scaleValue(4, scale) }]}>
+          <Text style={[styles.missTitle, { fontSize: scaleValue(21, scale), color: look.title }]} numberOfLines={1}>
+            {wrong ? 'Not quite' : 'So close!'}
+          </Text>
+          {wrong ? (
+            <View style={[styles.missAnswerRow, { gap: scaleValue(8, scale) }]}>
+              <Text style={[styles.missLabel, { fontSize: scaleValue(12, scale), color: look.title }]}>Answer</Text>
+              <Text
+                style={[styles.missAnswer, { fontSize: scaleValue(22, scale), color: dark ? '#FFFFFF' : '#1F2937' }]}
+                numberOfLines={2}
+              >
+                {feedbackAnswer}
+              </Text>
+            </View>
+          ) : (
+            <Text style={[styles.missLine, { fontSize: scaleValue(15, scale), color: dark ? '#FDE68A' : '#78350F' }]} numberOfLines={2}>
+              {feedbackStreak > 0 ? 'Check the spelling: one more try keeps your combo.' : 'Check the spelling and try again.'}
+            </Text>
+          )}
+        </View>
+      </Animated.View>
     );
   };
   const currentSourceLessonTitle =
@@ -810,7 +862,8 @@ export default function TypingView({
     const checkButtonRowMarginTop = scaleValue(tight ? 6 : keyboardMode ? 8 : 10, webScale);
     const ui = webScale;
     const cardMinHeight = tight ? 0 : Math.min(interactiveCardMinHeight, responsiveHeight);
-    const hintSide = strictMode ? scaleValue(18, ui) : scaleValue(52, ui);
+    const speakerInInput = tight && isListenMode;
+    const hintSide = strictMode && !speakerInInput ? scaleValue(18, ui) : scaleValue(52, ui);
     const sized = {
       title: { fontSize: scaleValue(14, ui) },
       label: { fontSize: scaleValue(10, ui) },
@@ -905,9 +958,11 @@ export default function TypingView({
 
             <View style={[styles.writeMetricsRow, styles.writeMetricsRowMobile, timer?.on && { gap: 10 }]}>
               {/* With the timer on, the row needs all its width for the counters. */}
-              {lessonTitle && !timer?.on ? (
-                <Text style={[styles.writeLessonTitle, sized.title, { color: theme.subText }]} numberOfLines={2}>{lessonTitle}</Text>
-              ) : null}
+              {timer?.on ? null : (
+                <Text style={[styles.writeTaskLabel, sized.task, { flex: 1, minWidth: 0, marginTop: 0, color: theme.primary }]} numberOfLines={2}>
+                  {taskText}
+                </Text>
+              )}
               <View style={[styles.writeMetricsGroup, timer?.on && { gap: 10 }]}>
                 {/* On a phone the row has no room for Best too; the end screen shows it. */}
                 {timer?.on && (
@@ -962,34 +1017,11 @@ export default function TypingView({
               )}
             </View>
 
-            {tight && isListenMode ? (
-              <View style={[styles.listenTaskRow, { marginTop: scaleValue(6, ui) }]}>
-                <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, sized.task, { color: theme.primary, marginTop: 0 }]}>
-                  {taskText}
-                </Text>
-                <Pressable
-                  onPress={() => speakEnglish(spokenWordText)}
-                  accessibilityRole="button"
-                  accessibilityLabel="Play the word again"
-                  style={({ pressed }) => [
-                    styles.listenButton,
-                    {
-                      width: scaleValue(44, ui),
-                      height: scaleValue(44, ui),
-                      borderRadius: scaleValue(22, ui),
-                      backgroundColor: theme.primary,
-                      opacity: pressed ? 0.8 : 1,
-                    },
-                  ]}
-                >
-                  <MaterialIcons name="volume-up" size={scaleValue(22, ui)} color="#fff" />
-                </Pressable>
-              </View>
-            ) : tight ? null : (
+            {timer?.on && !tight ? (
               <Text style={[styles.writeTaskLabel, styles.writeTaskLabelMobile, sized.task, { color: theme.primary }]}>
                 {taskText}
               </Text>
-            )}
+            ) : null}
           </View>
 
           {(isReviewMode || strictMode) && (
@@ -1102,6 +1134,7 @@ export default function TypingView({
                   keyboardMode && styles.inputTight,
                   !strictMode && styles.inputWithHint,
                   !strictMode && sized.hintInput,
+                  speakerInInput && { paddingLeft: scaleValue(50, ui) },
                   {
                     color: theme.text,
                     backgroundColor: theme.card,
@@ -1133,6 +1166,24 @@ export default function TypingView({
                   </View>
                 )}
               </WhenAnswer>
+              {speakerInInput && (
+                <Pressable
+                  onPress={() => speakEnglish(spokenWordText)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Play the word again"
+                  style={({ pressed }) => [
+                    styles.listenInInput,
+                    {
+                      left: scaleValue(8, ui),
+                      borderRadius: 999,
+                      backgroundColor: theme.primary,
+                      opacity: pressed ? 0.8 : 1,
+                    },
+                  ]}
+                >
+                  <MaterialIcons name="volume-up" size={scaleValue(20, ui)} color="#fff" />
+                </Pressable>
+              )}
               {!strictMode && (
               <TouchableOpacity
                 activeOpacity={0.85}
@@ -1265,82 +1316,7 @@ export default function TypingView({
               )}
             </Animated.View>
           )}
-          {showFeedbackCard && (feedbackType === 'close' || feedbackType === 'wrong') && (
-            <Animated.View
-              style={[
-                styles.mascotFeedbackRow,
-                styles.feedbackOverlay,
-                {
-                  alignItems: 'stretch',
-                  paddingHorizontal: scaleValue(10, webScale),
-                  paddingVertical: scaleValue(6, webScale),
-                  gap: scaleValue(4, webScale),
-                  backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG,
-                  borderRadius: EXERCISE_PANEL_RADIUS,
-                },
-                { pointerEvents: 'none' },
-                {
-                  opacity: feedbackOpacity,
-                  transform: [{ translateY: feedbackTranslateY }],
-                },
-              ]}
-            >
-              <Animated.View
-                style={[
-                  styles.mascotAvatar,
-                  { alignSelf: 'center' },
-                  // Follows the phone size curve like the message next to it.
-                  {
-                    width: scaleValue(58, webScale),
-                    height: scaleValue(58, webScale),
-                    borderRadius: scaleValue(29, webScale),
-                  },
-                  {
-                    backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_AVATAR_BG : FEEDBACK_ALMOST_AVATAR_BG,
-                    transform: [{ translateY: feedbackAvatarFloat }],
-                  },
-                ]}
-              >
-                {feedbackType === 'wrong' ? (
-                  <MaterialIcons name="sentiment-dissatisfied" size={scaleValue(32, webScale)} color={FEEDBACK_WRONG_TEXT} />
-                ) : (
-                  <Text style={[styles.mascotAvatarEmoji, { fontSize: scaleValue(32, webScale) }]}>🤏</Text>
-                )}
-              </Animated.View>
-              <View
-                style={[
-                  styles.mascotBubble,
-                  { justifyContent: 'center' },
-                  {
-                    paddingVertical: scaleValue(8, webScale),
-                    paddingHorizontal: scaleValue(12, webScale),
-                  },
-                  { backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.mascotBubbleTail,
-                    { backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG },
-                  ]}
-                />
-                {feedbackType === 'wrong' ? (
-                  <>
-                    <Text style={[styles.mascotHeadline, { fontSize: scaleValue(22, webScale), color: FEEDBACK_WRONG_TEXT }]}>
-                      Not this time.
-                    </Text>
-                    <Text style={[styles.mascotSubtext, { fontSize: scaleValue(17, webScale), color: FEEDBACK_WRONG_TEXT }]}>
-                      Correct answer: <Text style={{ fontWeight: '800' }}>{feedbackAnswer}</Text>
-                    </Text>
-                  </>
-                ) : (
-                  <Text style={[styles.mascotHeadline, { fontSize: scaleValue(feedbackStreak > 0 ? 18 : 22, webScale), color: FEEDBACK_ALMOST_TEXT }]}>
-                    {feedbackStreak > 0 ? 'So close, one more try before you lose your combo!' : 'So close, one more try!'}
-                  </Text>
-                )}
-              </View>
-            </Animated.View>
-          )}
+          {showFeedbackCard && (feedbackType === 'close' || feedbackType === 'wrong') && renderMissCard(webScale)}
           </View>
           </View>
           </View>
@@ -1359,10 +1335,10 @@ export default function TypingView({
     const promptFontSize = scaleValue(52, typingWebScale);
     const promptLineHeight = scaleValue(61, typingWebScale);
     const contentBottomPadding = shouldReserveKeyboardSpace ? 24 : 16;
-    const inputVerticalPadding = scaleValue(responsiveHeight / typingWebScale < 470 ? 10 : 18, typingWebScale);
+    const inputVerticalPadding = scaleValue(responsiveHeight / typingWebScale < 400 ? 10 : 18, typingWebScale);
     const inputFontSize = scaleValue(23, typingWebScale);
     const hintSide = strictMode ? scaleValue(18, typingWebScale) : scaleValue(52, typingWebScale);
-    const tight = responsiveHeight / typingWebScale < 470;
+    const tight = responsiveHeight / typingWebScale < 400;
     const cardMinHeight = tight ? 0 : Math.min(interactiveCardMinHeight, responsiveHeight);
 
     return (
@@ -1423,18 +1399,10 @@ export default function TypingView({
             <View style={styles.writeMetricsRow}>
               {/* Takes the free space, so the figures and the Timer button stay together on the right. */}
               <View style={{ flexGrow: 1, flexShrink: 1, minWidth: 0, gap: Math.round(4 * cardWidthWebScale) }}>
-                {lessonTitle && !tight ? (
-                  <Text
-                    style={[styles.writeLessonTitle, { flex: 0, fontSize: Math.round(17 * cardWidthWebScale), color: theme.subText }]}
-                    numberOfLines={1}
-                  >
-                    {lessonTitle}
-                  </Text>
-                ) : null}
                 <Text
                   style={[
                     styles.writeTaskLabel,
-                    { fontSize: Math.round(12 * cardWidthWebScale) },
+                    { fontSize: Math.round(15 * cardWidthWebScale) },
                     { color: theme.primary },
                   ]}
                   numberOfLines={1}
@@ -1791,74 +1759,7 @@ export default function TypingView({
               )}
             </Animated.View>
           )}
-          {showFeedbackCard && (feedbackType === 'close' || feedbackType === 'wrong') && (
-            <Animated.View
-              style={[
-                styles.mascotFeedbackRow,
-                styles.feedbackOverlay,
-                {
-                  alignItems: 'stretch',
-                  backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG,
-                  borderRadius: scaleValue(EXERCISE_PANEL_RADIUS, typingWebScale),
-                  paddingHorizontal: scaleValue(14, typingWebScale),
-                  paddingVertical: scaleValue(8, typingWebScale),
-                },
-                { pointerEvents: 'none' },
-                {
-                  opacity: feedbackOpacity,
-                  transform: [{ translateY: feedbackTranslateY }],
-                },
-              ]}
-            >
-              <Animated.View
-                style={[
-                  styles.mascotAvatar,
-                  { alignSelf: 'center' },
-                  {
-                    width: scaleValue(80, typingWebScale),
-                    height: scaleValue(80, typingWebScale),
-                    borderRadius: scaleValue(40, typingWebScale),
-                    backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_AVATAR_BG : FEEDBACK_ALMOST_AVATAR_BG,
-                    transform: [{ translateY: feedbackAvatarFloat }],
-                  },
-                ]}
-              >
-                {feedbackType === 'wrong' ? (
-                  <MaterialIcons name="sentiment-dissatisfied" size={scaleValue(40, typingWebScale)} color={FEEDBACK_WRONG_TEXT} />
-                ) : (
-                  <Text style={[styles.mascotAvatarEmoji, { fontSize: scaleValue(40, typingWebScale) }]}>🤏</Text>
-                )}
-              </Animated.View>
-              <View
-                style={[
-                  styles.mascotBubble,
-                  { justifyContent: 'center' },
-                  { backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG },
-                ]}
-              >
-                <View
-                  style={[
-                    styles.mascotBubbleTail,
-                    { backgroundColor: feedbackType === 'wrong' ? FEEDBACK_WRONG_BUBBLE_BG : FEEDBACK_ALMOST_BUBBLE_BG },
-                  ]}
-                />
-                {feedbackType === 'wrong' ? (
-                  <>
-                    <Text style={[styles.mascotHeadline, { fontSize: scaleValue(26, typingWebScale), color: FEEDBACK_WRONG_TEXT }]}>
-                      Not this time.
-                    </Text>
-                    <Text style={[styles.mascotSubtext, { fontSize: scaleValue(19, typingWebScale), color: FEEDBACK_WRONG_TEXT }]}>
-                      Correct answer: <Text style={{ fontWeight: '800' }}>{feedbackAnswer}</Text>
-                    </Text>
-                  </>
-                ) : (
-                  <Text style={[styles.mascotHeadline, { fontSize: scaleValue(24, typingWebScale), color: FEEDBACK_ALMOST_TEXT }]}>
-                    {feedbackStreak > 0 ? 'So close, one more try before you lose your combo!' : 'So close, one more try!'}
-                  </Text>
-                )}
-              </View>
-            </Animated.View>
-          )}
+          {showFeedbackCard && (feedbackType === 'close' || feedbackType === 'wrong') && renderMissCard(typingWebScale * 1.25)}
           </View>
           </View>
           </View>
@@ -2324,49 +2225,6 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#FFFFFF',
   },
-  mascotFeedbackRow: {
-    flex: 1,
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 14,
-  },
-  mascotAvatar: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  mascotAvatarEmoji: {
-    fontSize: 36,
-  },
-  mascotBubble: {
-    flex: 1,
-    position: 'relative',
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-  },
-  mascotBubbleTail: {
-    position: 'absolute',
-    left: -8,
-    top: 18,
-    width: 16,
-    height: 16,
-    borderRadius: 3,
-    transform: [{ rotate: '45deg' }],
-  },
-  mascotHeadline: {
-    fontSize: 22,
-    fontWeight: '700',
-  },
-  mascotSubtext: {
-    marginTop: 2,
-    fontSize: 16,
-    fontWeight: '600',
-    opacity: 0.8,
-  },
   writeMetaBlock: {
     gap: 4,
     marginBottom: 0,
@@ -2399,12 +2257,6 @@ const styles = StyleSheet.create({
 
   writeMetricsRowMobile: {
     justifyContent: 'flex-end',
-  },
-  writeLessonTitle: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 14,
-    fontWeight: '800',
   },
   writeTaskLabel: {
     fontSize: 11,
@@ -2605,11 +2457,46 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     fontWeight: '800',
   },
-  listenTaskRow: {
+  missCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
+    borderWidth: 2,
+  },
+  missBadge: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  missText: {
+    flex: 1,
+    minWidth: 0,
+  },
+  missTitle: {
+    fontWeight: '900',
+  },
+  missAnswerRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    flexWrap: 'wrap',
+  },
+  missLabel: {
+    fontWeight: '800',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  missAnswer: {
+    flexShrink: 1,
+    fontWeight: '900',
+  },
+  missLine: {
+    fontWeight: '700',
+  },
+  listenInInput: {
+    position: 'absolute',
+    top: 8,
+    bottom: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    aspectRatio: 1,
   },
   listenPromptWrap: {
     flexGrow: 1,

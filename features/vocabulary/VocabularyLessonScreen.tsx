@@ -907,7 +907,6 @@ export default function VocabularyLessonScreen({ route, navigation }: Props) {
                 colors={colors}
                 isDarkMode={isDarkMode}
                 audioMode={isVocabAudioMatchMode}
-                lessonTitle={typeof lesson?.title === 'string' ? lesson.title : undefined}
                 promptLabel={lesson?.typingPromptLabel}
                 answerPlaceholder={lesson?.typingAnswerPlaceholder}
                 keyboardVisible={reservesKeyboardSpace}
