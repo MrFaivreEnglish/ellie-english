@@ -103,8 +103,6 @@ const addStringSetValues = async (key: string, values: string[]) => {
   await AsyncStorage.setItem(key, JSON.stringify([...current]));
 };
 
-const getAwardedWordKeysToday = async () => getStringSet(todayKey(DAILY_WORD_XP_PREFIX));
-
 const getRecentStringSet = async (prefix: string) => {
   const sets = await Promise.all(spacingDayOffsets().map((daysAgo) => getStringSet(dayKey(prefix, daysAgo))));
   const all = new Set<string>();
@@ -115,20 +113,6 @@ const getRecentStringSet = async (prefix: string) => {
 // What already paid full XP within the spacing window: those pay the replay share.
 const getActivityKeysPaidRecently = () => getRecentStringSet(DAILY_ACTIVITY_XP_PREFIX);
 const getWordKeysPaidRecently = () => getRecentStringSet(DAILY_WORD_XP_PREFIX);
-
-const getPracticeActivityKeysToday = async () => {
-  const [activityKeys, awardedWordKeys] = await Promise.all([
-    getStringSet(todayKey(DAILY_PRACTICE_PREFIX)),
-    getAwardedWordKeysToday(),
-  ]);
-
-  awardedWordKeys.forEach((wordKey) => {
-    activityKeys.add(`vocabulary:typing:${wordKey}`);
-  });
-
-  return activityKeys;
-};
-
 
 export const getXP = async (): Promise<number> => {
   try {
@@ -263,16 +247,6 @@ export const hasWordXpAwardedToday = async (wordKey: string): Promise<boolean> =
   await pullAccountXpState();
   const awardedKeys = await getWordKeysPaidRecently();
   return awardedKeys.has(wordKey);
-};
-
-export const getTodayPracticedWordCount = async (): Promise<number> => {
-  const awardedKeys = await getAwardedWordKeysToday();
-  return awardedKeys.size;
-};
-
-export const getTodayPracticeCount = async (): Promise<number> => {
-  const activityKeys = await getPracticeActivityKeysToday();
-  return activityKeys.size;
 };
 
 export const markPracticeActivityToday = async (activityKey: string) => {

@@ -207,8 +207,7 @@ const GrammarFillExercise: React.FC<GrammarFillExerciseProps> = ({
     const inputHeight = scaleValue(isRoomyDesktop ? 80 : 74, webLessonScale);
     const buttonHeight = scaleValue(isRoomyDesktop ? 54 : 50, webLessonScale);
     const controlFontSize = scaleValue(isRoomyDesktop ? 20 : 18, webLessonScale);
-    // Re-anchored from the old 760 base to ~900 so it starts at the confirmed-good width
-    // at reference scale, while still scaling proportionally with the monitor like before.
+    // 900 at the reference scale, growing with the screen.
     const desktopCardMaxWidth = scaleValue(900, webLessonScale);
 
     return (

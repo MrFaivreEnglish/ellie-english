@@ -78,10 +78,6 @@ const readLessons = async (): Promise<CustomVocabularyLesson[]> => {
   }
 };
 
-const writeLessons = async (lessons: CustomVocabularyLesson[]) => {
-  await AsyncStorage.setItem(CUSTOM_VOCABULARY_LESSONS_KEY, JSON.stringify(lessons));
-};
-
 const fetchRemoteLessons = async (
   options: { forceRefresh?: boolean } = {}
 ): Promise<CustomVocabularyLesson[]> => {
@@ -142,10 +138,6 @@ const readDeletedLessonIds = async () => {
   }
 };
 
-const writeDeletedLessonIds = async (ids: Set<string>) => {
-  await AsyncStorage.setItem(DELETED_VOCABULARY_LESSON_IDS_KEY, JSON.stringify([...ids]));
-};
-
 // grouped (the default): a lesson whose words have group names comes back with its words in titled groups,
 // the shape the built-in lessons use, so every screen shows the groups. The old admin tool asks for the flat list.
 export const getCustomVocabularyLessons = async (
@@ -176,57 +168,5 @@ export const getCustomVocabularyLessons = async (
     );
 };
 
-export const saveCustomVocabularyLesson = async (
-  lesson: Omit<CustomVocabularyLesson, 'createdAt' | 'updatedAt' | 'isCustom'> & {
-    createdAt?: string;
-  }
-): Promise<CustomVocabularyLesson[]> => {
-  const existing = await readLessons();
-  const now = new Date().toISOString();
-  const nextLesson: CustomVocabularyLesson = {
-    ...lesson,
-    title: lesson.title.trim(),
-    description: lesson.description?.trim() ?? '',
-    imageUrl: lesson.imageUrl?.trim() ?? '',
-    category: lesson.category?.trim() || 'Custom',
-    flashcards: lesson.flashcards.map((word) => ({
-      english: word.english.trim(),
-      french: word.french.trim(),
-    })).filter((word) => word.english && word.french),
-    isCustom: true,
-    createdAt: lesson.createdAt ?? now,
-    updatedAt: now,
-  };
-
-  const nextLessons = existing.filter((item) => item.id !== lesson.id);
-  nextLessons.unshift(nextLesson);
-  await writeLessons(nextLessons);
-  const deletedIds = await readDeletedLessonIds();
-  deletedIds.delete(nextLesson.id);
-  await writeDeletedLessonIds(deletedIds);
-  return getCustomVocabularyLessons({ grouped: false });
-};
-
-export const deleteCustomVocabularyLesson = async (id: string): Promise<CustomVocabularyLesson[]> => {
-  const existing = await readLessons();
-  const nextLessons = existing.filter((lesson) => lesson.id !== id);
-  await writeLessons(nextLessons);
-  const deletedIds = await readDeletedLessonIds();
-  deletedIds.add(id);
-  await writeDeletedLessonIds(deletedIds);
-  return getCustomVocabularyLessons({ grouped: false });
-};
-
 export const clearRemoteVocabularyLessonsCache = () =>
   AsyncStorage.removeItem(REMOTE_VOCABULARY_LESSONS_CACHE_KEY);
-
-export const clearVocabularyLessonDeletionMarkers = async () => {
-  await AsyncStorage.removeItem(DELETED_VOCABULARY_LESSON_IDS_KEY);
-};
-
-export const clearLocalVocabularyLessonDrafts = async () => {
-  await Promise.all([
-    AsyncStorage.removeItem(CUSTOM_VOCABULARY_LESSONS_KEY),
-    AsyncStorage.removeItem(DELETED_VOCABULARY_LESSON_IDS_KEY),
-  ]);
-};

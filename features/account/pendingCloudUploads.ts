@@ -99,9 +99,3 @@ export const markFullCloudUploadDone = async () => {
     await AsyncStorage.setItem(FULL_UPLOAD_KEY, todayKey());
   } catch {}
 };
-
-export const clearFullCloudUploadMark = async () => {
-  try {
-    await AsyncStorage.removeItem(FULL_UPLOAD_KEY);
-  } catch {}
-};

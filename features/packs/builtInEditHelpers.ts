@@ -35,10 +35,6 @@ export const setErasedFor = <T extends Record<string, any>>(record: T, ids: stri
 export const setOwnerOnlyFor = <T extends Record<string, any>>(record: T, ids: string[], ownerOnly: boolean): T =>
   ids.reduce((next, id) => withoutEmpty(next, id, { ...(next[id] ?? {}), ownerOnly: ownerOnly ? true : undefined }), record);
 
-// Has the owner changed anything about this item besides hiding it, or keeping it for the original Ellie?
-export const isEdited = (edit: { hidden?: boolean; ownerOnly?: boolean; erased?: boolean } | undefined): boolean =>
-  !!edit && Object.entries(edit).some(([key, value]) => key !== 'hidden' && key !== 'ownerOnly' && key !== 'erased' && value !== undefined);
-
 // Where a lesson is listed and its place there: kept when its content is restored to the original.
 export const layoutOf = (edit: { category?: string; level?: string; topic?: string; position?: number } | undefined) =>
   edit ? { category: edit.category, level: edit.level, topic: edit.topic, position: edit.position } : null;

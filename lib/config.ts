@@ -5,11 +5,6 @@ export type FeatureToggles = {
   showGrammarExerciseCount: boolean;
 };
 
-export const featureToggles: FeatureToggles = {
-
-  showGrammarExerciseCount: false,
-};
-
 type AppExtraConfig = {
   supabaseUrl?: string;
   supabaseAnonKey?: string;

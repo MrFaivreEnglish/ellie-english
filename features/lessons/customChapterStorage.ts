@@ -101,10 +101,6 @@ const readDeletedIds = async () => {
   }
 };
 
-const writeDeletedIds = async (ids: Set<string>) => {
-  await AsyncStorage.setItem(DELETED_CUSTOM_CHAPTER_IDS_KEY, JSON.stringify([...ids]));
-};
-
 const sortChapters = (chapters: CustomChapter[]) => [...chapters].sort((a, b) => {
   const categoryCompare = a.categoryTitle.localeCompare(b.categoryTitle, undefined, { sensitivity: 'base' });
   if (categoryCompare !== 0) return categoryCompare;
@@ -131,47 +127,4 @@ export const getCustomChapters = async (
   local.forEach((chapter) => merged.set(chapter.id, chapter));
   deletedIds.forEach((id) => merged.delete(id));
   return sortChapters([...merged.values()]);
-};
-
-export const saveCustomChapter = async (
-  chapter: Omit<CustomChapter, 'isCustom' | 'createdAt' | 'updatedAt'> & { createdAt?: string }
-) => {
-  const existing = await readLocalChapters();
-  const now = new Date().toISOString();
-  const next = normalizeCustomChapter({
-    ...chapter,
-    isCustom: true,
-    createdAt: chapter.createdAt ?? now,
-    updatedAt: now,
-  });
-  if (!next) throw new Error('Complete the chapter before saving it.');
-
-  await AsyncStorage.setItem(
-    CUSTOM_CHAPTERS_KEY,
-    JSON.stringify([next, ...existing.filter((item) => item.id !== next.id)])
-  );
-  const deletedIds = await readDeletedIds();
-  deletedIds.delete(next.id);
-  await writeDeletedIds(deletedIds);
-  return getCustomChapters();
-};
-
-export const deleteCustomChapter = async (id: string) => {
-  const existing = await readLocalChapters();
-  await AsyncStorage.setItem(CUSTOM_CHAPTERS_KEY, JSON.stringify(existing.filter((item) => item.id !== id)));
-  const deletedIds = await readDeletedIds();
-  deletedIds.add(id);
-  await writeDeletedIds(deletedIds);
-  return getCustomChapters();
-};
-
-export const clearCustomChapterDeletionMarkers = async () => {
-  await AsyncStorage.removeItem(DELETED_CUSTOM_CHAPTER_IDS_KEY);
-};
-
-export const clearLocalCustomChapterDrafts = async () => {
-  await Promise.all([
-    AsyncStorage.removeItem(CUSTOM_CHAPTERS_KEY),
-    AsyncStorage.removeItem(DELETED_CUSTOM_CHAPTER_IDS_KEY),
-  ]);
 };

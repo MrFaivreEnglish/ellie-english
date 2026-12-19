@@ -1349,8 +1349,7 @@ const GrammarQuiz: React.FC<GrammarQuizProps> = ({ lesson, onBack, backLabel = '
                       // Desktop/tablet Fill uses intrinsic height so its card stays attached to the
                       // prompt, instead of centering in the full answer area and leaving a big gap.
                       (isDesktopWebLayout || isTabletLayout) && exerciseMode === 'fill' && styles.answerAreaFillDesktopCompact,
-                      // Mobile Fill also stays attached to the prompt instead of centering in the
-                      // full answer area, centering was leaving a large unused gap on tall phones.
+                      // Mobile Fill also stays attached to the prompt, so tall phones show no gap.
                       !isDesktopWebLayout && exerciseMode === 'fill' && styles.answerAreaFillMobileKeyboardTop,
                     ]}
                   >

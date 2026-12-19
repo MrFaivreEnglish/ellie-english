@@ -49,17 +49,6 @@ export type LiveContentSnapshot = {
   payload: LiveContentPayload;
 };
 
-const emptyPayload = (): LiveContentPayload => ({
-  chapterLinkOverrides: [],
-  customChapters: [],
-  customVocabularyLessons: [],
-  customGrammarLessons: [],
-  chapterEdits: {},
-  lessonEdits: { vocabulary: {}, grammar: {} },
-  libraryVocabIds: null,
-  settings: defaultPackSettings(),
-});
-
 const normalizePayload = (value: any): LiveContentPayload => ({
   chapterLinkOverrides: Array.isArray(value?.chapterLinkOverrides) ? value.chapterLinkOverrides : [],
   customChapters: Array.isArray(value?.customChapters) ? value.customChapters : [],
@@ -241,14 +230,4 @@ export const getLiveContentSnapshot = async (
   })();
 
   return fetchInFlight;
-};
-
-export const setLiveContentSnapshotCache = async (snapshot: LiveContentSnapshot) => {
-  const packCode = await getActivePackCode();
-  // Publishing goes to the default live content, so it must not overwrite a joined class's cache.
-  if (packCode) return;
-  await cacheSnapshot({
-    ...snapshot,
-    payload: normalizePayload(snapshot.payload ?? emptyPayload()),
-  }, null);
 };

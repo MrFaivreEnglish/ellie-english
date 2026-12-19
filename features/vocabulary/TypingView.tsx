@@ -772,12 +772,8 @@ export default function TypingView({
   const translateTargetLabel = promptLabel === 'English' ? 'French' : 'English';
 
   const renderMobileContent = () => {
-    // responsiveHeight is the real *measured* stage height (via layoutHeight), so it already
-    // reflects however much browser chrome or a category button actually ate into the
-    // viewport on this device, mobile web doesn't need a lower ceiling than native here, and
-    // capping it low was leaving real headroom (e.g. on a phone browser with a shrunk-but-tall
-    // viewport) unused. The floor must also stay low enough to shrink when a category button
-    // eats space above, or the card renders at the floor regardless of how much room is left.
+    // responsiveHeight is the measured stage height, so browser chrome and a category button
+    // are already taken off. The floor stays low so the card can shrink when space is short.
     const interactiveCardMinHeight = Math.round(clampNumber(
       responsiveHeight * (keyboardMode ? 0.50 : 0.58),
       keyboardMode ? 260 : 300,
@@ -866,8 +862,6 @@ export default function TypingView({
             },
           ]}
         >
-          {/* Was 20: that padding existed to push the exercise down, but the prompt/answer
-              group is bottom-anchored now, so it only added dead space above the bar. */}
           <View
             style={[
               styles.writeMetaBlock,
@@ -1256,9 +1250,7 @@ export default function TypingView({
                 style={[
                   styles.mascotAvatar,
                   { alignSelf: 'center' },
-                  // These were fixed px while everything around them scales with the phone
-                  // size curve, so the avatar crowded the message on a small screen and
-                  // looked undersized on a large one.
+                  // Follows the phone size curve like the message next to it.
                   {
                     width: scaleValue(76, webScale),
                     height: scaleValue(76, webScale),

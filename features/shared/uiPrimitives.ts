@@ -41,22 +41,6 @@ export const DESIGN_ACCENTS = {
   grey: { solid: '#94A3B8', shadow: '#64748B', soft: '#F1F5F9', softDark: '#28303D' },
 } as const;
 
-export const LESSON_CHROME_COLORS = {
-  pageBackground: FRESH_COLORS.pageBackground,
-  ink: FRESH_COLORS.inkPrimary,
-  idleText: FRESH_COLORS.controlText,
-  idleBackground: FRESH_COLORS.controlSurface,
-  chipIdleText: FRESH_COLORS.controlText,
-  chipIdleBg: FRESH_COLORS.controlSurface,
-  chipIdleBorder: '#B7C2D9',
-  divider: FRESH_COLORS.divider,
-  breadcrumbLink: FRESH_COLORS.breadcrumbLink,
-  breadcrumbSeparator: FRESH_COLORS.breadcrumbSeparator,
-  accent: FRESH_COLORS.primaryBlue,
-  accentShadow: 'rgba(13,125,212,0.3)',
-  backGlyph: FRESH_COLORS.controlText,
-} as const;
-
 export const studySurfaceTokens = {
   light: {
     panel: '#E4EBF7',
@@ -384,16 +368,6 @@ export const getInsetSurfaceStyle = (colors: ThemeColors, isDarkMode: boolean): 
         boxShadow: `0px 2px 6px ${withColorAlpha(colors.shadow, 0.72)}`,
       }
 );
-
-export const getPrimaryButtonStyle = (colors: ThemeColors, isDarkMode: boolean): ViewStyle => ({
-  backgroundColor: colors.buttonBackground ?? colors.primary,
-  borderColor: isDarkMode ? colors.primary : colors.buttonBackground,
-  borderBottomColor: isDarkMode ? colors.borderStrong : colors.primary,
-  borderWidth: 1.5,
-  borderBottomWidth: 3,
-  borderRadius: colors.visualStyle === 'pixel' ? 2 : uiRadii.control,
-  ...getSoftShadow(isDarkMode, 'raised', colors.shadow, colors.visualStyle === 'pixel'),
-});
 
 export const getButtonToneColors = (colors: ThemeColors, isDarkMode: boolean, tone: ButtonTone = 'primary') => {
   switch (tone) {

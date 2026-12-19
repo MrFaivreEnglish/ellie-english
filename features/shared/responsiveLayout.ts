@@ -37,8 +37,6 @@ export const isTabletWebViewport = (width: number, height: number) => {
 
 export const COMPACT_VIEWPORT_HEIGHT = 760;
 
-export const COMPACT_STAGE_HEIGHT = 700;
-
 // A tablet app held sideways takes the wide (computer) layout instead of a stretched phone one. Tried on the
 // test accounts first: the account sets this switch (features/shared/tabletLayout.ts).
 let nativeTabletWideLayoutOn = false;

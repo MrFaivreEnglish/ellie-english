@@ -117,10 +117,8 @@ export default function VocabularyFlashcard({
     ? 266
     : isDesktopWeb
       ? scaleValue(isLarge ? 372 : 348, webScale)
-      // A fixed height left a tall phone (and native, with no browser chrome) with a big
-      // dead gap under the card. Keep the old size as the floor and let it grow into
-      // whatever room there actually is, cardHeight below still clamps to what fits, and
-      // Cards has no keyboard that could later cover it.
+      // Grows into the room there is, from a fixed floor; cardHeight below still clamps
+      // to what fits, and Cards has no keyboard that could cover it.
       : Math.round(clampNumber(
           responsiveHeight * 0.46,
           scaleValue(isLarge ? 328 : 308, webScale),

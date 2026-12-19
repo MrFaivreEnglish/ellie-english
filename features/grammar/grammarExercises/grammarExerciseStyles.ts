@@ -8,9 +8,6 @@ export const ANSWER_TRAY_COMPACT_PADDING_H = 14;
 export const BUILD_AREA_HEIGHT_MOBILE = 126;
 export const BUILD_AREA_HEIGHT_DESKTOP = 124;
 
-export const WORD_BANK_HEIGHT_MOBILE = 116;
-export const WORD_BANK_HEIGHT_DESKTOP = 100;
-
 export const WORD_BANK_OUTER_MAX_WIDTH = 640;
 
 export const wordBankStyles = StyleSheet.create({

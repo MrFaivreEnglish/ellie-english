@@ -23,5 +23,3 @@ export const randomGuestName = (previous?: string | null, random: () => number =
   }
   return `${GUEST_ADJECTIVES[0]} ${GUEST_ANIMALS[0]}`;
 };
-
-export const guestNameAnimal = (name: string) => name.split(' ')[1] ?? '';

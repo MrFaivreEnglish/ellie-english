@@ -422,8 +422,6 @@ export const IMAGE_ACCOUNT_AVATAR_PRESETS: ThumbnailAccountAvatarPreset[] = (() 
   });
 })();
 
-export const PICKER_ACCOUNT_AVATAR_PRESETS: AccountAvatarPreset[] = IMAGE_ACCOUNT_AVATAR_PRESETS;
-
 export const ACCOUNT_AVATAR_PRESETS: AccountAvatarPreset[] = IMAGE_ACCOUNT_AVATAR_PRESETS;
 
 const isUnlockedForLevel = (unlockLevel: number | undefined, currentLevel: number) =>

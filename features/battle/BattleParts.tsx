@@ -47,14 +47,6 @@ export const BATTLE_GAME_LOOK = {
   grammar: { icon: 'spellcheck', light: '#1565B5', dark: '#74B6FF', fill: '#2563EB', edge: '#1D46B0' },
 } as const;
 
-export function GameDot({ game, size = 30 }: { game: BattleGameKind; size?: number }) {
-  return (
-    <View style={[styles.gameDot, { width: size, height: size, borderRadius: size / 2, backgroundColor: BATTLE_GAME_LOOK[game].fill }]}>
-      <MaterialIcons name={BATTLE_GAME_LOOK[game].icon} size={Math.round(size * 0.55)} color="#FFFFFF" />
-    </View>
-  );
-}
-
 export function BattleBanner({
   title,
   line,

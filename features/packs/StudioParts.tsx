@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Image } from 'expo-image';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Text from './StudioFontText';
 import MaterialIcons from '../shared/ThemedMaterialIcon';
 import { useTheme } from './studioTokens';
 import { vocabularyCategories } from '../../content/lessons/vocabularyRegistry';
-import { grammarCategories } from '../../content/lessons/grammarRegistry';
 import { getLessonThumbnailSource } from '../vocabulary/vocabularyUtils';
 import { pickImageFile, uploadTeacherImage } from './teacherImages';
 import { countLessonWords, lessonWordGroups, type ChangeCounts, type ChangeSummary, type PackDraft } from './teacherPackLogic';
@@ -16,10 +15,6 @@ import { styles } from './studioStyles';
 import { teacherLibraryCategories } from './packLibrary';
 import { useKeptForOwner } from './studioOwnerOnly';
 import { Button } from './StudioUI';
-
-export const GRAMMAR_TOPIC_COUNT = new Set(
-  grammarCategories.flatMap((level) => level.subcategories.map((sub) => sub.title))
-).size;
 
 // A hosted picture link (or a picture bundled in the app) as an image source; nothing when there is none.
 export const lessonImageSource = (value: unknown): any => {
@@ -38,21 +33,6 @@ export function LessonThumb({ source, icon = 'style', size = 44 }: { source?: an
       ) : (
         <MaterialIcons name={icon as any} size={Math.round(size / 2.2)} color={colors.secondaryText} />
       )}
-    </View>
-  );
-}
-
-// Brings what it holds into view when it appears: on the web the page does not move by itself, so an editor
-// that opens far down a list would otherwise sit out of sight.
-export function ScrollToMe({ children, style }: { children: ReactNode; style?: object }) {
-  const ref = useRef<View>(null);
-  useEffect(() => {
-    const node = ref.current as unknown as { scrollIntoView?: (options: object) => void } | null;
-    node?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-  }, []);
-  return (
-    <View ref={ref} style={style}>
-      {children}
     </View>
   );
 }

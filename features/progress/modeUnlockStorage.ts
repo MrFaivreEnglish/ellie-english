@@ -64,8 +64,6 @@ const persistUnlocks = (mutate: (unlocks: Set<string>) => boolean) => {
   return nextWrite;
 };
 
-export const getUnlockedModes = async (): Promise<Set<string>> => new Set(await readUnlocks());
-
 export const isModeUnlocked = async (mode: UnlockableMode, scopeKey: string): Promise<boolean> => {
   const unlocks = await readUnlocks();
   return unlocks.has(buildModeUnlockKey(mode, scopeKey));

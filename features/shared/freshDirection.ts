@@ -1,5 +1,5 @@
 
-import { Platform, type ViewStyle } from 'react-native';
+import { type ViewStyle } from 'react-native';
 
 export const APP_LIGHT_COLORWAYS = {
   standard: {
@@ -108,33 +108,6 @@ export const FRESH_COLORS = {
   progressTodo: APP_LIGHT_COLORWAYS.standard.progressTrack,
 } as const;
 
-export const CHAPTER_LEVEL_COLORS = {
-  '6e': {
-    solid: '#EB9191', shadow: '#C97273', border: '#EBAAA9',
-    wash: '#FEF0EF', tint: '#FFE7E6', textDark: '#822A30',
-  },
-  '5e': {
-    solid: '#CB9FD5', shadow: '#AB80B5', border: '#D0B1D7',
-    wash: '#F8F0FA', tint: '#FFECFF', textDark: '#64396E',
-  },
-  '4e': {
-    solid: '#A4A2E8', shadow: '#8683C7', border: '#B8B8EA',
-    wash: '#F2F2FE', tint: '#F1F1FF', textDark: '#484286',
-  },
-  '3e': {
-    solid: '#80A5E3', shadow: '#6287C2', border: '#A4BFEB',
-    wash: '#EEF4FE', tint: '#E2F7FF', textDark: '#274B88',
-  },
-  '3A': {
-    solid: '#6FB789', shadow: '#50986B', border: '#9ACCAA',
-    wash: '#ECF7EF', tint: '#DCFFE7', textDark: '#005E31',
-  },
-  irregular: {
-    solid: '#6EB1BD', shadow: '#4F929D', border: '#9AC7CF',
-    wash: '#E9F6F9', tint: '#DBFCFF', textDark: '#005864',
-  },
-} as const;
-
 export const FRESH_COLORS_DARK = {
   pageBackground: '#070F1C',
   cardSurface: '#0D1A2E',
@@ -193,30 +166,6 @@ export const freshFontFamily = {
   extrabold: '800',
 } as const;
 
-export type FreshFontWeight = keyof typeof freshFontFamily;
-
-export const freshType = {
-  screenTitle: { fontWeight: freshFontFamily.extrabold, fontSize: 29 },
-  cardTitle: { fontWeight: freshFontFamily.extrabold, fontSize: 17 },
-  questionText: { fontWeight: freshFontFamily.extrabold, fontSize: 26 },
-  body: { fontWeight: freshFontFamily.semibold, fontSize: 14 },
-  bodyBold: { fontWeight: freshFontFamily.bold, fontSize: 14 },
-  meta: { fontWeight: freshFontFamily.semibold, fontSize: 12.5 },
-  overline: {
-    fontWeight: freshFontFamily.bold,
-    fontSize: 10.5,
-    letterSpacing: 0.7,
-    textTransform: 'uppercase' as const,
-  },
-} as const;
-
-export const freshSpacing = {
-  gutterPhone: 22,
-  gutterDesktop: 36,
-  rhythm: [10, 12, 14, 18, 22, 26] as const,
-  exerciseMaxWidth: 640,
-};
-
 const rgba = (hex: string, alpha: number) => {
   const h = hex.replace('#', '');
   const r = parseInt(h.substring(0, 2), 16);
@@ -225,37 +174,5 @@ const rgba = (hex: string, alpha: number) => {
   return `rgba(${r},${g},${b},${alpha})`;
 };
 
-
-export const freshCardShadow = (isDarkMode: boolean, pressed = false): ViewStyle => {
-  const offset = isDarkMode ? FRESH_COLORS_DARK.whiteCardShadow : FRESH_COLORS.whiteCardShadow;
-  const hard = pressed ? '1px 2px 0' : '2px 3px 0';
-  const ambientAlpha = isDarkMode ? 0.28 : 0.04;
-  return { boxShadow: `${hard} ${offset}, 0px 4px 12px ${rgba('#000000', ambientAlpha)}` } as ViewStyle;
-};
-
-
-export const freshPillShadow = (isDarkMode: boolean, pressed = false): ViewStyle => {
-  const offset = isDarkMode ? FRESH_COLORS_DARK.pillWarmShadow : FRESH_COLORS.pillWarmShadow;
-  const hard = pressed ? '1px 2px 0' : '2px 3px 0';
-  const ambientAlpha = isDarkMode ? 0.3 : 0.05;
-  return { boxShadow: `${hard} ${offset}, 0px 4px 12px ${rgba('#000000', ambientAlpha)}` } as ViewStyle;
-};
-
-
-export const freshTileShadow = (shadowHex: string, large = false, pressed = false): ViewStyle => {
-  const hard = pressed ? '1px 2px 0' : large ? '2px 4px 0' : '2px 3px 0';
-  return { boxShadow: `${hard} ${shadowHex}, 0px 4px 12px ${rgba('#000000', 0.05)}` } as ViewStyle;
-};
-
-
 export const freshSmallPillShadow = (shadowHex: string): ViewStyle =>
   ({ boxShadow: `1px 1px 0 ${shadowHex}, 0px 4px 12px ${rgba('#000000', 0.05)}` } as ViewStyle);
-
-
-export const freshGlowShadow = (glowHex: string = FRESH_COLORS.exerciseBlue): ViewStyle =>
-  ({ boxShadow: `0px 6px 14px ${rgba(glowHex, 0.3)}` } as ViewStyle);
-
-export const freshPressTransform = (pressed: boolean): ViewStyle =>
-  pressed ? { transform: [{ translateX: 1 }, { translateY: 1 }] } : {};
-
-export const freshTransition = Platform.OS === 'web' ? { transitionDuration: '140ms', transitionTimingFunction: 'ease-out' } : {};

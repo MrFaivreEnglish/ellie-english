@@ -94,10 +94,6 @@ const readOverrides = async (): Promise<ChapterLinkOverride[]> => {
   }
 };
 
-const writeOverrides = async (overrides: ChapterLinkOverride[]) => {
-  await AsyncStorage.setItem(CUSTOM_CHAPTER_LINK_OVERRIDES_KEY, JSON.stringify(sortOverrides(overrides)));
-};
-
 const readDeletedOverrideIds = async () => {
   try {
     const raw = await AsyncStorage.getItem(DELETED_CHAPTER_LINK_OVERRIDE_IDS_KEY);
@@ -106,10 +102,6 @@ const readDeletedOverrideIds = async () => {
   } catch {
     return new Set<string>();
   }
-};
-
-const writeDeletedOverrideIds = async (ids: Set<string>) => {
-  await AsyncStorage.setItem(DELETED_CHAPTER_LINK_OVERRIDE_IDS_KEY, JSON.stringify([...ids]));
 };
 
 const fetchRemoteOverrides = async (
@@ -185,51 +177,5 @@ export const getCustomChapterLinkOverrides = async (
   return sortOverrides([...merged.values()]);
 };
 
-export const saveCustomChapterLinkOverride = async (
-  override: Omit<ChapterLinkOverride, 'createdAt' | 'updatedAt'> & { createdAt?: string }
-): Promise<ChapterLinkOverride[]> => {
-  const existing = await readOverrides();
-  const now = new Date().toISOString();
-  const nextOverride: ChapterLinkOverride = {
-    id: override.id || makeChapterLinkOverrideId(override.categoryTitle, override.lessonTitle),
-    categoryTitle: override.categoryTitle.trim(),
-    lessonTitle: override.lessonTitle.trim(),
-    displayTitle: override.displayTitle.trim() || override.lessonTitle.trim(),
-    url: override.url.trim(),
-    ...(override.appLink ? { appLink: override.appLink } : {}),
-    createdAt: override.createdAt ?? now,
-    updatedAt: now,
-  };
-
-  const nextOverrides = existing.filter((item) => item.id !== nextOverride.id);
-  nextOverrides.push(nextOverride);
-  await writeOverrides(nextOverrides);
-  const deletedIds = await readDeletedOverrideIds();
-  deletedIds.delete(nextOverride.id);
-  await writeDeletedOverrideIds(deletedIds);
-  return getCustomChapterLinkOverrides();
-};
-
-export const deleteCustomChapterLinkOverride = async (id: string): Promise<ChapterLinkOverride[]> => {
-  const existing = await readOverrides();
-  const nextOverrides = existing.filter((override) => override.id !== id);
-  await writeOverrides(nextOverrides);
-  const deletedIds = await readDeletedOverrideIds();
-  deletedIds.add(id);
-  await writeDeletedOverrideIds(deletedIds);
-  return getCustomChapterLinkOverrides();
-};
-
 export const clearRemoteChapterLinkCache = () =>
   AsyncStorage.removeItem(REMOTE_CHAPTER_LINK_CACHE_KEY);
-
-export const clearChapterLinkDeletionMarkers = async () => {
-  await AsyncStorage.removeItem(DELETED_CHAPTER_LINK_OVERRIDE_IDS_KEY);
-};
-
-export const clearLocalChapterLinkDrafts = async () => {
-  await Promise.all([
-    AsyncStorage.removeItem(CUSTOM_CHAPTER_LINK_OVERRIDES_KEY),
-    AsyncStorage.removeItem(DELETED_CHAPTER_LINK_OVERRIDE_IDS_KEY),
-  ]);
-};
